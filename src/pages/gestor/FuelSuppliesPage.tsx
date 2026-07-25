@@ -1,0 +1,680 @@
+import { useEffect, useState, useMemo } from 'react';
+import { Anchor, Car, Download, Edit2, Fuel, Loader2, Plus, Search, Trash2, TrendingDown } from 'lucide-react';
+import { supabase } from '../../lib/supabase';
+import { Client, Contract, FuelStation, Vehicle, Vessel } from '../../types';
+import Modal from '../../components/Modal';
+import ExportModal from '../../components/ExportModal';
+import { formatCurrency, formatDatetime } from '../../lib/utils';
+import type { ExportColumn, ExportSummaryItem } from '../../lib/export';
+
+type AssetType = 'veiculo' | 'embarcacao';
+
+interface FuelSupply {
+  id: string;
+  client_id: string;
+  contract_id?: string;
+  asset_type: AssetType;
+  vehicle_id?: string;
+  vessel_id?: string;
+  equipment_name?: string;
+  cost_center?: string;
+  fuel_type: string;
+  driver_name?: string;
+  odometer_reading?: number;
+  distance_traveled?: number;
+  liters: number;
+  price_per_liter: number;
+  total_cost: number;
+  fuel_station?: string;
+  payment_method?: string;
+  fuel_consumption?: number;
+  full_tank: boolean;
+  supply_date: string;
+  notes?: string;
+  created_at: string;
+  clients?: Client;
+  vehicles?: Vehicle;
+  vessels?: Vessel;
+}
+
+type VehicleWithClient = Vehicle & { clients?: Client };
+type VesselWithClient = Vessel & { clients?: Client };
+
+const EMPTY_FORM: Partial<FuelSupply> = {
+  asset_type: 'veiculo',
+  vehicle_id: undefined,
+  vessel_id: undefined,
+  equipment_name: '',
+  cost_center: '',
+  fuel_type: 'diesel',
+  driver_name: '',
+  odometer_reading: 0,
+  distance_traveled: 0,
+  liters: 0,
+  price_per_liter: 0,
+  fuel_station: '',
+  payment_method: 'À Vista',
+  full_tank: false,
+  supply_date: new Date().toISOString().slice(0, 16),
+  notes: '',
+  client_id: '',
+  contract_id: undefined,
+};
+
+export default function FuelSuppliesPage() {
+  const [activeTab, setActiveTab] = useState<AssetType>('veiculo');
+  const [supplies, setSupplies] = useState<FuelSupply[]>([]);
+  const [vehicles, setVehicles] = useState<VehicleWithClient[]>([]);
+  const [vessels, setVessels] = useState<VesselWithClient[]>([]);
+  const [clients, setClients] = useState<Client[]>([]);
+  const [contracts, setContracts] = useState<Contract[]>([]);
+  const [stations, setStations] = useState<FuelStation[]>([]);
+  const [search, setSearch] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editing, setEditing] = useState<FuelSupply | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const [form, setForm] = useState<Partial<FuelSupply>>({ ...EMPTY_FORM });
+  const [exportOpen, setExportOpen] = useState(false);
+  const [exportEquipment, setExportEquipment] = useState<string>('all');
+
+  useEffect(() => { loadData(); }, []);
+
+  async function loadData() {
+    setLoading(true);
+    const [fs, v, vs, c, ct, st] = await Promise.all([
+      supabase.from('fuel_supplies').select('*, clients(razao_social), vehicles(plate,brand,model), vessels(name,vessel_type)').order('supply_date', { ascending: false }),
+      supabase.from('vehicles').select('*, clients(razao_social)').order('plate'),
+      supabase.from('vessels').select('*, clients(razao_social)').order('name'),
+      supabase.from('clients').select('id, razao_social').eq('status', 'ativo').order('razao_social'),
+      supabase.from('contracts').select('id, contract_number, client_id').eq('status', 'ativo'),
+      supabase.from('fuel_stations').select('*').eq('status', 'ativo').order('name'),
+    ]);
+    setSupplies(fs.data as FuelSupply[] ?? []);
+    setVehicles(v.data as VehicleWithClient[] ?? []);
+    setVessels(vs.data as VesselWithClient[] ?? []);
+    setClients(c.data ?? []);
+    setContracts(ct.data as Contract[] ?? []);
+    setStations(st.data as FuelStation[] ?? []);
+    setLoading(false);
+  }
+
+  function openCreate() {
+    setEditing(null);
+    setForm({ ...EMPTY_FORM, asset_type: activeTab, client_id: clients[0]?.id ?? '' });
+    setError('');
+    setModalOpen(true);
+  }
+
+  function openEdit(s: FuelSupply) {
+    setEditing(s);
+    setForm({ ...s, supply_date: s.supply_date.slice(0, 16) });
+    setError('');
+    setModalOpen(true);
+  }
+
+  function handleAssetTypeChange(type: AssetType) {
+    setForm((prev) => ({ ...prev, asset_type: type, vehicle_id: undefined, vessel_id: undefined }));
+  }
+
+  function handleVehicleSelect(id: string) {
+    const veh = vehicles.find((v) => v.id === id);
+    setForm((prev) => ({
+      ...prev,
+      vehicle_id: id,
+      equipment_name: veh ? `${veh.plate} - ${veh.brand} ${veh.model}` : '',
+      client_id: veh?.client_id ?? prev.client_id,
+      cost_center: veh?.cost_center ?? prev.cost_center,
+    }));
+  }
+
+  function handleVesselSelect(id: string) {
+    const vs = vessels.find((v) => v.id === id);
+    setForm((prev) => ({
+      ...prev,
+      vessel_id: id,
+      equipment_name: vs ? vs.name : '',
+      client_id: vs?.client_id ?? prev.client_id,
+    }));
+  }
+
+  async function handleSave() {
+    if (!form.client_id) { setError('Selecione o cliente.'); return; }
+    if ((form.liters ?? 0) <= 0) { setError('Litros deve ser maior que zero.'); return; }
+    if ((form.price_per_liter ?? 0) <= 0) { setError('Preço por litro deve ser maior que zero.'); return; }
+    if (form.asset_type === 'veiculo' && !form.vehicle_id) { setError('Selecione o veículo.'); return; }
+    if (form.asset_type === 'embarcacao' && !form.vessel_id) { setError('Selecione a embarcação.'); return; }
+    setSaving(true);
+    setError('');
+
+    // Auto-calculate consumption if not manually informed
+    let consumption = form.fuel_consumption ?? 0;
+    if (consumption === 0 && (form.odometer_reading ?? 0) > 0 && (form.liters ?? 0) > 0) {
+      const eqId = form.asset_type === 'veiculo' ? form.vehicle_id : form.vessel_id;
+      const prevSupplies = supplies
+        .filter((s) => s.asset_type === form.asset_type && (s.vehicle_id ?? s.vessel_id) === eqId && (s.odometer_reading ?? 0) > 0)
+        .sort((a, b) => new Date(b.supply_date).getTime() - new Date(a.supply_date).getTime());
+      if (prevSupplies.length > 0) {
+        const prevReading = prevSupplies[0].odometer_reading ?? 0;
+        const diff = (form.odometer_reading ?? 0) - prevReading;
+        if (diff > 0) {
+          consumption = form.asset_type === 'veiculo'
+            ? (form.distance_traveled ?? diff) / (form.liters ?? 1)
+            : (form.liters ?? 0) / diff;
+        }
+      }
+    }
+
+    const payload = {
+      client_id: form.client_id,
+      contract_id: form.contract_id || null,
+      asset_type: form.asset_type,
+      vehicle_id: form.asset_type === 'veiculo' ? form.vehicle_id : null,
+      vessel_id: form.asset_type === 'embarcacao' ? form.vessel_id : null,
+      equipment_name: form.equipment_name,
+      cost_center: form.cost_center,
+      fuel_type: form.fuel_type,
+      driver_name: form.driver_name,
+      odometer_reading: form.odometer_reading,
+      distance_traveled: form.distance_traveled,
+      liters: form.liters,
+      price_per_liter: form.price_per_liter,
+      total_cost: (form.liters ?? 0) * (form.price_per_liter ?? 0),
+      fuel_station: form.fuel_station,
+      payment_method: form.payment_method,
+      fuel_consumption: consumption || null,
+      full_tank: form.full_tank ?? false,
+      supply_date: form.supply_date ? new Date(form.supply_date).toISOString() : new Date().toISOString(),
+      notes: form.notes,
+      updated_at: new Date().toISOString(),
+    };
+
+    if (editing) {
+      const { error: e } = await supabase.from('fuel_supplies').update(payload).eq('id', editing.id);
+      if (e) { setError('Erro ao atualizar abastecimento.'); setSaving(false); return; }
+    } else {
+      const { error: e } = await supabase.from('fuel_supplies').insert(payload);
+      if (e) { setError('Erro ao registrar abastecimento.'); setSaving(false); return; }
+    }
+    setSaving(false);
+    setModalOpen(false);
+    loadData();
+  }
+
+  async function handleDelete(id: string) {
+    if (!confirm('Excluir este registro de abastecimento?')) return;
+    await supabase.from('fuel_supplies').delete().eq('id', id);
+    loadData();
+  }
+
+  const tabSupplies = useMemo(() => supplies.filter((s) => s.asset_type === activeTab), [supplies, activeTab]);
+
+  const equipmentOptions = useMemo(() => {
+    if (activeTab === 'veiculo') return vehicles.map((v) => ({ id: v.id, label: `${v.plate} - ${v.brand} ${v.model}` }));
+    return vessels.map((v) => ({ id: v.id, label: v.name }));
+  }, [activeTab, vehicles, vessels]);
+
+  const filtered = useMemo(() => {
+    const q = search.toLowerCase();
+    return tabSupplies.filter((s) =>
+      (s.equipment_name ?? '').toLowerCase().includes(q) ||
+      (s.driver_name ?? '').toLowerCase().includes(q) ||
+      (s.fuel_station ?? '').toLowerCase().includes(q)
+    );
+  }, [tabSupplies, search]);
+
+  // ── Consumption calculations grouped by equipment ──────────────────────
+  const consumptionStats = useMemo(() => {
+    const unit = activeTab === 'veiculo' ? 'km/l' : 'l/h';
+
+    // Build per-equipment map
+    const equipMap = new Map<string, FuelSupply[]>();
+    filtered.forEach((s) => {
+      const key = s.vehicle_id ?? s.vessel_id ?? s.id;
+      if (!equipMap.has(key)) equipMap.set(key, []);
+      equipMap.get(key)!.push(s);
+    });
+
+    let totalLiters = 0;
+    let totalCost = 0;
+    let sumConsumption = 0;
+    let consumptionMeasurements = 0;
+
+    const equipmentRows: { name: string; liters: number; cost: number; avgConsumption: number; unit: string }[] = [];
+
+    equipMap.forEach((supplyList, _key) => {
+      const sorted = [...supplyList].sort((a, b) => new Date(a.supply_date).getTime() - new Date(b.supply_date).getTime());
+      const name = sorted[0]?.equipment_name ?? 'Desconhecido';
+      const litros = sorted.reduce((s, r) => s + r.liters, 0);
+      const custo = sorted.reduce((s, r) => s + r.total_cost, 0);
+      totalLiters += litros;
+      totalCost += custo;
+
+      let sumEq = 0;
+      let countEq = 0;
+
+      for (let i = 1; i < sorted.length; i++) {
+        const prev = sorted[i - 1];
+        const curr = sorted[i];
+        const prevReading = prev.odometer_reading ?? 0;
+        const currReading = curr.odometer_reading ?? 0;
+        const diff = currReading - prevReading;
+        if (diff > 0 && curr.liters > 0) {
+          const c = activeTab === 'veiculo'
+            ? (curr.distance_traveled ?? diff) / curr.liters
+            : curr.liters / diff;
+          sumEq += c;
+          countEq++;
+        }
+      }
+
+      const avgEq = countEq > 0 ? sumEq / countEq : 0;
+      sumConsumption += sumEq;
+      consumptionMeasurements += countEq;
+      equipmentRows.push({ name, liters: litros, cost: custo, avgConsumption: avgEq, unit });
+    });
+
+    const avgPrice = totalLiters > 0 ? totalCost / totalLiters : 0;
+    const avgConsumption = consumptionMeasurements > 0 ? sumConsumption / consumptionMeasurements : 0;
+
+    return { totalLiters, totalCost, avgPrice, avgConsumption, unit, count: filtered.length, equipmentRows };
+  }, [filtered, activeTab]);
+
+  // Export
+  function openExport() { setExportEquipment('all'); setExportOpen(true); }
+
+  const exportColumns: ExportColumn[] = [
+    { key: 'data', label: 'Data/Hora' },
+    { key: 'equipamento', label: 'Equipamento' },
+    { key: 'combustivel', label: 'Combustível' },
+    { key: 'horimetro', label: activeTab === 'veiculo' ? 'Hodômetro' : 'Horímetro', numeric: true },
+    { key: 'consumo', label: activeTab === 'veiculo' ? 'Consumo (km/l)' : 'Consumo (l/h)', numeric: true },
+    { key: 'motorista', label: 'Motorista' },
+    { key: 'litros', label: 'Litros', numeric: true },
+    { key: 'preco_litro', label: 'Preço/L', currency: true },
+    { key: 'custo_total', label: 'Custo Total', currency: true },
+    { key: 'posto', label: 'Posto' },
+  ];
+
+  const exportRows = useMemo(() => {
+    let rows = search.trim() ? [...filtered] : [...tabSupplies];
+    if (exportEquipment !== 'all')
+      rows = rows.filter((s) => (activeTab === 'veiculo' ? s.vehicle_id : s.vessel_id) === exportEquipment);
+    return rows.map((s) => ({
+      data: formatDatetime(s.supply_date),
+      equipamento: s.equipment_name ?? '-',
+      combustivel: s.fuel_type,
+      horimetro: s.odometer_reading ?? 0,
+      consumo: s.fuel_consumption ?? 0,
+      motorista: s.driver_name ?? '-',
+      litros: s.liters,
+      preco_litro: s.price_per_liter,
+      custo_total: s.total_cost,
+      posto: s.fuel_station ?? '-',
+    }));
+  }, [tabSupplies, filtered, search, exportEquipment, activeTab]);
+
+  const exportSummary: ExportSummaryItem[] = [
+    { label: 'Total Litros', value: consumptionStats.totalLiters.toLocaleString('pt-BR', { minimumFractionDigits: 2 }) },
+    { label: 'Custo Total', value: formatCurrency(consumptionStats.totalCost) },
+    { label: `Consumo Médio (${consumptionStats.unit})`, value: consumptionStats.avgConsumption > 0 ? consumptionStats.avgConsumption.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '-' },
+  ];
+
+  const eqLabel = exportEquipment === 'all' ? 'Todos' : (equipmentOptions.find((e) => e.id === exportEquipment)?.label ?? 'Todos');
+
+  const f = (field: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
+    const val = e.target.type === 'checkbox' ? (e.target as HTMLInputElement).checked : e.target.type === 'number' ? Number(e.target.value) : e.target.value;
+    setForm((prev) => ({ ...prev, [field]: val }));
+  };
+
+  const filteredContracts = contracts.filter((c) => c.client_id === form.client_id);
+
+  return (
+    <div className="p-6 space-y-5">
+      {/* Header */}
+      <div className="flex items-center justify-between flex-wrap gap-3">
+        <div>
+          <h1 className="text-2xl font-bold text-gray-900">Abastecimentos</h1>
+          <p className="text-gray-500 text-sm mt-0.5">Controle de combustível e consumo por equipamento</p>
+        </div>
+        <div className="flex items-center gap-2 flex-wrap">
+          <select value={exportEquipment} onChange={(e) => setExportEquipment(e.target.value)} className="form-select w-auto text-sm">
+            <option value="all">Todos os equipamentos</option>
+            {equipmentOptions.map((eq) => <option key={eq.id} value={eq.id}>{eq.label}</option>)}
+          </select>
+          <button onClick={openExport} className="btn-secondary"><Download size={16} /> Exportar</button>
+          <button onClick={openCreate} className="btn-primary"><Plus size={16} /> Novo Abastecimento</button>
+        </div>
+      </div>
+
+      {/* Tabs */}
+      <div className="card p-1.5 inline-flex gap-1">
+        <button
+          onClick={() => setActiveTab('veiculo')}
+          className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors ${activeTab === 'veiculo' ? 'bg-blue-600 text-white' : 'text-gray-600 hover:bg-gray-100'}`}
+        >
+          <Car size={16} /> Veículos
+        </button>
+        <button
+          onClick={() => setActiveTab('embarcacao')}
+          className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors ${activeTab === 'embarcacao' ? 'bg-cyan-600 text-white' : 'text-gray-600 hover:bg-gray-100'}`}
+        >
+          <Anchor size={16} /> Embarcações
+        </button>
+      </div>
+
+      {/* Summary cards */}
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
+        <div className="card p-4">
+          <p className="text-xs text-gray-500 mb-1">Registros</p>
+          <p className="text-2xl font-bold text-gray-900">{consumptionStats.count}</p>
+        </div>
+        <div className="card p-4">
+          <p className="text-xs text-gray-500 mb-1">Total Litros</p>
+          <p className="text-2xl font-bold text-blue-600">{consumptionStats.totalLiters.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</p>
+        </div>
+        <div className="card p-4">
+          <p className="text-xs text-gray-500 mb-1">Custo Total</p>
+          <p className="text-2xl font-bold text-gray-900">{formatCurrency(consumptionStats.totalCost)}</p>
+        </div>
+        <div className="card p-4">
+          <p className="text-xs text-gray-500 mb-1">Preço Médio/L</p>
+          <p className="text-2xl font-bold text-amber-600">{consumptionStats.avgPrice > 0 ? formatCurrency(consumptionStats.avgPrice) : '-'}</p>
+        </div>
+        <div className="card p-4 border-l-4 border-emerald-400">
+          <div className="flex items-center gap-1 mb-1">
+            <TrendingDown size={12} className="text-emerald-600" />
+            <p className="text-xs text-gray-500">Consumo Médio ({consumptionStats.unit})</p>
+          </div>
+          <p className="text-2xl font-bold text-emerald-600">
+            {consumptionStats.avgConsumption > 0
+              ? consumptionStats.avgConsumption.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+              : '-'}
+          </p>
+          <p className="text-xs text-gray-400 mt-0.5">calculado pelo horímetro</p>
+        </div>
+      </div>
+
+      {/* Per-equipment consumption breakdown */}
+      {consumptionStats.equipmentRows.some((r) => r.avgConsumption > 0) && (
+        <div className="card p-4">
+          <h3 className="text-sm font-semibold text-gray-700 mb-3 flex items-center gap-2">
+            <TrendingDown size={16} className="text-emerald-600" />
+            Consumo Médio por Equipamento ({consumptionStats.unit})
+          </h3>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-gray-100">
+                  <th className="text-left py-2 text-xs text-gray-500 font-semibold uppercase">Equipamento</th>
+                  <th className="text-right py-2 text-xs text-gray-500 font-semibold uppercase">Litros</th>
+                  <th className="text-right py-2 text-xs text-gray-500 font-semibold uppercase">Custo</th>
+                  <th className="text-right py-2 text-xs text-gray-500 font-semibold uppercase">Consumo Médio</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-50">
+                {consumptionStats.equipmentRows.map((r, i) => (
+                  <tr key={i}>
+                    <td className="py-2 text-gray-800 font-medium">{r.name}</td>
+                    <td className="py-2 text-right text-gray-600">{r.liters.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</td>
+                    <td className="py-2 text-right text-gray-600">{formatCurrency(r.cost)}</td>
+                    <td className="py-2 text-right">
+                      {r.avgConsumption > 0 ? (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-emerald-50 text-emerald-700 rounded-md font-semibold text-xs">
+                          {r.avgConsumption.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} {r.unit}
+                        </span>
+                      ) : (
+                        <span className="text-gray-400 text-xs">dados insuficientes</span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* Search */}
+      <div className="card p-4">
+        <div className="relative">
+          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+          <input value={search} onChange={(e) => setSearch(e.target.value)} className="form-input pl-9" placeholder="Buscar por equipamento, motorista ou posto..." />
+        </div>
+      </div>
+
+      {/* Table */}
+      <div className="card overflow-hidden">
+        {loading ? (
+          <div className="flex items-center justify-center py-16"><Loader2 size={24} className="animate-spin text-blue-600" /></div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="bg-gray-50 border-b border-gray-100">
+                  <th className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase">Data/Hora</th>
+                  <th className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase">Equipamento</th>
+                  <th className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase">Combustível</th>
+                  <th className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase">Motorista</th>
+                  <th className="text-right px-4 py-3 text-xs font-semibold text-gray-500 uppercase">Litros</th>
+                  <th className="text-right px-4 py-3 text-xs font-semibold text-gray-500 uppercase">Custo Total</th>
+                  <th className="text-right px-4 py-3 text-xs font-semibold text-gray-500 uppercase">{activeTab === 'veiculo' ? 'Km/L' : 'L/H'}</th>
+                  <th className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase">Posto</th>
+                  <th className="px-4 py-3" />
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-50">
+                {filtered.length === 0 ? (
+                  <tr><td colSpan={9} className="px-4 py-10 text-center text-gray-400">{search ? 'Nenhum registro encontrado.' : 'Nenhum abastecimento registrado.'}</td></tr>
+                ) : (
+                  filtered.map((s) => (
+                    <tr key={s.id} className="table-row-hover">
+                      <td className="px-4 py-3 text-gray-600 whitespace-nowrap">{formatDatetime(s.supply_date)}</td>
+                      <td className="px-4 py-3">
+                        <div className="flex items-center gap-2">
+                          <div className={`w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 ${s.asset_type === 'veiculo' ? 'bg-blue-50' : 'bg-cyan-50'}`}>
+                            {s.asset_type === 'veiculo' ? <Car size={14} className="text-blue-600" /> : <Anchor size={14} className="text-cyan-600" />}
+                          </div>
+                          <span className="font-medium text-gray-900">{s.equipment_name ?? '-'}</span>
+                        </div>
+                      </td>
+                      <td className="px-4 py-3 text-gray-600 capitalize">{s.fuel_type}</td>
+                      <td className="px-4 py-3 text-gray-600">{s.driver_name ?? '-'}</td>
+                      <td className="px-4 py-3 text-right text-gray-800 font-medium">{s.liters.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</td>
+                      <td className="px-4 py-3 text-right font-semibold text-gray-900">{formatCurrency(s.total_cost)}</td>
+                      <td className="px-4 py-3 text-right">
+                        {(s.fuel_consumption ?? 0) > 0 ? (
+                          <span className="text-emerald-700 font-semibold">
+                            {s.fuel_consumption!.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                          </span>
+                        ) : <span className="text-gray-300">-</span>}
+                      </td>
+                      <td className="px-4 py-3 text-gray-600 max-w-[120px] truncate">{s.fuel_station ?? '-'}</td>
+                      <td className="px-4 py-3">
+                        <div className="flex items-center justify-end gap-1">
+                          <button onClick={() => openEdit(s)} className="p-1.5 rounded hover:bg-gray-100 text-gray-500 hover:text-blue-600 transition-colors"><Edit2 size={15} /></button>
+                          <button onClick={() => handleDelete(s.id)} className="p-1.5 rounded hover:bg-gray-100 text-gray-500 hover:text-red-600 transition-colors"><Trash2 size={15} /></button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {/* Create/Edit Modal */}
+      <Modal open={modalOpen} onClose={() => setModalOpen(false)} title={editing ? 'Editar Abastecimento' : 'Novo Abastecimento'} size="xl">
+        <div className="space-y-4">
+          <div className="flex gap-2 p-1.5 bg-gray-100 rounded-lg w-fit">
+            <button
+              onClick={() => handleAssetTypeChange('veiculo')}
+              className={`flex items-center gap-2 px-4 py-1.5 rounded-md text-sm font-medium transition-colors ${form.asset_type === 'veiculo' ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-500'}`}
+            >
+              <Car size={15} /> Veículo
+            </button>
+            <button
+              onClick={() => handleAssetTypeChange('embarcacao')}
+              className={`flex items-center gap-2 px-4 py-1.5 rounded-md text-sm font-medium transition-colors ${form.asset_type === 'embarcacao' ? 'bg-white text-cyan-600 shadow-sm' : 'text-gray-500'}`}
+            >
+              <Anchor size={15} /> Embarcação
+            </button>
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="form-label">Cliente *</label>
+              <select value={form.client_id ?? ''} onChange={f('client_id')} className="form-select">
+                <option value="">Selecione...</option>
+                {clients.map((c) => <option key={c.id} value={c.id}>{c.razao_social}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="form-label">Contrato</label>
+              <select value={form.contract_id ?? ''} onChange={f('contract_id')} className="form-select">
+                <option value="">Nenhum</option>
+                {filteredContracts.map((c) => <option key={c.id} value={c.id}>{c.contract_number}</option>)}
+              </select>
+            </div>
+
+            {form.asset_type === 'veiculo' ? (
+              <div className="col-span-2">
+                <label className="form-label">Veículo *</label>
+                <select value={form.vehicle_id ?? ''} onChange={(e) => handleVehicleSelect(e.target.value)} className="form-select">
+                  <option value="">Selecione...</option>
+                  {vehicles.filter((v) => !form.client_id || v.client_id === form.client_id).map((v) => (
+                    <option key={v.id} value={v.id}>{v.plate} - {v.brand} {v.model}</option>
+                  ))}
+                </select>
+              </div>
+            ) : (
+              <div className="col-span-2">
+                <label className="form-label">Embarcação *</label>
+                <select value={form.vessel_id ?? ''} onChange={(e) => handleVesselSelect(e.target.value)} className="form-select">
+                  <option value="">Selecione...</option>
+                  {vessels.filter((v) => !form.client_id || v.client_id === form.client_id).map((v) => (
+                    <option key={v.id} value={v.id}>{v.name}</option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            <div>
+              <label className="form-label">Data/Hora *</label>
+              <input type="datetime-local" value={form.supply_date ?? ''} onChange={f('supply_date')} className="form-input" />
+            </div>
+            <div>
+              <label className="form-label">Tipo de Combustível</label>
+              <select value={form.fuel_type ?? 'diesel'} onChange={f('fuel_type')} className="form-select">
+                <option value="diesel">Diesel</option>
+                <option value="gasolina">Gasolina</option>
+                <option value="etanol">Etanol</option>
+                <option value="flex">Flex</option>
+                <option value="gnv">GNV</option>
+                <option value="arla32">ARLA 32</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="form-label">
+                {activeTab === 'veiculo' ? 'Hodômetro (km) *' : 'Horímetro (h) *'}
+              </label>
+              <input type="number" step="0.01" value={form.odometer_reading ?? 0} onChange={f('odometer_reading')} className="form-input" min="0" />
+              <p className="text-xs text-gray-400 mt-1">Necessário para calcular consumo médio automaticamente</p>
+            </div>
+            {activeTab === 'veiculo' && (
+              <div>
+                <label className="form-label">Distância Percorrida (km)</label>
+                <input type="number" step="0.01" value={form.distance_traveled ?? 0} onChange={f('distance_traveled')} className="form-input" min="0" />
+              </div>
+            )}
+
+            <div>
+              <label className="form-label">Litros *</label>
+              <input type="number" step="0.001" value={form.liters ?? 0} onChange={f('liters')} className="form-input" min="0" />
+            </div>
+            <div>
+              <label className="form-label">Preço por Litro (R$) *</label>
+              <input type="number" step="0.0001" value={form.price_per_liter ?? 0} onChange={f('price_per_liter')} className="form-input" min="0" />
+            </div>
+
+            <div>
+              <label className="form-label">Posto de Combustível</label>
+              <select value={form.fuel_station ?? ''} onChange={f('fuel_station')} className="form-select">
+                <option value="">Selecione ou deixe em branco</option>
+                {stations.map((st) => <option key={st.id} value={st.name}>{st.name}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="form-label">Motorista / Operador</label>
+              <input value={form.driver_name ?? ''} onChange={f('driver_name')} className="form-input" />
+            </div>
+
+            <div>
+              <label className="form-label">Forma de Pagamento</label>
+              <select value={form.payment_method ?? 'À Vista'} onChange={f('payment_method')} className="form-select">
+                <option>À Vista</option>
+                <option>Cartão de Crédito</option>
+                <option>Cartão de Débito</option>
+                <option>Boleto</option>
+                <option>Faturado</option>
+                <option>Pix</option>
+              </select>
+            </div>
+            <div>
+              <label className="form-label">Centro de Custo</label>
+              <input value={form.cost_center ?? ''} onChange={f('cost_center')} className="form-input" />
+            </div>
+
+            <div>
+              <label className="form-label">
+                Consumo Manual ({activeTab === 'veiculo' ? 'km/l' : 'l/h'})
+              </label>
+              <input type="number" step="0.01" value={form.fuel_consumption ?? 0} onChange={f('fuel_consumption')} className="form-input" min="0" />
+              <p className="text-xs text-gray-400 mt-1">Deixe 0 para calcular automaticamente</p>
+            </div>
+            <div className="flex items-end pb-2">
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input type="checkbox" checked={form.full_tank ?? false} onChange={f('full_tank')} className="w-4 h-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500" />
+                <span className="text-sm text-gray-700">Tanque Cheio</span>
+              </label>
+            </div>
+
+            <div className="col-span-2">
+              <label className="form-label">Observações</label>
+              <textarea value={form.notes ?? ''} onChange={f('notes')} className="form-input min-h-[60px] resize-none" />
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between bg-blue-50 px-4 py-3 rounded-lg">
+            <span className="text-sm text-gray-600 flex items-center gap-2"><Fuel size={16} className="text-blue-600" /> Custo Total Calculado</span>
+            <span className="text-lg font-bold text-blue-700">{formatCurrency((form.liters ?? 0) * (form.price_per_liter ?? 0))}</span>
+          </div>
+
+          {error && <p className="text-red-600 text-sm bg-red-50 px-3 py-2 rounded-lg">{error}</p>}
+          <div className="flex justify-end gap-3 pt-2">
+            <button onClick={() => setModalOpen(false)} className="btn-secondary">Cancelar</button>
+            <button onClick={handleSave} disabled={saving} className="btn-primary">
+              {saving ? <><Loader2 size={15} className="animate-spin" /> Salvando...</> : 'Salvar'}
+            </button>
+          </div>
+        </div>
+      </Modal>
+
+      <ExportModal
+        open={exportOpen}
+        onClose={() => setExportOpen(false)}
+        title="Relatório de Abastecimentos"
+        subtitle={`FleetManager - ${activeTab === 'veiculo' ? 'Veículos' : 'Embarcações'}`}
+        columns={exportColumns}
+        rows={exportRows}
+        filters={{ Equipamento: eqLabel, Tipo: activeTab === 'veiculo' ? 'Veículos' : 'Embarcações' }}
+        summary={exportSummary}
+        filename={`abastecimentos-${activeTab}`}
+      />
+    </div>
+  );
+}

@@ -1,0 +1,208 @@
+export type UserRole = 'gestor' | 'cliente' | 'credenciado';
+export type AssetStatus = 'ativo' | 'inativo' | 'em_manutencao' | 'bloqueado' | 'vendido';
+export type ContractStatus = 'ativo' | 'encerrado' | 'suspenso' | 'em_renovacao';
+export type OsStatus =
+  | 'aberta'
+  | 'em_analise'
+  | 'aguardando_diagnostico'
+  | 'aguardando_orcamento'
+  | 'aguardando_aprovacao'
+  | 'aprovada'
+  | 'em_execucao'
+  | 'finalizada'
+  | 'faturada'
+  | 'paga'
+  | 'cancelada'
+  | 'reprovada';
+export type BudgetStatus = 'pendente' | 'aprovado' | 'reprovado' | 'ajuste_solicitado';
+export type CredenciadoType = 'oficina_mecanica' | 'empresa_nautica' | 'estaleiro' | 'prestador';
+export type MaintenanceType = 'preventiva' | 'corretiva';
+export type AssetType = 'veiculo' | 'embarcacao';
+
+export interface Profile {
+  id: string;
+  role: UserRole;
+  full_name: string;
+  email: string;
+  phone?: string;
+  client_id?: string;
+  credenciado_id?: string;
+  active: boolean;
+  created_at: string;
+}
+
+export interface Client {
+  id: string;
+  razao_social: string;
+  cnpj?: string;
+  email?: string;
+  phone?: string;
+  address?: string;
+  city?: string;
+  state?: string;
+  contact_name?: string;
+  status: string;
+  notes?: string;
+  created_at: string;
+}
+
+export interface Contract {
+  id: string;
+  contract_number: string;
+  client_id: string;
+  start_date: string;
+  end_date: string;
+  total_value: number;
+  committed_value: number;
+  executed_value: number;
+  invoiced_value: number;
+  paid_value: number;
+  cost_center?: string;
+  status: ContractStatus;
+  notes?: string;
+  created_at: string;
+  clients?: Client;
+}
+
+export interface Credenciado {
+  id: string;
+  razao_social: string;
+  cnpj?: string;
+  type: CredenciadoType;
+  email?: string;
+  phone?: string;
+  address?: string;
+  city?: string;
+  state?: string;
+  contact_name?: string;
+  specialties?: string;
+  status: string;
+  notes?: string;
+  created_at: string;
+  latitude?: number | null;
+  longitude?: number | null;
+}
+
+export interface Vehicle {
+  id: string;
+  client_id: string;
+  contract_id?: string;
+  plate: string;
+  renavam?: string;
+  chassis?: string;
+  brand: string;
+  model: string;
+  year?: number;
+  fuel_type?: string;
+  current_km: number;
+  vehicle_type?: string;
+  cost_center?: string;
+  responsible_unit?: string;
+  responsible_person?: string;
+  status: AssetStatus;
+  notes?: string;
+  created_at: string;
+  clients?: Client;
+}
+
+export interface Vessel {
+  id: string;
+  client_id: string;
+  contract_id?: string;
+  name: string;
+  registration_number?: string;
+  vessel_type: string;
+  manufacturer?: string;
+  model?: string;
+  year?: number;
+  motorization?: string;
+  hour_meter: number;
+  capacity?: string;
+  operation_location?: string;
+  responsible_person?: string;
+  status: AssetStatus;
+  notes?: string;
+  created_at: string;
+  clients?: Client;
+}
+
+export interface ServiceOrder {
+  id: string;
+  os_number: string;
+  client_id: string;
+  contract_id: string;
+  asset_type: AssetType;
+  vehicle_id?: string;
+  vessel_id?: string;
+  credenciado_id?: string;
+  maintenance_type: MaintenanceType;
+  title: string;
+  description?: string;
+  diagnosis?: string;
+  approved_value: number;
+  status: OsStatus;
+  priority: string;
+  opened_at: string;
+  approved_at?: string;
+  started_at?: string;
+  finished_at?: string;
+  invoiced_at?: string;
+  paid_at?: string;
+  notes?: string;
+  created_at: string;
+  clients?: Client;
+  contracts?: Contract;
+  credenciados?: Credenciado;
+  vehicles?: Vehicle;
+  vessels?: Vessel;
+}
+
+export interface Budget {
+  id: string;
+  service_order_id: string;
+  credenciado_id: string;
+  total_parts: number;
+  total_services: number;
+  total_labor: number;
+  total_value: number;
+  status: BudgetStatus;
+  rejection_reason?: string;
+  adjustment_notes?: string;
+  submitted_at: string;
+  reviewed_at?: string;
+  notes?: string;
+  created_at: string;
+  credenciados?: Credenciado;
+  service_orders?: ServiceOrder;
+}
+
+export interface FuelStation {
+  id: string;
+  name: string;
+  cnpj?: string;
+  supplier_type: string;
+  fuel_types: string[];
+  address?: string;
+  city?: string;
+  state?: string;
+  phone?: string;
+  contact_name?: string;
+  email?: string;
+  status: string;
+  notes?: string;
+  created_at: string;
+  updated_at?: string;
+  latitude?: number | null;
+  longitude?: number | null;
+}
+
+export interface BudgetItem {
+  id: string;
+  budget_id: string;
+  item_type: 'peca' | 'servico' | 'mao_de_obra';
+  description: string;
+  quantity: number;
+  unit_price: number;
+  total_price: number;
+  created_at: string;
+}

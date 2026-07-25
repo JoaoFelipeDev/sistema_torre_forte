@@ -1,0 +1,421 @@
+import { useEffect, useState } from 'react';
+import { CheckCircle, Download, Loader2, Plus, Search, XCircle } from 'lucide-react';
+import { supabase } from '../../lib/supabase';
+import { Budget, BudgetItem, Credenciado, ServiceOrder } from '../../types';
+import Modal from '../../components/Modal';
+import ExportModal from '../../components/ExportModal';
+import type { ExportColumn, ExportSummaryItem } from '../../lib/export';
+import { BUDGET_STATUS_COLORS, BUDGET_STATUS_LABELS, formatCurrency, formatDate } from '../../lib/utils';
+import { useAuth } from '../../contexts/AuthContext';
+
+type BudgetWithRels = Budget & {
+  credenciados?: Credenciado;
+  service_orders?: ServiceOrder & { clients?: { razao_social: string } };
+};
+
+export default function BudgetsPage() {
+  const { profile } = useAuth();
+  const [budgets, setBudgets] = useState<BudgetWithRels[]>([]);
+  const [serviceOrders, setServiceOrders] = useState<ServiceOrder[]>([]);
+  const [credenciados, setCredenciados] = useState<Credenciado[]>([]);
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [detailOpen, setDetailOpen] = useState(false);
+  const [selectedBudget, setSelectedBudget] = useState<BudgetWithRels | null>(null);
+  const [budgetItems, setBudgetItems] = useState<BudgetItem[]>([]);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const [exportOpen, setExportOpen] = useState(false);
+  const [form, setForm] = useState({
+    service_order_id: '', credenciado_id: '', notes: '',
+  });
+  const [items, setItems] = useState<{ item_type: string; description: string; quantity: number; unit_price: number }[]>([
+    { item_type: 'peca', description: '', quantity: 1, unit_price: 0 },
+  ]);
+
+  const isGestor = profile?.role === 'gestor';
+  const isCredenciado = profile?.role === 'credenciado';
+
+  useEffect(() => { loadData(); }, []);
+
+  async function loadData() {
+    setLoading(true);
+    const [b, os, cr] = await Promise.all([
+      supabase.from('budgets').select('*, credenciados(razao_social), service_orders(os_number, title, status, clients(razao_social))').order('created_at', { ascending: false }),
+      supabase.from('service_orders').select('id, os_number, title, client_id, status').in('status', ['aguardando_orcamento', 'aguardando_diagnostico', 'em_analise', 'aberta']),
+      supabase.from('credenciados').select('id, razao_social').eq('status', 'ativo').order('razao_social'),
+    ]);
+    setBudgets(b.data as BudgetWithRels[] ?? []);
+    setServiceOrders(os.data as ServiceOrder[] ?? []);
+    setCredenciados(cr.data as Credenciado[] ?? []);
+    setLoading(false);
+  }
+
+  async function openDetail(b: BudgetWithRels) {
+    setSelectedBudget(b);
+    const { data } = await supabase.from('budget_items').select('*').eq('budget_id', b.id).order('item_type');
+    setBudgetItems(data ?? []);
+    setDetailOpen(true);
+  }
+
+  function openCreate() {
+    setForm({ service_order_id: '', credenciado_id: '', notes: '' });
+    setItems([{ item_type: 'peca', description: '', quantity: 1, unit_price: 0 }]);
+    setError('');
+    setModalOpen(true);
+  }
+
+  function addItem() { setItems((prev) => [...prev, { item_type: 'peca', description: '', quantity: 1, unit_price: 0 }]); }
+  function removeItem(idx: number) { setItems((prev) => prev.filter((_, i) => i !== idx)); }
+  function updateItem(idx: number, field: string, value: string | number) {
+    setItems((prev) => prev.map((item, i) => i === idx ? { ...item, [field]: value } : item));
+  }
+
+  const totalParts = items.filter((i) => i.item_type === 'peca').reduce((s, i) => s + i.quantity * i.unit_price, 0);
+  const totalServices = items.filter((i) => i.item_type === 'servico').reduce((s, i) => s + i.quantity * i.unit_price, 0);
+  const totalLabor = items.filter((i) => i.item_type === 'mao_de_obra').reduce((s, i) => s + i.quantity * i.unit_price, 0);
+  const grandTotal = totalParts + totalServices + totalLabor;
+
+  async function handleSave() {
+    if (!form.service_order_id) { setError('Selecione a ordem de serviço.'); return; }
+    if (!form.credenciado_id) { setError('Selecione o credenciado.'); return; }
+    if (items.some((i) => !i.description.trim())) { setError('Preencha a descrição de todos os itens.'); return; }
+    setSaving(true);
+    setError('');
+
+    const { data: budget, error: budgetError } = await supabase.from('budgets').insert({
+      service_order_id: form.service_order_id,
+      credenciado_id: form.credenciado_id,
+      total_parts: totalParts,
+      total_services: totalServices,
+      total_labor: totalLabor,
+      total_value: grandTotal,
+      notes: form.notes,
+      status: 'pendente',
+    }).select().maybeSingle();
+
+    if (budgetError || !budget) { setError('Erro ao criar orçamento.'); setSaving(false); return; }
+
+    const itemsToInsert = items.map((item) => ({
+      budget_id: budget.id,
+      item_type: item.item_type,
+      description: item.description,
+      quantity: item.quantity,
+      unit_price: item.unit_price,
+    }));
+
+    const { error: itemsError } = await supabase.from('budget_items').insert(itemsToInsert);
+    if (itemsError) { setError('Erro ao inserir itens do orçamento.'); setSaving(false); return; }
+
+    await supabase.from('service_orders').update({ status: 'aguardando_aprovacao', updated_at: new Date().toISOString() }).eq('id', form.service_order_id);
+    setSaving(false);
+    setModalOpen(false);
+    loadData();
+  }
+
+  async function handleApprove(id: string) {
+    if (!confirm('Aprovar este orçamento? O valor será abatido automaticamente do contrato.')) return;
+    await supabase.from('budgets').update({ status: 'aprovado', reviewed_at: new Date().toISOString() }).eq('id', id);
+    loadData();
+    setDetailOpen(false);
+  }
+
+  async function handleReject(id: string) {
+    const reason = prompt('Motivo da reprovação:');
+    if (reason === null) return;
+    await supabase.from('budgets').update({ status: 'reprovado', rejection_reason: reason, reviewed_at: new Date().toISOString() }).eq('id', id);
+    await supabase.from('service_orders').update({ status: 'aguardando_orcamento', updated_at: new Date().toISOString() }).eq('id', selectedBudget?.service_order_id);
+    loadData();
+    setDetailOpen(false);
+  }
+
+  const filtered = budgets.filter((b) => {
+    const matchSearch = (b.service_orders?.os_number ?? '').toLowerCase().includes(search.toLowerCase()) || (b.credenciados?.razao_social ?? '').toLowerCase().includes(search.toLowerCase());
+    const matchStatus = statusFilter ? b.status === statusFilter : true;
+    return matchSearch && matchStatus;
+  });
+
+  const ITEM_TYPE_LABELS: Record<string, string> = { peca: 'Peça', servico: 'Serviço', mao_de_obra: 'Mão de Obra' };
+
+  const exportColumns: ExportColumn[] = [
+    { key: 'os', label: 'OS' },
+    { key: 'credenciado', label: 'Credenciado' },
+    { key: 'status', label: 'Status' },
+    { key: 'data', label: 'Data' },
+    { key: 'pecas', label: 'Peças', currency: true },
+    { key: 'servicos', label: 'Serviços', currency: true },
+    { key: 'mao_obra', label: 'M.O.', currency: true },
+    { key: 'total', label: 'Total', currency: true },
+  ];
+
+  const exportRows = filtered.map((b) => ({
+    os: b.service_orders?.os_number ?? '-',
+    credenciado: b.credenciados?.razao_social ?? '-',
+    status: BUDGET_STATUS_LABELS[b.status] ?? b.status,
+    data: formatDate(b.submitted_at),
+    pecas: b.total_parts,
+    servicos: b.total_services,
+    mao_obra: b.total_labor,
+    total: b.total_value,
+  }));
+
+  const exportSummary: ExportSummaryItem[] = [
+    { label: 'Orçamentos', value: String(exportRows.length) },
+    { label: 'Valor Total', value: formatCurrency(filtered.reduce((s, b) => s + b.total_value, 0)) },
+  ];
+
+  return (
+    <div className="p-6 space-y-5">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold text-gray-900">Orçamentos</h1>
+          <p className="text-gray-500 text-sm mt-0.5">Orçamentos de manutenção enviados pelos credenciados</p>
+        </div>
+        <div className="flex items-center gap-2">
+          <button onClick={() => setExportOpen(true)} className="btn-secondary"><Download size={16} /> Exportar</button>
+          {(isGestor || isCredenciado) && (
+            <button onClick={openCreate} className="btn-primary"><Plus size={16} /> Novo Orçamento</button>
+          )}
+        </div>
+      </div>
+
+      <div className="card p-4 flex gap-3">
+        <div className="relative flex-1">
+          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+          <input value={search} onChange={(e) => setSearch(e.target.value)} className="form-input pl-9" placeholder="Buscar por OS ou credenciado..." />
+        </div>
+        <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="form-select w-52">
+          <option value="">Todos os status</option>
+          {Object.entries(BUDGET_STATUS_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+        </select>
+      </div>
+
+      <div className="card overflow-hidden">
+        {loading ? (
+          <div className="flex items-center justify-center py-16"><Loader2 size={24} className="animate-spin text-blue-600" /></div>
+        ) : (
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="bg-gray-50 border-b border-gray-100">
+                <th className="text-left px-5 py-3 text-xs font-semibold text-gray-500 uppercase">OS</th>
+                <th className="text-left px-5 py-3 text-xs font-semibold text-gray-500 uppercase">Credenciado</th>
+                <th className="text-left px-5 py-3 text-xs font-semibold text-gray-500 uppercase">Status</th>
+                <th className="text-left px-5 py-3 text-xs font-semibold text-gray-500 uppercase">Data</th>
+                <th className="text-right px-5 py-3 text-xs font-semibold text-gray-500 uppercase">Peças</th>
+                <th className="text-right px-5 py-3 text-xs font-semibold text-gray-500 uppercase">Serviços</th>
+                <th className="text-right px-5 py-3 text-xs font-semibold text-gray-500 uppercase">M.O.</th>
+                <th className="text-right px-5 py-3 text-xs font-semibold text-gray-500 uppercase">Total</th>
+                <th className="px-5 py-3" />
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-50">
+              {filtered.length === 0 ? (
+                <tr><td colSpan={9} className="px-5 py-10 text-center text-gray-400">Nenhum orçamento encontrado.</td></tr>
+              ) : (
+                filtered.map((b) => (
+                  <tr key={b.id} className="table-row-hover">
+                    <td className="px-5 py-3 font-mono text-xs text-blue-700 font-semibold">{b.service_orders?.os_number ?? '-'}</td>
+                    <td className="px-5 py-3 text-gray-700">{b.credenciados?.razao_social ?? '-'}</td>
+                    <td className="px-5 py-3">
+                      <span className={`badge ${BUDGET_STATUS_COLORS[b.status]}`}>{BUDGET_STATUS_LABELS[b.status]}</span>
+                    </td>
+                    <td className="px-5 py-3 text-gray-600 text-xs">{formatDate(b.submitted_at)}</td>
+                    <td className="px-5 py-3 text-right text-gray-700">{formatCurrency(b.total_parts)}</td>
+                    <td className="px-5 py-3 text-right text-gray-700">{formatCurrency(b.total_services)}</td>
+                    <td className="px-5 py-3 text-right text-gray-700">{formatCurrency(b.total_labor)}</td>
+                    <td className="px-5 py-3 text-right font-bold text-gray-900">{formatCurrency(b.total_value)}</td>
+                    <td className="px-5 py-3">
+                      <button onClick={() => openDetail(b)} className="text-xs px-2 py-1 rounded border border-gray-200 text-gray-600 hover:border-blue-300 hover:text-blue-600 transition-colors">Ver</button>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        )}
+      </div>
+
+      {/* Create Modal */}
+      <Modal open={modalOpen} onClose={() => setModalOpen(false)} title="Novo Orçamento" size="xl">
+        <div className="space-y-5">
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="form-label">Ordem de Serviço *</label>
+              <select value={form.service_order_id} onChange={(e) => setForm((p) => ({ ...p, service_order_id: e.target.value }))} className="form-select">
+                <option value="">Selecione...</option>
+                {serviceOrders.map((o) => <option key={o.id} value={o.id}>{o.os_number} - {o.title}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="form-label">Credenciado *</label>
+              <select value={form.credenciado_id} onChange={(e) => setForm((p) => ({ ...p, credenciado_id: e.target.value }))} className="form-select">
+                <option value="">Selecione...</option>
+                {credenciados.map((c) => <option key={c.id} value={c.id}>{c.razao_social}</option>)}
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <div className="flex items-center justify-between mb-3">
+              <p className="text-sm font-semibold text-gray-700">Itens do Orçamento</p>
+              <button onClick={addItem} className="btn-secondary text-xs py-1.5">+ Adicionar Item</button>
+            </div>
+            <div className="space-y-2">
+              {items.map((item, idx) => (
+                <div key={idx} className="grid grid-cols-12 gap-2 items-center bg-gray-50 rounded-lg p-3">
+                  <div className="col-span-2">
+                    <select value={item.item_type} onChange={(e) => updateItem(idx, 'item_type', e.target.value)} className="form-select text-xs py-2">
+                      <option value="peca">Peça</option>
+                      <option value="servico">Serviço</option>
+                      <option value="mao_de_obra">Mão de Obra</option>
+                    </select>
+                  </div>
+                  <div className="col-span-5">
+                    <input value={item.description} onChange={(e) => updateItem(idx, 'description', e.target.value)} className="form-input text-xs py-2" placeholder="Descrição..." />
+                  </div>
+                  <div className="col-span-2">
+                    <input type="number" value={item.quantity} onChange={(e) => updateItem(idx, 'quantity', Number(e.target.value))} className="form-input text-xs py-2" min="0.01" step="0.01" placeholder="Qtd" />
+                  </div>
+                  <div className="col-span-2">
+                    <input type="number" value={item.unit_price} onChange={(e) => updateItem(idx, 'unit_price', Number(e.target.value))} className="form-input text-xs py-2" min="0" step="0.01" placeholder="R$ unit." />
+                  </div>
+                  <div className="col-span-1 flex justify-end">
+                    {items.length > 1 && (
+                      <button onClick={() => removeItem(idx)} className="text-red-400 hover:text-red-600 p-1">
+                        <XCircle size={16} />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="bg-blue-50 rounded-xl p-4 grid grid-cols-4 gap-3 text-center">
+            {[
+              { label: 'Peças', value: totalParts },
+              { label: 'Serviços', value: totalServices },
+              { label: 'Mão de Obra', value: totalLabor },
+              { label: 'Total', value: grandTotal },
+            ].map((s) => (
+              <div key={s.label}>
+                <p className="text-xs text-blue-600 mb-0.5">{s.label}</p>
+                <p className={`font-bold ${s.label === 'Total' ? 'text-blue-800 text-base' : 'text-blue-700'}`}>{formatCurrency(s.value)}</p>
+              </div>
+            ))}
+          </div>
+
+          <div>
+            <label className="form-label">Observações</label>
+            <textarea value={form.notes} onChange={(e) => setForm((p) => ({ ...p, notes: e.target.value }))} className="form-input min-h-[70px] resize-none" />
+          </div>
+
+          {error && <p className="text-red-600 text-sm bg-red-50 px-3 py-2 rounded-lg">{error}</p>}
+          <div className="flex justify-end gap-3 pt-2">
+            <button onClick={() => setModalOpen(false)} className="btn-secondary">Cancelar</button>
+            <button onClick={handleSave} disabled={saving} className="btn-primary">
+              {saving ? <><Loader2 size={15} className="animate-spin" /> Salvando...</> : 'Salvar Orçamento'}
+            </button>
+          </div>
+        </div>
+      </Modal>
+
+      {/* Detail Modal */}
+      <Modal open={detailOpen} onClose={() => setDetailOpen(false)} title="Detalhes do Orçamento" size="lg">
+        {selectedBudget && (
+          <div className="space-y-4">
+            <div className="flex items-center gap-2">
+              <span className={`badge ${BUDGET_STATUS_COLORS[selectedBudget.status]}`}>{BUDGET_STATUS_LABELS[selectedBudget.status]}</span>
+              <span className="text-sm text-gray-500">OS: <span className="font-mono font-semibold text-blue-700">{selectedBudget.service_orders?.os_number}</span></span>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 text-sm">
+              <div className="bg-gray-50 rounded-lg p-3">
+                <p className="text-gray-500 text-xs mb-1">Credenciado</p>
+                <p className="font-medium">{selectedBudget.credenciados?.razao_social}</p>
+              </div>
+              <div className="bg-gray-50 rounded-lg p-3">
+                <p className="text-gray-500 text-xs mb-1">Data de Envio</p>
+                <p className="font-medium">{formatDate(selectedBudget.submitted_at)}</p>
+              </div>
+            </div>
+
+            {budgetItems.length > 0 && (
+              <div>
+                <p className="text-xs font-semibold text-gray-500 uppercase mb-2">Itens</p>
+                <table className="w-full text-xs">
+                  <thead>
+                    <tr className="bg-gray-50 border-b border-gray-100">
+                      <th className="text-left px-3 py-2 font-semibold text-gray-500">Tipo</th>
+                      <th className="text-left px-3 py-2 font-semibold text-gray-500">Descrição</th>
+                      <th className="text-right px-3 py-2 font-semibold text-gray-500">Qtd</th>
+                      <th className="text-right px-3 py-2 font-semibold text-gray-500">Unit.</th>
+                      <th className="text-right px-3 py-2 font-semibold text-gray-500">Total</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-50">
+                    {budgetItems.map((item) => (
+                      <tr key={item.id}>
+                        <td className="px-3 py-2 text-gray-600">{ITEM_TYPE_LABELS[item.item_type]}</td>
+                        <td className="px-3 py-2 text-gray-800">{item.description}</td>
+                        <td className="px-3 py-2 text-right text-gray-600">{item.quantity}</td>
+                        <td className="px-3 py-2 text-right text-gray-600">{formatCurrency(item.unit_price)}</td>
+                        <td className="px-3 py-2 text-right font-semibold">{formatCurrency(item.total_price)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            <div className="bg-blue-50 rounded-xl p-4 grid grid-cols-4 gap-3 text-center">
+              {[
+                { label: 'Peças', value: selectedBudget.total_parts },
+                { label: 'Serviços', value: selectedBudget.total_services },
+                { label: 'Mão de Obra', value: selectedBudget.total_labor },
+                { label: 'Total', value: selectedBudget.total_value },
+              ].map((s) => (
+                <div key={s.label}>
+                  <p className="text-xs text-blue-600 mb-0.5">{s.label}</p>
+                  <p className={`font-bold ${s.label === 'Total' ? 'text-blue-800 text-base' : 'text-blue-700'}`}>{formatCurrency(s.value)}</p>
+                </div>
+              ))}
+            </div>
+
+            {selectedBudget.rejection_reason && (
+              <div className="bg-red-50 rounded-lg p-3">
+                <p className="text-xs font-semibold text-red-600 mb-1">Motivo da Reprovação</p>
+                <p className="text-sm text-red-700">{selectedBudget.rejection_reason}</p>
+              </div>
+            )}
+
+            {isGestor && selectedBudget.status === 'pendente' && (
+              <div className="flex gap-3 pt-2">
+                <button onClick={() => handleReject(selectedBudget.id)} className="btn-danger flex-1 justify-center">
+                  <XCircle size={16} /> Reprovar
+                </button>
+                <button onClick={() => handleApprove(selectedBudget.id)} className="btn-success flex-1 justify-center">
+                  <CheckCircle size={16} /> Aprovar
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+      </Modal>
+
+      <ExportModal
+        open={exportOpen}
+        onClose={() => setExportOpen(false)}
+        title="Relatório de Orçamentos"
+        subtitle="FleetManager - Gestão de Frotas"
+        columns={exportColumns}
+        rows={exportRows}
+        filters={{ ...(search ? { Busca: search } : {}), ...(statusFilter ? { Status: BUDGET_STATUS_LABELS[statusFilter] ?? statusFilter } : {}) }}
+        summary={exportSummary}
+        filename="orcamentos"
+      />
+    </div>
+  );
+}

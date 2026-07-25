@@ -1,0 +1,310 @@
+import { useEffect, useState } from 'react';
+import { Car, Download, Edit2, Loader2, Plus, Search, Trash2 } from 'lucide-react';
+import { supabase } from '../../lib/supabase';
+import { Client, Contract, Vehicle } from '../../types';
+import Modal from '../../components/Modal';
+import ExportModal from '../../components/ExportModal';
+import type { ExportColumn } from '../../lib/export';
+import { ASSET_STATUS_COLORS, ASSET_STATUS_LABELS } from '../../lib/utils';
+
+type VehicleWithClient = Vehicle & { clients?: Client };
+
+const EMPTY: Partial<Vehicle> = {
+  plate: '', renavam: '', chassis: '', brand: '', model: '', year: new Date().getFullYear(),
+  fuel_type: 'flex', current_km: 0, vehicle_type: 'automovel', cost_center: '',
+  responsible_unit: '', responsible_person: '', status: 'ativo', notes: '', client_id: '', contract_id: undefined,
+};
+
+export default function VehiclesPage() {
+  const [vehicles, setVehicles] = useState<VehicleWithClient[]>([]);
+  const [clients, setClients] = useState<Client[]>([]);
+  const [contracts, setContracts] = useState<Contract[]>([]);
+  const [filteredContracts, setFilteredContracts] = useState<Contract[]>([]);
+  const [search, setSearch] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editing, setEditing] = useState<Vehicle | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const [exportOpen, setExportOpen] = useState(false);
+  const [form, setForm] = useState({ ...EMPTY });
+
+  useEffect(() => { loadData(); }, []);
+
+  async function loadData() {
+    setLoading(true);
+    const [v, c, ct] = await Promise.all([
+      supabase.from('vehicles').select('*, clients(razao_social)').order('plate'),
+      supabase.from('clients').select('id, razao_social').eq('status', 'ativo').order('razao_social'),
+      supabase.from('contracts').select('id, contract_number, client_id').eq('status', 'ativo'),
+    ]);
+    setVehicles(v.data as VehicleWithClient[] ?? []);
+    setClients(c.data ?? []);
+    setContracts(ct.data as Contract[] ?? []);
+    setLoading(false);
+  }
+
+  function openCreate() {
+    setEditing(null);
+    setForm({ ...EMPTY, client_id: '' });
+    setFilteredContracts([]);
+    setError('');
+    setModalOpen(true);
+  }
+
+  function openEdit(v: Vehicle) {
+    setEditing(v);
+    setForm({ ...v });
+    setFilteredContracts(contracts.filter((c) => c.client_id === v.client_id));
+    setError('');
+    setModalOpen(true);
+  }
+
+  function handleClientChange(clientId: string) {
+    setForm((prev) => ({ ...prev, client_id: clientId, contract_id: undefined }));
+    setFilteredContracts(contracts.filter((c) => c.client_id === clientId));
+  }
+
+  async function handleSave() {
+    if (!form.plate?.trim()) { setError('Placa é obrigatória.'); return; }
+    if (!form.brand?.trim() || !form.model?.trim()) { setError('Marca e modelo são obrigatórios.'); return; }
+    if (!form.client_id) { setError('Selecione o cliente.'); return; }
+    setSaving(true);
+    setError('');
+
+    const payload = {
+      plate: form.plate, renavam: form.renavam, chassis: form.chassis, brand: form.brand, model: form.model,
+      year: form.year, fuel_type: form.fuel_type, current_km: form.current_km, vehicle_type: form.vehicle_type,
+      cost_center: form.cost_center, responsible_unit: form.responsible_unit, responsible_person: form.responsible_person,
+      status: form.status, notes: form.notes, client_id: form.client_id,
+      contract_id: form.contract_id || null, updated_at: new Date().toISOString(),
+    };
+
+    if (editing) {
+      const { error: e } = await supabase.from('vehicles').update(payload).eq('id', editing.id);
+      if (e) { setError('Erro ao atualizar veículo.'); setSaving(false); return; }
+    } else {
+      const { error: e } = await supabase.from('vehicles').insert(payload);
+      if (e) { setError('Erro ao criar veículo.'); setSaving(false); return; }
+    }
+    setSaving(false);
+    setModalOpen(false);
+    loadData();
+  }
+
+  async function handleDelete(id: string) {
+    if (!confirm('Excluir este veículo?')) return;
+    await supabase.from('vehicles').delete().eq('id', id);
+    loadData();
+  }
+
+  const filtered = vehicles.filter(
+    (v) =>
+      v.plate.toLowerCase().includes(search.toLowerCase()) ||
+      v.brand.toLowerCase().includes(search.toLowerCase()) ||
+      v.model.toLowerCase().includes(search.toLowerCase()) ||
+      (v.clients?.razao_social ?? '').toLowerCase().includes(search.toLowerCase())
+  );
+
+  const f = (field: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
+    setForm((prev) => ({ ...prev, [field]: e.target.type === 'number' ? Number(e.target.value) : e.target.value }));
+
+  const exportColumns: ExportColumn[] = [
+    { key: 'plate', label: 'Placa' },
+    { key: 'vehicle', label: 'Veículo' },
+    { key: 'client', label: 'Cliente' },
+    { key: 'year', label: 'Ano' },
+    { key: 'km', label: 'KM', numeric: true },
+    { key: 'fuel', label: 'Combustível' },
+    { key: 'status', label: 'Status' },
+  ];
+
+  const exportRows = filtered.map((v) => ({
+    plate: v.plate,
+    vehicle: `${v.brand} ${v.model}`,
+    client: v.clients?.razao_social ?? '-',
+    year: v.year ?? '-',
+    km: v.current_km,
+    fuel: v.fuel_type ?? '-',
+    status: ASSET_STATUS_LABELS[v.status] ?? v.status,
+  }));
+
+  return (
+    <div className="p-6 space-y-5">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold text-gray-900">Veículos</h1>
+          <p className="text-gray-500 text-sm mt-0.5">Frota automotiva cadastrada</p>
+        </div>
+        <div className="flex items-center gap-2">
+          <button onClick={() => setExportOpen(true)} className="btn-secondary"><Download size={16} /> Exportar</button>
+          <button onClick={openCreate} className="btn-primary"><Plus size={16} /> Novo Veículo</button>
+        </div>
+      </div>
+
+      <div className="card p-4">
+        <div className="relative">
+          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+          <input value={search} onChange={(e) => setSearch(e.target.value)} className="form-input pl-9" placeholder="Buscar por placa, marca, modelo ou cliente..." />
+        </div>
+      </div>
+
+      <div className="card overflow-hidden">
+        {loading ? (
+          <div className="flex items-center justify-center py-16"><Loader2 size={24} className="animate-spin text-blue-600" /></div>
+        ) : (
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="bg-gray-50 border-b border-gray-100">
+                <th className="text-left px-5 py-3 text-xs font-semibold text-gray-500 uppercase">Placa</th>
+                <th className="text-left px-5 py-3 text-xs font-semibold text-gray-500 uppercase">Veículo</th>
+                <th className="text-left px-5 py-3 text-xs font-semibold text-gray-500 uppercase">Cliente</th>
+                <th className="text-left px-5 py-3 text-xs font-semibold text-gray-500 uppercase">Ano</th>
+                <th className="text-left px-5 py-3 text-xs font-semibold text-gray-500 uppercase">KM</th>
+                <th className="text-left px-5 py-3 text-xs font-semibold text-gray-500 uppercase">Status</th>
+                <th className="px-5 py-3" />
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-50">
+              {filtered.length === 0 ? (
+                <tr><td colSpan={7} className="px-5 py-10 text-center text-gray-400">{search ? 'Nenhum veículo encontrado.' : 'Nenhum veículo cadastrado.'}</td></tr>
+              ) : (
+                filtered.map((v) => (
+                  <tr key={v.id} className="table-row-hover">
+                    <td className="px-5 py-3 font-mono font-semibold text-gray-900">{v.plate}</td>
+                    <td className="px-5 py-3">
+                      <div className="flex items-center gap-2">
+                        <div className="w-7 h-7 bg-blue-50 rounded-lg flex items-center justify-center flex-shrink-0">
+                          <Car size={14} className="text-blue-600" />
+                        </div>
+                        <div>
+                          <p className="font-medium text-gray-900">{v.brand} {v.model}</p>
+                          <p className="text-xs text-gray-500">{v.vehicle_type} · {v.fuel_type}</p>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-5 py-3 text-gray-600">{v.clients?.razao_social ?? '-'}</td>
+                    <td className="px-5 py-3 text-gray-600">{v.year ?? '-'}</td>
+                    <td className="px-5 py-3 text-gray-600">{v.current_km.toLocaleString('pt-BR')} km</td>
+                    <td className="px-5 py-3">
+                      <span className={`badge ${ASSET_STATUS_COLORS[v.status]}`}>{ASSET_STATUS_LABELS[v.status]}</span>
+                    </td>
+                    <td className="px-5 py-3">
+                      <div className="flex items-center justify-end gap-1">
+                        <button onClick={() => openEdit(v)} className="p-1.5 rounded hover:bg-gray-100 text-gray-500 hover:text-blue-600 transition-colors"><Edit2 size={15} /></button>
+                        <button onClick={() => handleDelete(v.id)} className="p-1.5 rounded hover:bg-gray-100 text-gray-500 hover:text-red-600 transition-colors"><Trash2 size={15} /></button>
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        )}
+      </div>
+
+      <Modal open={modalOpen} onClose={() => setModalOpen(false)} title={editing ? 'Editar Veículo' : 'Novo Veículo'} size="xl">
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="form-label">Cliente *</label>
+              <select value={form.client_id} onChange={(e) => handleClientChange(e.target.value)} className="form-select">
+                <option value="">Selecione...</option>
+                {clients.map((c) => <option key={c.id} value={c.id}>{c.razao_social}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="form-label">Contrato</label>
+              <select value={form.contract_id ?? ''} onChange={f('contract_id')} className="form-select">
+                <option value="">Nenhum</option>
+                {filteredContracts.map((c) => <option key={c.id} value={c.id}>{c.contract_number}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="form-label">Placa *</label>
+              <input value={form.plate ?? ''} onChange={f('plate')} className="form-input uppercase" placeholder="ABC-1234" />
+            </div>
+            <div>
+              <label className="form-label">Tipo</label>
+              <select value={form.vehicle_type ?? ''} onChange={f('vehicle_type')} className="form-select">
+                <option value="automovel">Automóvel</option>
+                <option value="utilitario">Utilitário</option>
+                <option value="caminhonete">Caminhonete</option>
+                <option value="caminhao">Caminhão</option>
+                <option value="motocicleta">Motocicleta</option>
+                <option value="equipamento">Máquina/Equipamento</option>
+              </select>
+            </div>
+            <div>
+              <label className="form-label">Marca *</label>
+              <input value={form.brand ?? ''} onChange={f('brand')} className="form-input" placeholder="Toyota" />
+            </div>
+            <div>
+              <label className="form-label">Modelo *</label>
+              <input value={form.model ?? ''} onChange={f('model')} className="form-input" placeholder="Hilux" />
+            </div>
+            <div>
+              <label className="form-label">Ano</label>
+              <input type="number" value={form.year ?? ''} onChange={f('year')} className="form-input" placeholder="2022" />
+            </div>
+            <div>
+              <label className="form-label">Combustível</label>
+              <select value={form.fuel_type ?? ''} onChange={f('fuel_type')} className="form-select">
+                <option value="flex">Flex</option>
+                <option value="gasolina">Gasolina</option>
+                <option value="diesel">Diesel</option>
+                <option value="etanol">Etanol</option>
+                <option value="eletrico">Elétrico</option>
+                <option value="hibrido">Híbrido</option>
+              </select>
+            </div>
+            <div>
+              <label className="form-label">KM Atual</label>
+              <input type="number" value={form.current_km ?? 0} onChange={f('current_km')} className="form-input" min="0" />
+            </div>
+            <div>
+              <label className="form-label">RENAVAM</label>
+              <input value={form.renavam ?? ''} onChange={f('renavam')} className="form-input" />
+            </div>
+            <div>
+              <label className="form-label">Responsável</label>
+              <input value={form.responsible_person ?? ''} onChange={f('responsible_person')} className="form-input" />
+            </div>
+            <div>
+              <label className="form-label">Status</label>
+              <select value={form.status ?? 'ativo'} onChange={f('status')} className="form-select">
+                <option value="ativo">Ativo</option>
+                <option value="inativo">Inativo</option>
+                <option value="em_manutencao">Em Manutenção</option>
+                <option value="bloqueado">Bloqueado</option>
+                <option value="vendido">Vendido</option>
+              </select>
+            </div>
+            <div className="col-span-2">
+              <label className="form-label">Observações</label>
+              <textarea value={form.notes ?? ''} onChange={f('notes')} className="form-input min-h-[70px] resize-none" />
+            </div>
+          </div>
+          {error && <p className="text-red-600 text-sm bg-red-50 px-3 py-2 rounded-lg">{error}</p>}
+          <div className="flex justify-end gap-3 pt-2">
+            <button onClick={() => setModalOpen(false)} className="btn-secondary">Cancelar</button>
+            <button onClick={handleSave} disabled={saving} className="btn-primary">
+              {saving ? <><Loader2 size={15} className="animate-spin" /> Salvando...</> : 'Salvar'}
+            </button>
+          </div>
+        </div>
+      </Modal>
+
+      <ExportModal
+        open={exportOpen}
+        onClose={() => setExportOpen(false)}
+        title="Relatório de Veículos"
+        subtitle="FleetManager - Gestão de Frotas"
+        columns={exportColumns}
+        rows={exportRows}
+        filters={search ? { Busca: search } : {}}
+        filename="veiculos"
+      />
+    </div>
+  );
+}
