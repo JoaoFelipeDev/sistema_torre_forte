@@ -1,16 +1,21 @@
 import { useEffect, useState } from 'react';
 import { CheckCircle, Download, Loader2, Plus, Search, XCircle } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
-import { Budget, BudgetItem, Credenciado, ServiceOrder } from '../../types';
+import { ApproveBudgetResult, Budget, BudgetItem, Contract, Credenciado, ServiceOrder } from '../../types';
 import Modal from '../../components/Modal';
 import ExportModal from '../../components/ExportModal';
+import BudgetApprovalModal from '../../components/financial/BudgetApprovalModal';
 import type { ExportColumn, ExportSummaryItem } from '../../lib/export';
 import { BUDGET_STATUS_COLORS, BUDGET_STATUS_LABELS, formatCurrency, formatDate } from '../../lib/utils';
 import { useAuth } from '../../contexts/AuthContext';
+import { notifyClientUsers, notifyCredenciadoUsers } from '../../lib/notifications';
 
 type BudgetWithRels = Budget & {
   credenciados?: Credenciado;
-  service_orders?: ServiceOrder & { clients?: { razao_social: string } };
+  service_orders?: ServiceOrder & {
+    clients?: { razao_social: string };
+    contracts?: Contract;
+  };
 };
 
 export default function BudgetsPage() {
@@ -27,6 +32,9 @@ export default function BudgetsPage() {
   const [budgetItems, setBudgetItems] = useState<BudgetItem[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [approvalOpen, setApprovalOpen] = useState(false);
+  const [approvalMode, setApprovalMode] = useState<'approve' | 'reject' | 'reverse'>('approve');
+  const [approving, setApproving] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const [form, setForm] = useState({
     service_order_id: '', credenciado_id: '', notes: '',
@@ -43,7 +51,7 @@ export default function BudgetsPage() {
   async function loadData() {
     setLoading(true);
     const [b, os, cr] = await Promise.all([
-      supabase.from('budgets').select('*, credenciados(razao_social), service_orders(os_number, title, status, clients(razao_social))').order('created_at', { ascending: false }),
+      supabase.from('budgets').select('*, credenciados(razao_social), service_orders(os_number, title, status, client_id, diagnosis, description, clients(razao_social), contracts(*))').order('created_at', { ascending: false }),
       supabase.from('service_orders').select('id, os_number, title, client_id, status').in('status', ['aguardando_orcamento', 'aguardando_diagnostico', 'em_analise', 'aberta']),
       supabase.from('credenciados').select('id, razao_social').eq('status', 'ativo').order('razao_social'),
     ]);
@@ -91,7 +99,6 @@ export default function BudgetsPage() {
       total_parts: totalParts,
       total_services: totalServices,
       total_labor: totalLabor,
-      total_value: grandTotal,
       notes: form.notes,
       status: 'pendente',
     }).select().maybeSingle();
@@ -115,20 +122,81 @@ export default function BudgetsPage() {
     loadData();
   }
 
-  async function handleApprove(id: string) {
-    if (!confirm('Aprovar este orçamento? O valor será abatido automaticamente do contrato.')) return;
-    await supabase.from('budgets').update({ status: 'aprovado', reviewed_at: new Date().toISOString() }).eq('id', id);
+  async function handleApproveRpc() {
+    if (!selectedBudget) return;
+    setApproving(true);
+    const { data, error } = await supabase.rpc('approve_budget', { p_budget_id: selectedBudget.id });
+    setApproving(false);
+    if (error) throw new Error(error.message);
+    const result = data as ApproveBudgetResult;
+    if (!result?.success) throw new Error('Erro ao aprovar orçamento.');
+
+    const osNum = selectedBudget.service_orders?.os_number ?? 'OS';
+    const credId = selectedBudget.credenciado_id;
+    const clientId = selectedBudget.service_orders?.client_id;
+    await Promise.all([
+      notifyCredenciadoUsers(
+        credId,
+        'Orçamento aprovado',
+        `O orçamento da ${osNum} foi aprovado no valor de ${formatCurrency(selectedBudget.total_value)}.`,
+        'orcamento_aprovado',
+        'credenciado-os'
+      ),
+      clientId
+        ? notifyClientUsers(
+            clientId,
+            'Orçamento aprovado',
+            `Orçamento da ${osNum} aprovado — ${formatCurrency(selectedBudget.total_value)} empenhado no contrato.`,
+            'orcamento_aprovado',
+            'cliente-dashboard'
+          )
+        : Promise.resolve(),
+    ]);
+
     loadData();
     setDetailOpen(false);
+    setApprovalOpen(false);
   }
 
-  async function handleReject(id: string) {
-    const reason = prompt('Motivo da reprovação:');
-    if (reason === null) return;
-    await supabase.from('budgets').update({ status: 'reprovado', rejection_reason: reason, reviewed_at: new Date().toISOString() }).eq('id', id);
-    await supabase.from('service_orders').update({ status: 'aguardando_orcamento', updated_at: new Date().toISOString() }).eq('id', selectedBudget?.service_order_id);
+  async function handleRejectRpc(reason: string) {
+    if (!selectedBudget) return;
+    const wasApproved = selectedBudget.status === 'aprovado';
+    setApproving(true);
+    const { error } = await supabase.rpc('reject_budget', { p_budget_id: selectedBudget.id, p_reason: reason });
+    setApproving(false);
+    if (error) throw new Error(error.message);
+
+    const osNum = selectedBudget.service_orders?.os_number ?? 'OS';
+    const credId = selectedBudget.credenciado_id;
+    const clientId = selectedBudget.service_orders?.client_id;
+    const msg = wasApproved
+      ? `Orçamento da ${osNum} reprovado com estorno de ${formatCurrency(selectedBudget.total_value)}. Motivo: ${reason}`
+      : `Orçamento da ${osNum} reprovado. Motivo: ${reason}`;
+
+    await Promise.all([
+      notifyCredenciadoUsers(credId, 'Orçamento reprovado', msg, 'orcamento_reprovado', 'credenciado-os'),
+      clientId && wasApproved
+        ? notifyClientUsers(clientId, 'Estorno de empenho', msg, 'orcamento_reprovado', 'cliente-dashboard')
+        : Promise.resolve(),
+    ]);
+
     loadData();
     setDetailOpen(false);
+    setApprovalOpen(false);
+  }
+
+  function openApproval() {
+    if (selectedBudget) {
+      setApprovalMode('approve');
+      setApprovalOpen(true);
+    }
+  }
+
+  function openReject(mode: 'reject' | 'reverse' = 'reject') {
+    if (selectedBudget) {
+      setApprovalMode(mode);
+      setApprovalOpen(true);
+    }
   }
 
   const filtered = budgets.filter((b) => {
@@ -170,8 +238,8 @@ export default function BudgetsPage() {
     <div className="p-6 space-y-5">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Orçamentos</h1>
-          <p className="text-gray-500 text-sm mt-0.5">Orçamentos de manutenção enviados pelos credenciados</p>
+          <h1 className="page-title">Orçamentos</h1>
+          <p className="page-subtitle">Orçamentos de manutenção enviados pelos credenciados</p>
         </div>
         <div className="flex items-center gap-2">
           <button onClick={() => setExportOpen(true)} className="btn-secondary"><Download size={16} /> Exportar</button>
@@ -194,7 +262,7 @@ export default function BudgetsPage() {
 
       <div className="card overflow-hidden">
         {loading ? (
-          <div className="flex items-center justify-center py-16"><Loader2 size={24} className="animate-spin text-blue-600" /></div>
+          <div className="flex items-center justify-center py-16"><Loader2 size={24} className="animate-spin text-brass-500" /></div>
         ) : (
           <table className="w-full text-sm">
             <thead>
@@ -393,11 +461,19 @@ export default function BudgetsPage() {
 
             {isGestor && selectedBudget.status === 'pendente' && (
               <div className="flex gap-3 pt-2">
-                <button onClick={() => handleReject(selectedBudget.id)} className="btn-danger flex-1 justify-center">
+                <button onClick={() => openReject('reject')} className="btn-danger flex-1 justify-center">
                   <XCircle size={16} /> Reprovar
                 </button>
-                <button onClick={() => handleApprove(selectedBudget.id)} className="btn-success flex-1 justify-center">
-                  <CheckCircle size={16} /> Aprovar
+                <button onClick={openApproval} className="btn-success flex-1 justify-center">
+                  <CheckCircle size={16} /> Aprovar orçamento
+                </button>
+              </div>
+            )}
+
+            {isGestor && selectedBudget.status === 'aprovado' && (
+              <div className="flex gap-3 pt-2">
+                <button onClick={() => openReject('reverse')} className="btn-danger flex-1 justify-center">
+                  <XCircle size={16} /> Reprovar e estornar empenho
                 </button>
               </div>
             )}
@@ -405,11 +481,26 @@ export default function BudgetsPage() {
         )}
       </Modal>
 
+      {selectedBudget && (
+        <BudgetApprovalModal
+          open={approvalOpen}
+          onClose={() => setApprovalOpen(false)}
+          budget={selectedBudget}
+          items={budgetItems}
+          serviceOrder={selectedBudget.service_orders}
+          onApprove={handleApproveRpc}
+          onReject={handleRejectRpc}
+          approving={approving}
+          rejectOnly={approvalMode === 'reverse'}
+          initialStep="review"
+        />
+      )}
+
       <ExportModal
         open={exportOpen}
         onClose={() => setExportOpen(false)}
         title="Relatório de Orçamentos"
-        subtitle="FleetManager - Gestão de Frotas"
+        subtitle="Torre Forte — Gestão de Frotas"
         columns={exportColumns}
         rows={exportRows}
         filters={{ ...(search ? { Busca: search } : {}), ...(statusFilter ? { Status: BUDGET_STATUS_LABELS[statusFilter] ?? statusFilter } : {}) }}

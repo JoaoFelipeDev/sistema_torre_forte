@@ -5,9 +5,9 @@ import { useAuth } from '../../contexts/AuthContext';
 import { Budget } from '../../types';
 import { BUDGET_STATUS_COLORS, BUDGET_STATUS_LABELS, formatCurrency, formatDate } from '../../lib/utils';
 
-interface BudgetWithOS extends Budget {
+type BudgetWithOS = Budget & {
   service_orders?: { os_number: string; title: string; approved_value: number; status: string };
-}
+};
 
 export default function CredenciadoFinancial() {
   const { profile } = useAuth();
@@ -15,7 +15,12 @@ export default function CredenciadoFinancial() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (profile?.credenciado_id) loadData();
+    if (!profile) return;
+    if (!profile.credenciado_id) {
+      setLoading(false);
+      return;
+    }
+    loadData();
   }, [profile]);
 
   async function loadData() {

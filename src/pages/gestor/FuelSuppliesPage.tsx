@@ -1,11 +1,12 @@
 import { useEffect, useState, useMemo } from 'react';
 import { Anchor, Car, Download, Edit2, Fuel, Loader2, Plus, Search, Trash2, TrendingDown } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
-import { Client, Contract, FuelStation, Vehicle, Vessel } from '../../types';
+import { ClientSummary, Contract, FuelStation, Vehicle, Vessel } from '../../types';
 import Modal from '../../components/Modal';
 import ExportModal from '../../components/ExportModal';
 import { formatCurrency, formatDatetime } from '../../lib/utils';
 import type { ExportColumn, ExportSummaryItem } from '../../lib/export';
+import { notifyClientUsers } from '../../lib/notifications';
 
 type AssetType = 'veiculo' | 'embarcacao';
 
@@ -32,13 +33,13 @@ interface FuelSupply {
   supply_date: string;
   notes?: string;
   created_at: string;
-  clients?: Client;
+  clients?: ClientSummary;
   vehicles?: Vehicle;
   vessels?: Vessel;
 }
 
-type VehicleWithClient = Vehicle & { clients?: Client };
-type VesselWithClient = Vessel & { clients?: Client };
+type VehicleWithClient = Vehicle & { clients?: ClientSummary };
+type VesselWithClient = Vessel & { clients?: ClientSummary };
 
 const EMPTY_FORM: Partial<FuelSupply> = {
   asset_type: 'veiculo',
@@ -66,7 +67,7 @@ export default function FuelSuppliesPage() {
   const [supplies, setSupplies] = useState<FuelSupply[]>([]);
   const [vehicles, setVehicles] = useState<VehicleWithClient[]>([]);
   const [vessels, setVessels] = useState<VesselWithClient[]>([]);
-  const [clients, setClients] = useState<Client[]>([]);
+  const [clients, setClients] = useState<ClientSummary[]>([]);
   const [contracts, setContracts] = useState<Contract[]>([]);
   const [stations, setStations] = useState<FuelStation[]>([]);
   const [search, setSearch] = useState('');
@@ -94,7 +95,7 @@ export default function FuelSuppliesPage() {
     setSupplies(fs.data as FuelSupply[] ?? []);
     setVehicles(v.data as VehicleWithClient[] ?? []);
     setVessels(vs.data as VesselWithClient[] ?? []);
-    setClients(c.data ?? []);
+    setClients(c.data as ClientSummary[] ?? []);
     setContracts(ct.data as Contract[] ?? []);
     setStations(st.data as FuelStation[] ?? []);
     setLoading(false);
@@ -180,7 +181,6 @@ export default function FuelSuppliesPage() {
       distance_traveled: form.distance_traveled,
       liters: form.liters,
       price_per_liter: form.price_per_liter,
-      total_cost: (form.liters ?? 0) * (form.price_per_liter ?? 0),
       fuel_station: form.fuel_station,
       payment_method: form.payment_method,
       fuel_consumption: consumption || null,
@@ -196,6 +196,19 @@ export default function FuelSuppliesPage() {
     } else {
       const { error: e } = await supabase.from('fuel_supplies').insert(payload);
       if (e) { setError('Erro ao registrar abastecimento.'); setSaving(false); return; }
+
+      const assetLabel = form.asset_type === 'veiculo' ? 'veículo' : 'embarcação';
+      const total = (form.liters ?? 0) * (form.price_per_liter ?? 0);
+      if (form.client_id) {
+        await notifyClientUsers(
+          form.client_id,
+          'Abastecimento registrado',
+          `${form.equipment_name ?? assetLabel}: ${(form.liters ?? 0).toLocaleString('pt-BR')} L — ${formatCurrency(total)}.`,
+          'abastecimento',
+          'cliente-dashboard',
+          { asset_type: form.asset_type, equipment_name: form.equipment_name }
+        );
+      }
     }
     setSaving(false);
     setModalOpen(false);
@@ -243,7 +256,7 @@ export default function FuelSuppliesPage() {
 
     const equipmentRows: { name: string; liters: number; cost: number; avgConsumption: number; unit: string }[] = [];
 
-    equipMap.forEach((supplyList, _key) => {
+    equipMap.forEach((supplyList) => {
       const sorted = [...supplyList].sort((a, b) => new Date(a.supply_date).getTime() - new Date(b.supply_date).getTime());
       const name = sorted[0]?.equipment_name ?? 'Desconhecido';
       const litros = sorted.reduce((s, r) => s + r.liters, 0);
@@ -580,12 +593,12 @@ export default function FuelSuppliesPage() {
 
             <div>
               <label className="form-label">
-                {activeTab === 'veiculo' ? 'Hodômetro (km) *' : 'Horímetro (h) *'}
+                {form.asset_type === 'veiculo' ? 'Hodômetro (km) *' : 'Horímetro (h) *'}
               </label>
               <input type="number" step="0.01" value={form.odometer_reading ?? 0} onChange={f('odometer_reading')} className="form-input" min="0" />
               <p className="text-xs text-gray-400 mt-1">Necessário para calcular consumo médio automaticamente</p>
             </div>
-            {activeTab === 'veiculo' && (
+            {form.asset_type === 'veiculo' && (
               <div>
                 <label className="form-label">Distância Percorrida (km)</label>
                 <input type="number" step="0.01" value={form.distance_traveled ?? 0} onChange={f('distance_traveled')} className="form-input" min="0" />
@@ -631,7 +644,7 @@ export default function FuelSuppliesPage() {
 
             <div>
               <label className="form-label">
-                Consumo Manual ({activeTab === 'veiculo' ? 'km/l' : 'l/h'})
+                Consumo Manual ({form.asset_type === 'veiculo' ? 'km/l' : 'l/h'})
               </label>
               <input type="number" step="0.01" value={form.fuel_consumption ?? 0} onChange={f('fuel_consumption')} className="form-input" min="0" />
               <p className="text-xs text-gray-400 mt-1">Deixe 0 para calcular automaticamente</p>

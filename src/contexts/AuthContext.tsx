@@ -1,7 +1,8 @@
 import { createContext, useContext, useEffect, useState, ReactNode } from 'react';
-import { User, Session } from '@supabase/supabase-js';
+import { User, Session, AuthError } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
 import { Profile } from '../types';
+import { getAuthErrorMessage } from '../lib/auth-errors';
 
 interface AuthContextType {
   user: User | null;
@@ -9,7 +10,7 @@ interface AuthContextType {
   session: Session | null;
   loading: boolean;
   signIn: (email: string, password: string) => Promise<{ error: Error | null }>;
-  signUp: (email: string, password: string, fullName: string, role: string) => Promise<{ error: Error | null }>;
+  signUp: (email: string, password: string, fullName: string, role: string) => Promise<{ error: Error | null; needsEmailConfirmation?: boolean }>;
   signOut: () => Promise<void>;
   refreshProfile: () => Promise<void>;
 }
@@ -68,18 +69,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   async function signIn(email: string, password: string) {
     const { error } = await supabase.auth.signInWithPassword({ email, password });
-    return { error: error as Error | null };
+    if (error) {
+      return { error: new Error(getAuthErrorMessage(error)) };
+    }
+    return { error: null };
   }
 
   async function signUp(email: string, password: string, fullName: string, role: string) {
-    const { error } = await supabase.auth.signUp({
+    const { data, error } = await supabase.auth.signUp({
       email,
       password,
       options: {
         data: { full_name: fullName, role },
       },
     });
-    return { error: error as Error | null };
+    if (error) {
+      return { error: new Error(getAuthErrorMessage(error as AuthError)), needsEmailConfirmation: false };
+    }
+    const needsEmailConfirmation = Boolean(data.user && !data.session);
+    return { error: null, needsEmailConfirmation };
   }
 
   async function signOut() {

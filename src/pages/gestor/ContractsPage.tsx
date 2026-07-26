@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AlertCircle, ArrowRight, Download, Edit2, Loader2, Plus, Search, ShieldAlert, Trash2 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
-import { Client, Contract } from '../../types';
+import { Client, ClientSummary, Contract, ContractStatus } from '../../types';
 import Modal from '../../components/Modal';
 import ExportModal from '../../components/ExportModal';
 import type { ExportColumn, ExportSummaryItem } from '../../lib/export';
@@ -13,7 +13,7 @@ interface ContractWithClient extends Contract {
 
 export default function ContractsPage() {
   const [contracts, setContracts] = useState<ContractWithClient[]>([]);
-  const [clients, setClients] = useState<Client[]>([]);
+  const [clients, setClients] = useState<ClientSummary[]>([]);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
@@ -41,7 +41,7 @@ export default function ContractsPage() {
       supabase.from('clients').select('id, razao_social').eq('status', 'ativo').order('razao_social'),
     ]);
     setContracts(c.data as ContractWithClient[] ?? []);
-    setClients(cl.data ?? []);
+    setClients(cl.data as ClientSummary[] ?? []);
     setLoading(false);
   }
 
@@ -85,7 +85,7 @@ export default function ContractsPage() {
       end_date: form.end_date,
       total_value: value,
       cost_center: form.cost_center,
-      status: form.status as any,
+      status: form.status as ContractStatus,
       notes: form.notes,
       updated_at: new Date().toISOString(),
     };

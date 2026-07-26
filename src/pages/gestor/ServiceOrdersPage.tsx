@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Download, Edit2, Loader2, Plus, Search } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
-import { Client, Contract, Credenciado, ServiceOrder, Vehicle, Vessel } from '../../types';
+import { AssetType, ClientSummary, Contract, Credenciado, MaintenanceType, OsStatus, ServiceOrder, Vehicle, Vessel } from '../../types';
 import Modal from '../../components/Modal';
 import ExportModal from '../../components/ExportModal';
 import type { ExportColumn, ExportSummaryItem } from '../../lib/export';
@@ -9,7 +9,7 @@ import { OS_STATUS_COLORS, OS_STATUS_LABELS, formatCurrency, formatDate } from '
 import { useAuth } from '../../contexts/AuthContext';
 
 type OSWithRels = ServiceOrder & {
-  clients?: Client;
+  clients?: ClientSummary;
   credenciados?: Credenciado;
   vehicles?: Vehicle;
   vessels?: Vessel;
@@ -18,7 +18,7 @@ type OSWithRels = ServiceOrder & {
 export default function ServiceOrdersPage() {
   const { user, profile } = useAuth();
   const [orders, setOrders] = useState<OSWithRels[]>([]);
-  const [clients, setClients] = useState<Client[]>([]);
+  const [clients, setClients] = useState<ClientSummary[]>([]);
   const [contracts, setContracts] = useState<Contract[]>([]);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [vessels, setVessels] = useState<Vessel[]>([]);
@@ -55,7 +55,7 @@ export default function ServiceOrdersPage() {
       supabase.from('credenciados').select('id, razao_social').eq('status', 'ativo').order('razao_social'),
     ]);
     setOrders(os.data as OSWithRels[] ?? []);
-    setClients(cl.data ?? []);
+    setClients(cl.data as ClientSummary[] ?? []);
     setContracts(ct.data as Contract[] ?? []);
     setVehicles(v.data as Vehicle[] ?? []);
     setVessels(ve.data as Vessel[] ?? []);
@@ -66,8 +66,8 @@ export default function ServiceOrdersPage() {
   function handleClientChange(clientId: string) {
     setForm((prev) => ({ ...prev, client_id: clientId, contract_id: '', vehicle_id: '', vessel_id: '' }));
     setFilteredContracts(contracts.filter((c) => c.client_id === clientId));
-    setFilteredVehicles(vehicles.filter((v) => (v as any).client_id === clientId));
-    setFilteredVessels(vessels.filter((v) => (v as any).client_id === clientId));
+    setFilteredVehicles(vehicles.filter((v) => v.client_id === clientId));
+    setFilteredVessels(vessels.filter((v) => v.client_id === clientId));
   }
 
   function openCreate() {
@@ -89,8 +89,8 @@ export default function ServiceOrdersPage() {
       diagnosis: os.diagnosis ?? '', status: os.status, priority: os.priority, notes: os.notes ?? '',
     });
     setFilteredContracts(contracts.filter((c) => c.client_id === os.client_id));
-    setFilteredVehicles(vehicles.filter((v) => (v as any).client_id === os.client_id));
-    setFilteredVessels(vessels.filter((v) => (v as any).client_id === os.client_id));
+    setFilteredVehicles(vehicles.filter((v) => v.client_id === os.client_id));
+    setFilteredVessels(vessels.filter((v) => v.client_id === os.client_id));
     setError('');
     setModalOpen(true);
   }
@@ -105,10 +105,10 @@ export default function ServiceOrdersPage() {
     setError('');
 
     const payload = {
-      client_id: form.client_id, contract_id: form.contract_id, asset_type: form.asset_type as any,
+      client_id: form.client_id, contract_id: form.contract_id, asset_type: form.asset_type as AssetType,
       vehicle_id: form.vehicle_id || null, vessel_id: form.vessel_id || null, credenciado_id: form.credenciado_id || null,
-      maintenance_type: form.maintenance_type as any, title: form.title, description: form.description,
-      diagnosis: form.diagnosis, status: form.status as any, priority: form.priority, notes: form.notes,
+      maintenance_type: form.maintenance_type as MaintenanceType, title: form.title, description: form.description,
+      diagnosis: form.diagnosis, status: form.status as OsStatus, priority: form.priority, notes: form.notes,
       updated_at: new Date().toISOString(),
     };
 
@@ -128,7 +128,7 @@ export default function ServiceOrdersPage() {
   async function updateStatus(id: string, status: string) {
     await supabase.from('service_orders').update({ status, updated_at: new Date().toISOString() }).eq('id', id);
     loadData();
-    if (selectedOS?.id === id) setSelectedOS((prev) => prev ? { ...prev, status: status as any } : null);
+    if (selectedOS?.id === id) setSelectedOS((prev) => prev ? { ...prev, status: status as OsStatus } : null);
   }
 
   const filtered = orders.filter((o) => {
@@ -403,7 +403,7 @@ export default function ServiceOrdersPage() {
               <div>
                 <p className="text-xs font-semibold text-gray-500 uppercase mb-2">Atualizar Status</p>
                 <div className="flex flex-wrap gap-2">
-                  {(['em_analise', 'aguardando_diagnostico', 'aguardando_orcamento', 'aguardando_aprovacao', 'aprovada', 'em_execucao', 'finalizada', 'cancelada'] as const).map((s) => (
+                  {(['em_analise', 'aguardando_diagnostico', 'aguardando_orcamento', 'aguardando_aprovacao', 'aprovada', 'em_execucao', 'finalizada', 'faturada', 'paga', 'cancelada'] as const).map((s) => (
                     <button
                       key={s}
                       onClick={() => updateStatus(selectedOS.id, s)}

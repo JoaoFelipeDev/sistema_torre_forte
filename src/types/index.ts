@@ -19,6 +19,19 @@ export type CredenciadoType = 'oficina_mecanica' | 'empresa_nautica' | 'estaleir
 export type MaintenanceType = 'preventiva' | 'corretiva';
 export type AssetType = 'veiculo' | 'embarcacao';
 
+export type FinancialTransactionType =
+  | 'empenho'
+  | 'estorno_empenho'
+  | 'execucao'
+  | 'faturamento'
+  | 'pagamento'
+  | 'cancelamento';
+
+export interface ClientSummary {
+  id: string;
+  razao_social: string;
+}
+
 export interface Profile {
   id: string;
   role: UserRole;
@@ -57,11 +70,45 @@ export interface Contract {
   executed_value: number;
   invoiced_value: number;
   paid_value: number;
+  available_balance?: number;
+  block_overdraft?: boolean;
   cost_center?: string;
   status: ContractStatus;
   notes?: string;
   created_at: string;
   clients?: Client;
+}
+
+export interface FinancialTransaction {
+  id: string;
+  contract_id: string;
+  budget_id?: string;
+  service_order_id?: string;
+  transaction_type: FinancialTransactionType;
+  amount: number;
+  balance_before: number;
+  balance_after: number;
+  created_by: string;
+  notes?: string;
+  created_at: string;
+}
+
+export interface ContractFinancialSnapshot {
+  total: number;
+  committed: number;
+  executed: number;
+  invoiced: number;
+  paid: number;
+  availableBalance: number;
+  pctCommitted: number;
+  pctExecuted: number;
+}
+
+export interface ApproveBudgetResult {
+  success: boolean;
+  balance_before: number;
+  balance_after: number;
+  amount: number;
 }
 
 export interface Credenciado {

@@ -1,17 +1,17 @@
 import { useEffect, useState } from 'react';
 import { Anchor, Download, Edit2, Loader2, Plus, Search, Trash2 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
-import { Client, Contract, Vessel } from '../../types';
+import { ClientSummary, Contract, Vessel } from '../../types';
 import Modal from '../../components/Modal';
 import ExportModal from '../../components/ExportModal';
 import type { ExportColumn } from '../../lib/export';
 import { ASSET_STATUS_COLORS, ASSET_STATUS_LABELS } from '../../lib/utils';
 
-type VesselWithClient = Vessel & { clients?: Client };
+type VesselWithClient = Vessel & { clients?: ClientSummary };
 
 export default function VesselsPage() {
   const [vessels, setVessels] = useState<VesselWithClient[]>([]);
-  const [clients, setClients] = useState<Client[]>([]);
+  const [clients, setClients] = useState<ClientSummary[]>([]);
   const [contracts, setContracts] = useState<Contract[]>([]);
   const [filteredContracts, setFilteredContracts] = useState<Contract[]>([]);
   const [search, setSearch] = useState('');
@@ -37,7 +37,7 @@ export default function VesselsPage() {
       supabase.from('contracts').select('id, contract_number, client_id').eq('status', 'ativo'),
     ]);
     setVessels(v.data as VesselWithClient[] ?? []);
-    setClients(c.data ?? []);
+    setClients(c.data as ClientSummary[] ?? []);
     setContracts(ct.data as Contract[] ?? []);
     setLoading(false);
   }

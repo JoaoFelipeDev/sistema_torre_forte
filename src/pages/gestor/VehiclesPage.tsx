@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
 import { Car, Download, Edit2, Loader2, Plus, Search, Trash2 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
-import { Client, Contract, Vehicle } from '../../types';
+import { ClientSummary, Contract, Vehicle } from '../../types';
 import Modal from '../../components/Modal';
 import ExportModal from '../../components/ExportModal';
 import type { ExportColumn } from '../../lib/export';
 import { ASSET_STATUS_COLORS, ASSET_STATUS_LABELS } from '../../lib/utils';
 
-type VehicleWithClient = Vehicle & { clients?: Client };
+type VehicleWithClient = Vehicle & { clients?: ClientSummary };
 
 const EMPTY: Partial<Vehicle> = {
   plate: '', renavam: '', chassis: '', brand: '', model: '', year: new Date().getFullYear(),
@@ -17,7 +17,7 @@ const EMPTY: Partial<Vehicle> = {
 
 export default function VehiclesPage() {
   const [vehicles, setVehicles] = useState<VehicleWithClient[]>([]);
-  const [clients, setClients] = useState<Client[]>([]);
+  const [clients, setClients] = useState<ClientSummary[]>([]);
   const [contracts, setContracts] = useState<Contract[]>([]);
   const [filteredContracts, setFilteredContracts] = useState<Contract[]>([]);
   const [search, setSearch] = useState('');
@@ -39,7 +39,7 @@ export default function VehiclesPage() {
       supabase.from('contracts').select('id, contract_number, client_id').eq('status', 'ativo'),
     ]);
     setVehicles(v.data as VehicleWithClient[] ?? []);
-    setClients(c.data ?? []);
+    setClients(c.data as ClientSummary[] ?? []);
     setContracts(ct.data as Contract[] ?? []);
     setLoading(false);
   }

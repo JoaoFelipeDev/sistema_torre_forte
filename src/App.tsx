@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import LoginPage from './pages/LoginPage';
+import InstitutionalPage from './pages/InstitutionalPage';
 import Layout from './components/Layout';
 import { Loader2 } from 'lucide-react';
 
@@ -29,20 +30,24 @@ import CredenciadoFinancial from './pages/credenciado/CredenciadoFinancial';
 function AppContent() {
   const { user, profile, loading } = useAuth();
   const [activeModule, setActiveModule] = useState('dashboard');
+  const [showLogin, setShowLogin] = useState(false);
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50">
+      <div className="min-h-screen flex items-center justify-center bg-fog-100">
         <div className="flex flex-col items-center gap-3">
-          <Loader2 size={32} className="animate-spin text-blue-600" />
-          <p className="text-gray-500 text-sm">Carregando FleetManager...</p>
+          <Loader2 size={32} className="animate-spin text-brass-500" />
+          <p className="text-steel-600 text-sm font-display">Carregando Torre Forte...</p>
         </div>
       </div>
     );
   }
 
   if (!user || !profile) {
-    return <LoginPage />;
+    if (!showLogin) {
+      return <InstitutionalPage onEnter={() => setShowLogin(true)} />;
+    }
+    return <LoginPage onBack={() => setShowLogin(false)} />;
   }
 
   function renderModule() {

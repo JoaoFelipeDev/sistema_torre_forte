@@ -1,0 +1,123 @@
+import { useEffect, useRef, useState } from 'react';
+import { Bell, CheckCheck } from 'lucide-react';
+import {
+  AppNotification,
+  countUnreadNotifications,
+  fetchNotifications,
+  markAllNotificationsRead,
+  markNotificationRead,
+} from '../lib/notifications';
+import { formatDatetime } from '../lib/utils';
+
+interface NotificationBellProps {
+  onNavigate?: (module: string) => void;
+}
+
+const TYPE_COLORS: Record<string, string> = {
+  orcamento_aprovado: 'bg-signal-green-600/10 text-signal-green-600',
+  orcamento_reprovado: 'bg-signal-red-600/10 text-signal-red-600',
+  orcamento_enviado: 'bg-brass-500/10 text-brass-500',
+  abastecimento: 'bg-blue-50 text-blue-700',
+  contrato_alerta: 'bg-signal-red-600/10 text-signal-red-600',
+  os_atualizada: 'bg-steel-600/10 text-steel-600',
+};
+
+export default function NotificationBell({ onNavigate }: NotificationBellProps) {
+  const [open, setOpen] = useState(false);
+  const [items, setItems] = useState<AppNotification[]>([]);
+  const [unread, setUnread] = useState(0);
+  const ref = useRef<HTMLDivElement>(null);
+
+  async function load() {
+    const [list, count] = await Promise.all([fetchNotifications(), countUnreadNotifications()]);
+    setItems(list);
+    setUnread(count);
+  }
+
+  useEffect(() => {
+    load();
+    const interval = setInterval(load, 30000);
+    return () => clearInterval(interval);
+  }, []);
+
+  useEffect(() => {
+    function onClickOutside(e: MouseEvent) {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    }
+    if (open) document.addEventListener('mousedown', onClickOutside);
+    return () => document.removeEventListener('mousedown', onClickOutside);
+  }, [open]);
+
+  async function handleClick(n: AppNotification) {
+    if (!n.read_at) {
+      await markNotificationRead(n.id);
+      setUnread((u) => Math.max(0, u - 1));
+      setItems((prev) => prev.map((i) => (i.id === n.id ? { ...i, read_at: new Date().toISOString() } : i)));
+    }
+    if (n.link_module && onNavigate) {
+      onNavigate(n.link_module);
+      setOpen(false);
+    }
+  }
+
+  async function handleMarkAll() {
+    await markAllNotificationsRead();
+    setUnread(0);
+    setItems((prev) => prev.map((i) => ({ ...i, read_at: i.read_at ?? new Date().toISOString() })));
+  }
+
+  return (
+    <div className="relative" ref={ref}>
+      <button
+        type="button"
+        onClick={() => { setOpen(!open); if (!open) load(); }}
+        className="relative p-2 rounded-lg text-steel-600 hover:text-navy-950 hover:bg-fog-100 transition-colors"
+        aria-label="Notificações"
+      >
+        <Bell size={20} />
+        {unread > 0 && (
+          <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 bg-signal-red-600 text-white text-[10px] font-bold rounded-full flex items-center justify-center">
+            {unread > 9 ? '9+' : unread}
+          </span>
+        )}
+      </button>
+
+      {open && (
+        <div className="absolute right-0 top-full mt-2 w-80 sm:w-96 bg-white border border-steel-600/15 rounded-xl shadow-lg z-50 overflow-hidden">
+          <div className="flex items-center justify-between px-4 py-3 border-b border-steel-600/10 bg-fog-100">
+            <p className="text-sm font-display font-semibold text-navy-950">Notificações</p>
+            {unread > 0 && (
+              <button type="button" onClick={handleMarkAll} className="text-xs text-brass-500 hover:text-brass-400 flex items-center gap-1">
+                <CheckCheck size={14} /> Marcar todas
+              </button>
+            )}
+          </div>
+          <div className="max-h-80 overflow-y-auto">
+            {items.length === 0 ? (
+              <p className="px-4 py-8 text-center text-sm text-steel-600">Nenhuma notificação.</p>
+            ) : (
+              items.map((n) => (
+                <button
+                  key={n.id}
+                  type="button"
+                  onClick={() => handleClick(n)}
+                  className={`w-full text-left px-4 py-3 border-b border-steel-600/5 hover:bg-fog-100 transition-colors ${!n.read_at ? 'bg-brass-500/5' : ''}`}
+                >
+                  <div className="flex items-start gap-2">
+                    <span className={`mt-0.5 shrink-0 text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded ${TYPE_COLORS[n.type] ?? 'bg-gray-100 text-gray-600'}`}>
+                      {n.type.replace(/_/g, ' ')}
+                    </span>
+                    {!n.read_at && <span className="w-2 h-2 rounded-full bg-brass-500 shrink-0 mt-1" />}
+                  </div>
+                  <p className="text-sm font-medium text-navy-950 mt-1">{n.title}</p>
+                  <p className="text-xs text-steel-600 mt-0.5 line-clamp-2">{n.message}</p>
+                  <p className="text-[10px] text-steel-600 mt-1">{formatDatetime(n.created_at)}</p>
+                </button>
+              ))
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

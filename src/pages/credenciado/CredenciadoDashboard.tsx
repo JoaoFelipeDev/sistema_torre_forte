@@ -13,12 +13,14 @@ export default function CredenciadoDashboard() {
   const [lastUpdated, setLastUpdated] = useState<Date>(new Date());
 
   useEffect(() => {
-    if (profile?.credenciado_id) {
-      loadData();
-      // Poll every 30s to pick up approval changes
-      const interval = setInterval(loadData, 30000);
-      return () => clearInterval(interval);
+    if (!profile) return;
+    if (!profile.credenciado_id) {
+      setLoading(false);
+      return;
     }
+    loadData();
+    const interval = setInterval(loadData, 30000);
+    return () => clearInterval(interval);
   }, [profile]);
 
   async function loadData() {
@@ -43,6 +45,17 @@ export default function CredenciadoDashboard() {
     setLoading(false);
   }
 
+  if (!profile?.credenciado_id) {
+    return (
+      <div className="flex items-center justify-center h-full p-12">
+        <div className="text-center max-w-md space-y-2">
+          <p className="text-gray-500 text-sm">Sua conta não está vinculada a um credenciado.</p>
+          <p className="text-gray-400 text-xs">Peça ao gestor para vincular seu perfil a um credenciado no sistema.</p>
+        </div>
+      </div>
+    );
+  }
+
   if (loading) {
     return (
       <div className="flex items-center justify-center h-full p-12">
@@ -54,17 +67,6 @@ export default function CredenciadoDashboard() {
     );
   }
 
-  if (!profile?.credenciado_id) {
-    return (
-      <div className="flex items-center justify-center h-full p-12">
-        <div className="text-center">
-          <p className="text-gray-500 text-sm">Sua conta não está vinculada a um credenciado. Contate o gestor.</p>
-        </div>
-      </div>
-    );
-  }
-
-  const novas = orders.filter((o) => ['aberta', 'em_analise', 'aguardando_diagnostico'].includes(o.status));
   const aguardandoOrcamento = orders.filter((o) => o.status === 'aguardando_orcamento');
   const aprovadas = orders.filter((o) => ['aprovada', 'em_execucao'].includes(o.status));
   const finalizadas = orders.filter((o) => ['finalizada', 'faturada', 'paga'].includes(o.status));

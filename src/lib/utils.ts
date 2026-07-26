@@ -37,18 +37,18 @@ export const OS_STATUS_LABELS: Record<string, string> = {
 };
 
 export const OS_STATUS_COLORS: Record<string, string> = {
-  aberta: 'bg-blue-50 text-blue-700',
-  em_analise: 'bg-yellow-50 text-yellow-700',
-  aguardando_diagnostico: 'bg-orange-50 text-orange-700',
-  aguardando_orcamento: 'bg-orange-50 text-orange-700',
-  aguardando_aprovacao: 'bg-amber-50 text-amber-700',
-  aprovada: 'bg-emerald-50 text-emerald-700',
-  em_execucao: 'bg-cyan-50 text-cyan-700',
-  finalizada: 'bg-green-50 text-green-700',
-  faturada: 'bg-teal-50 text-teal-700',
-  paga: 'bg-green-100 text-green-800',
-  cancelada: 'bg-gray-100 text-gray-600',
-  reprovada: 'bg-red-50 text-red-700',
+  aberta: 'bg-brass-500/10 text-brass-500',
+  em_analise: 'bg-steel-600/10 text-steel-600',
+  aguardando_diagnostico: 'bg-steel-600/10 text-steel-600',
+  aguardando_orcamento: 'bg-steel-600/10 text-steel-600',
+  aguardando_aprovacao: 'bg-brass-500/10 text-brass-500',
+  aprovada: 'bg-signal-green-600/10 text-signal-green-600',
+  em_execucao: 'bg-brass-500/10 text-brass-500',
+  finalizada: 'bg-signal-green-600/10 text-signal-green-600',
+  faturada: 'bg-steel-600/10 text-steel-600',
+  paga: 'bg-signal-green-600/10 text-signal-green-600',
+  cancelada: 'bg-steel-600/10 text-steel-600',
+  reprovada: 'bg-signal-red-600/10 text-signal-red-600',
 };
 
 export const BUDGET_STATUS_LABELS: Record<string, string> = {
@@ -59,10 +59,10 @@ export const BUDGET_STATUS_LABELS: Record<string, string> = {
 };
 
 export const BUDGET_STATUS_COLORS: Record<string, string> = {
-  pendente: 'bg-yellow-50 text-yellow-700',
-  aprovado: 'bg-emerald-50 text-emerald-700',
-  reprovado: 'bg-red-50 text-red-700',
-  ajuste_solicitado: 'bg-orange-50 text-orange-700',
+  pendente: 'bg-brass-500/10 text-brass-500',
+  aprovado: 'bg-signal-green-600/10 text-signal-green-600',
+  reprovado: 'bg-signal-red-600/10 text-signal-red-600',
+  ajuste_solicitado: 'bg-steel-600/10 text-steel-600',
 };
 
 export const ASSET_STATUS_LABELS: Record<string, string> = {

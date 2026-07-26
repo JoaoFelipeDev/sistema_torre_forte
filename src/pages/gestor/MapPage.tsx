@@ -3,7 +3,6 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { Loader2, MapPin, RefreshCw, Truck, Fuel, Eye, EyeOff, AlertCircle } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
-import { Credenciado, FuelStation } from '../../types';
 import { CREDENCIADO_TYPE_LABELS } from '../../lib/utils';
 
 // Fix Leaflet default marker icon path issue with bundlers
@@ -89,7 +88,7 @@ export default function MapPage() {
     ]);
 
     const items: MapEntity[] = [];
-    (cr.data ?? []).forEach((c: Credenciado & { latitude?: number; longitude?: number }) => {
+    (cr.data ?? []).forEach((c) => {
       items.push({
         id: c.id, kind: 'credenciado',
         name: c.razao_social,
@@ -103,7 +102,7 @@ export default function MapPage() {
         longitude: c.longitude,
       });
     });
-    (ps.data ?? []).forEach((p: FuelStation & { latitude?: number; longitude?: number }) => {
+    (ps.data ?? []).forEach((p) => {
       items.push({
         id: p.id, kind: 'posto',
         name: p.name,
@@ -229,7 +228,7 @@ export default function MapPage() {
       <div className="flex items-start justify-between flex-wrap gap-3">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Mapa de Credenciados e Postos</h1>
-          <p className="text-gray-500 text-sm mt-0.5">Localização geográfica de credenciados e postos de combustível</p>
+          <p className="page-subtitle">{withCoords} de {totalItems} com coordenadas no mapa</p>
         </div>
         <button
           onClick={() => { loadData(); }}

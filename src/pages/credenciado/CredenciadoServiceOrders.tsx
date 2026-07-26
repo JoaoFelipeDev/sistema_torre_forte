@@ -2,15 +2,16 @@ import { useEffect, useState } from 'react';
 import { AlertCircle, CheckCircle, ChevronDown, ChevronUp, ClipboardList, Clock, Plus, RefreshCw, Wrench } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../contexts/AuthContext';
-import { BudgetItem, ServiceOrder } from '../../types';
+import { ServiceOrder } from '../../types';
 import { OS_STATUS_COLORS, OS_STATUS_LABELS, formatCurrency, formatDate, formatDatetime } from '../../lib/utils';
 import Modal from '../../components/Modal';
+import { notifyGestores } from '../../lib/notifications';
 
-interface OSWithRelations extends ServiceOrder {
+type OSWithRelations = Omit<ServiceOrder, 'clients' | 'vehicles' | 'vessels'> & {
   clients?: { razao_social: string };
   vehicles?: { plate: string; brand: string; model: string };
   vessels?: { name: string };
-}
+};
 
 interface BudgetForm {
   notes: string;
@@ -36,7 +37,12 @@ export default function CredenciadoServiceOrders() {
   const [error, setError] = useState('');
 
   useEffect(() => {
-    if (profile?.credenciado_id) loadData();
+    if (!profile) return;
+    if (!profile.credenciado_id) {
+      setLoading(false);
+      return;
+    }
+    loadData();
   }, [profile]);
 
   async function loadData() {
@@ -103,7 +109,6 @@ export default function CredenciadoServiceOrders() {
       total_parts: totalParts,
       total_services: totalServices,
       total_labor: totalLabor,
-      total_value: grandTotal,
       notes: budgetForm.notes,
       status: 'pendente',
       submitted_at: new Date().toISOString(),
@@ -115,13 +120,12 @@ export default function CredenciadoServiceOrders() {
       return;
     }
 
-    const budgetItems: Omit<BudgetItem, 'id' | 'created_at'>[] = budgetForm.items.map((it) => ({
+    const budgetItems = budgetForm.items.map((it) => ({
       budget_id: budget.id,
       item_type: it.item_type,
       description: it.description,
       quantity: parseFloat(it.quantity) || 1,
       unit_price: parseFloat(it.unit_price) || 0,
-      total_price: (parseFloat(it.quantity) || 0) * (parseFloat(it.unit_price) || 0),
     }));
     await supabase.from('budget_items').insert(budgetItems);
 
@@ -129,6 +133,14 @@ export default function CredenciadoServiceOrders() {
       status: 'aguardando_aprovacao',
       updated_at: new Date().toISOString(),
     }).eq('id', budgetModalOS.id);
+
+    await notifyGestores(
+      'Novo orçamento enviado',
+      `${budgetModalOS.os_number} — ${budgetModalOS.title}: ${formatCurrency(grandTotal)} aguardando aprovação.`,
+      'orcamento_enviado',
+      'orcamentos',
+      { budget_id: budget.id, service_order_id: budgetModalOS.id }
+    );
 
     setSaving(false);
     setBudgetModalOS(null);
