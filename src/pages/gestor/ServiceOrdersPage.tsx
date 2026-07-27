@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Download, Edit2, Loader2, Plus, Search } from 'lucide-react';
+import { Download, Edit2, Loader2, Plus, Search, Send } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { AssetType, ClientSummary, Contract, Credenciado, MaintenanceType, OsStatus, ServiceOrder, Vehicle, Vessel } from '../../types';
 import Modal from '../../components/Modal';
@@ -7,6 +7,12 @@ import ExportModal from '../../components/ExportModal';
 import type { ExportColumn, ExportSummaryItem } from '../../lib/export';
 import { OS_STATUS_COLORS, OS_STATUS_LABELS, formatCurrency, formatDate } from '../../lib/utils';
 import { useAuth } from '../../contexts/AuthContext';
+import { consumeOpenChamadoRequest } from '../../contexts/NavigationContext';
+import {
+  notifyChamadoAberto,
+  notifyOsEncaminhada,
+  notifyOsStatusChange,
+} from '../../lib/os-workflow';
 
 type OSWithRels = ServiceOrder & {
   clients?: ClientSummary;
@@ -36,6 +42,8 @@ export default function ServiceOrdersPage() {
   const [filteredContracts, setFilteredContracts] = useState<Contract[]>([]);
   const [filteredVehicles, setFilteredVehicles] = useState<Vehicle[]>([]);
   const [filteredVessels, setFilteredVessels] = useState<Vessel[]>([]);
+  const [forwardCredenciadoId, setForwardCredenciadoId] = useState('');
+  const [forwarding, setForwarding] = useState(false);
   const [form, setForm] = useState({
     client_id: '', contract_id: '', asset_type: 'veiculo', vehicle_id: '', vessel_id: '',
     credenciado_id: '', maintenance_type: 'corretiva', title: '', description: '',
@@ -43,6 +51,12 @@ export default function ServiceOrdersPage() {
   });
 
   useEffect(() => { loadData(); }, []);
+
+  useEffect(() => {
+    if (!loading && profile?.role === 'cliente' && consumeOpenChamadoRequest()) {
+      void openCreate();
+    }
+  }, [loading, profile?.role]);
 
   async function loadData() {
     setLoading(true);
@@ -70,12 +84,29 @@ export default function ServiceOrdersPage() {
     setFilteredVessels(vessels.filter((v) => v.client_id === clientId));
   }
 
-  function openCreate() {
+  async function openCreate() {
     setEditing(null);
-    setForm({ client_id: '', contract_id: '', asset_type: 'veiculo', vehicle_id: '', vessel_id: '', credenciado_id: '', maintenance_type: 'corretiva', title: '', description: '', diagnosis: '', status: 'aberta', priority: 'normal', notes: '' });
-    setFilteredContracts([]);
-    setFilteredVehicles([]);
-    setFilteredVessels([]);
+    const clienteMode = profile?.role === 'cliente';
+    const clientId = clienteMode ? (profile?.client_id ?? '') : '';
+    setForm({
+      client_id: clientId, contract_id: '', asset_type: 'veiculo', vehicle_id: '', vessel_id: '',
+      credenciado_id: '', maintenance_type: 'corretiva', title: '', description: '',
+      diagnosis: '', status: 'aberta', priority: 'normal', notes: '',
+    });
+    if (clientId) {
+      const [{ data: ct }, { data: v }, { data: ve }] = await Promise.all([
+        supabase.from('contracts').select('id, contract_number, client_id').eq('client_id', clientId).eq('status', 'ativo'),
+        supabase.from('vehicles').select('id, plate, brand, model, client_id').eq('client_id', clientId),
+        supabase.from('vessels').select('id, name, client_id').eq('client_id', clientId),
+      ]);
+      setFilteredContracts(ct ?? []);
+      setFilteredVehicles(v ?? []);
+      setFilteredVessels(ve ?? []);
+    } else {
+      setFilteredContracts([]);
+      setFilteredVehicles([]);
+      setFilteredVessels([]);
+    }
     setError('');
     setModalOpen(true);
   }
@@ -95,29 +126,58 @@ export default function ServiceOrdersPage() {
     setModalOpen(true);
   }
 
-  function openDetail(os: OSWithRels) { setSelectedOS(os); setDetailOpen(true); }
+  function openDetail(os: OSWithRels) {
+    setSelectedOS(os);
+    setForwardCredenciadoId(os.credenciado_id ?? '');
+    setDetailOpen(true);
+  }
 
   async function handleSave() {
-    if (!form.title.trim()) { setError('Título da OS é obrigatório.'); return; }
+    if (!form.title.trim()) { setError('Título é obrigatório.'); return; }
     if (!form.client_id) { setError('Selecione o cliente.'); return; }
     if (!form.contract_id) { setError('Selecione o contrato.'); return; }
+    if (isCliente && !form.description.trim()) { setError('Descreva o problema ou serviço solicitado.'); return; }
     setSaving(true);
     setError('');
 
     const payload = {
       client_id: form.client_id, contract_id: form.contract_id, asset_type: form.asset_type as AssetType,
-      vehicle_id: form.vehicle_id || null, vessel_id: form.vessel_id || null, credenciado_id: form.credenciado_id || null,
+      vehicle_id: form.vehicle_id || null, vessel_id: form.vessel_id || null,
+      credenciado_id: isCliente ? null : (form.credenciado_id || null),
       maintenance_type: form.maintenance_type as MaintenanceType, title: form.title, description: form.description,
-      diagnosis: form.diagnosis, status: form.status as OsStatus, priority: form.priority, notes: form.notes,
+      diagnosis: isCliente ? null : (form.diagnosis || null),
+      status: (isCliente ? 'aberta' : form.status) as OsStatus,
+      priority: form.priority, notes: form.notes,
       updated_at: new Date().toISOString(),
     };
 
     if (editing) {
+      const prev = editing;
       const { error: e } = await supabase.from('service_orders').update(payload).eq('id', editing.id);
       if (e) { setError('Erro ao atualizar OS.'); setSaving(false); return; }
+
+      const ctx = { id: editing.id, os_number: editing.os_number, title: form.title, client_id: form.client_id, credenciado_id: payload.credenciado_id };
+      if (payload.status !== prev.status) {
+        await notifyOsStatusChange(ctx, payload.status);
+      }
+      if (payload.credenciado_id && payload.credenciado_id !== prev.credenciado_id && payload.status === 'aguardando_orcamento') {
+        const cred = credenciados.find((c) => c.id === payload.credenciado_id);
+        await notifyOsEncaminhada(ctx, cred?.razao_social);
+      }
     } else {
-      const { error: e } = await supabase.from('service_orders').insert({ ...payload, created_by: user?.id });
-      if (e) { setError('Erro ao criar OS.'); setSaving(false); return; }
+      const { data: created, error: e } = await supabase
+        .from('service_orders')
+        .insert({ ...payload, created_by: user?.id })
+        .select('id, os_number, title, client_id, credenciado_id')
+        .maybeSingle();
+      if (e || !created) { setError('Erro ao criar chamado.'); setSaving(false); return; }
+
+      await notifyChamadoAberto(created, isCliente ? 'cliente' : 'gestor');
+
+      if (!isCliente && payload.credenciado_id && payload.status === 'aguardando_orcamento') {
+        const cred = credenciados.find((c) => c.id === payload.credenciado_id);
+        await notifyOsEncaminhada(created, cred?.razao_social);
+      }
     }
 
     setSaving(false);
@@ -125,10 +185,48 @@ export default function ServiceOrdersPage() {
     loadData();
   }
 
-  async function updateStatus(id: string, status: string) {
-    await supabase.from('service_orders').update({ status, updated_at: new Date().toISOString() }).eq('id', id);
+  async function forwardToCredenciado() {
+    if (!selectedOS || !forwardCredenciadoId) return;
+    setForwarding(true);
+    const { error: e } = await supabase.from('service_orders').update({
+      credenciado_id: forwardCredenciadoId,
+      status: 'aguardando_orcamento',
+      updated_at: new Date().toISOString(),
+    }).eq('id', selectedOS.id);
+    setForwarding(false);
+    if (e) return;
+
+    const cred = credenciados.find((c) => c.id === forwardCredenciadoId);
+    const ctx = {
+      id: selectedOS.id,
+      os_number: selectedOS.os_number,
+      title: selectedOS.title,
+      client_id: selectedOS.client_id,
+      credenciado_id: forwardCredenciadoId,
+    };
+    await notifyOsEncaminhada(ctx, cred?.razao_social);
+
     loadData();
-    if (selectedOS?.id === id) setSelectedOS((prev) => prev ? { ...prev, status: status as OsStatus } : null);
+    setSelectedOS((prev) => prev ? { ...prev, credenciado_id: forwardCredenciadoId, status: 'aguardando_orcamento', credenciados: cred } : null);
+  }
+
+  async function updateStatus(id: string, status: OsStatus) {
+    const os = orders.find((o) => o.id === id) ?? selectedOS;
+    if (!os) return;
+
+    await supabase.from('service_orders').update({ status, updated_at: new Date().toISOString() }).eq('id', id);
+
+    const ctx = { id: os.id, os_number: os.os_number, title: os.title, client_id: os.client_id, credenciado_id: os.credenciado_id };
+
+    if (status === 'aguardando_orcamento' && os.credenciado_id) {
+      const cred = credenciados.find((c) => c.id === os.credenciado_id);
+      await notifyOsEncaminhada({ ...ctx, credenciado_id: os.credenciado_id }, cred?.razao_social);
+    } else {
+      await notifyOsStatusChange(ctx, status);
+    }
+
+    loadData();
+    if (selectedOS?.id === id) setSelectedOS((prev) => prev ? { ...prev, status } : null);
   }
 
   const filtered = orders.filter((o) => {
@@ -141,6 +239,9 @@ export default function ServiceOrdersPage() {
     setForm((prev) => ({ ...prev, [field]: e.target.value }));
 
   const isGestor = profile?.role === 'gestor';
+  const isCliente = profile?.role === 'cliente';
+  const canCreate = isGestor || isCliente;
+  const clientName = clients.find((c) => c.id === profile?.client_id)?.razao_social;
 
   const exportColumns: ExportColumn[] = [
     { key: 'os_number', label: 'OS' },
@@ -167,17 +268,34 @@ export default function ServiceOrdersPage() {
     { label: 'Valor Total', value: formatCurrency(filtered.reduce((s, o) => s + o.approved_value, 0)) },
   ];
 
+  if (isCliente && !profile?.client_id) {
+    return (
+      <div className="flex items-center justify-center h-full p-12">
+        <div className="text-center max-w-md space-y-2">
+          <p className="text-steel-600 text-sm">Sua conta não está vinculada a um cliente.</p>
+          <p className="text-steel-500 text-xs">Peça ao gestor para vincular seu perfil antes de abrir chamados.</p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="p-6 space-y-5">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Ordens de Serviço</h1>
-          <p className="text-gray-500 text-sm mt-0.5">Gestão das ordens de manutenção</p>
+          <h1 className="text-2xl font-bold text-gray-900">{isCliente ? 'Meus Chamados' : 'Ordens de Serviço'}</h1>
+          <p className="text-gray-500 text-sm mt-0.5">
+            {isCliente ? 'Abra chamados e acompanhe o andamento das manutenções' : 'Gestão das ordens de manutenção'}
+          </p>
         </div>
         <div className="flex items-center gap-2">
-          <button onClick={() => setExportOpen(true)} className="btn-secondary"><Download size={16} /> Exportar</button>
           {isGestor && (
-            <button onClick={openCreate} className="btn-primary"><Plus size={16} /> Nova OS</button>
+            <button onClick={() => setExportOpen(true)} className="btn-secondary"><Download size={16} /> Exportar</button>
+          )}
+          {canCreate && (
+            <button onClick={openCreate} className="btn-primary">
+              <Plus size={16} /> {isCliente ? 'Abrir Chamado' : 'Nova OS'}
+            </button>
           )}
         </div>
       </div>
@@ -247,27 +365,38 @@ export default function ServiceOrdersPage() {
         )}
       </div>
 
-      {/* Create/Edit Modal */}
-      <Modal open={modalOpen} onClose={() => setModalOpen(false)} title={editing ? 'Editar Ordem de Serviço' : 'Nova Ordem de Serviço'} size="xl">
+      <Modal
+        open={modalOpen}
+        onClose={() => setModalOpen(false)}
+        title={editing ? 'Editar Ordem de Serviço' : isCliente ? 'Abrir Chamado' : 'Nova Ordem de Serviço'}
+        size="xl"
+      >
         <div className="space-y-4">
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="form-label">Cliente *</label>
-              <select value={form.client_id} onChange={(e) => handleClientChange(e.target.value)} className="form-select">
-                <option value="">Selecione...</option>
-                {clients.map((c) => <option key={c.id} value={c.id}>{c.razao_social}</option>)}
-              </select>
-            </div>
-            <div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {isCliente ? (
+              <div className="sm:col-span-2">
+                <label className="form-label">Cliente</label>
+                <input readOnly value={clientName ?? '—'} className="form-input bg-gray-50" />
+              </div>
+            ) : (
+              <div>
+                <label className="form-label">Cliente *</label>
+                <select value={form.client_id} onChange={(e) => handleClientChange(e.target.value)} className="form-select">
+                  <option value="">Selecione...</option>
+                  {clients.map((c) => <option key={c.id} value={c.id}>{c.razao_social}</option>)}
+                </select>
+              </div>
+            )}
+            <div className={isCliente ? 'sm:col-span-2' : ''}>
               <label className="form-label">Contrato *</label>
               <select value={form.contract_id} onChange={f('contract_id')} className="form-select">
                 <option value="">Selecione...</option>
                 {filteredContracts.map((c) => <option key={c.id} value={c.id}>{c.contract_number}</option>)}
               </select>
             </div>
-            <div className="col-span-2">
-              <label className="form-label">Título da OS *</label>
-              <input value={form.title} onChange={f('title')} className="form-input" placeholder="Ex: Revisão geral - Toyota Hilux ABC-1234" />
+            <div className="sm:col-span-2">
+              <label className="form-label">{isCliente ? 'Assunto do chamado *' : 'Título da OS *'}</label>
+              <input value={form.title} onChange={f('title')} className="form-input" placeholder={isCliente ? 'Ex: Revisão motor lancha' : 'Ex: Revisão geral - Toyota Hilux ABC-1234'} />
             </div>
             <div>
               <label className="form-label">Tipo de Manutenção</label>
@@ -310,33 +439,44 @@ export default function ServiceOrdersPage() {
                 </>
               )}
             </div>
-            <div className="col-span-2">
-              <label className="form-label">Credenciado</label>
-              <select value={form.credenciado_id} onChange={f('credenciado_id')} className="form-select">
-                <option value="">Selecionar depois</option>
-                {credenciados.map((c) => <option key={c.id} value={c.id}>{c.razao_social}</option>)}
-              </select>
-            </div>
-            <div>
-              <label className="form-label">Status</label>
-              <select value={form.status} onChange={f('status')} className="form-select">
-                {Object.entries(OS_STATUS_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-              </select>
-            </div>
-            <div className="col-span-2">
-              <label className="form-label">Descrição da Solicitação</label>
+            {!isCliente && (
+              <>
+                <div className="sm:col-span-2">
+                  <label className="form-label">Credenciado</label>
+                  <select value={form.credenciado_id} onChange={f('credenciado_id')} className="form-select">
+                    <option value="">Selecionar depois</option>
+                    {credenciados.map((c) => <option key={c.id} value={c.id}>{c.razao_social}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="form-label">Status</label>
+                  <select value={form.status} onChange={f('status')} className="form-select">
+                    {Object.entries(OS_STATUS_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                  </select>
+                </div>
+              </>
+            )}
+            <div className="sm:col-span-2">
+              <label className="form-label">Descrição da Solicitação *</label>
               <textarea value={form.description} onChange={f('description')} className="form-input min-h-[80px] resize-none" placeholder="Descreva o problema ou serviço solicitado..." />
             </div>
-            <div className="col-span-2">
-              <label className="form-label">Diagnóstico Técnico</label>
-              <textarea value={form.diagnosis} onChange={f('diagnosis')} className="form-input min-h-[70px] resize-none" placeholder="Laudo do credenciado..." />
-            </div>
+            {!isCliente && (
+              <div className="sm:col-span-2">
+                <label className="form-label">Diagnóstico Técnico</label>
+                <textarea value={form.diagnosis} onChange={f('diagnosis')} className="form-input min-h-[70px] resize-none" placeholder="Laudo do credenciado..." />
+              </div>
+            )}
           </div>
+          {isCliente && (
+            <p className="text-xs text-steel-600 bg-fog-100 rounded-lg px-3 py-2">
+              Após abrir o chamado, o gestor será notificado e encaminhará a solicitação ao credenciado responsável.
+            </p>
+          )}
           {error && <p className="text-red-600 text-sm bg-red-50 px-3 py-2 rounded-lg">{error}</p>}
           <div className="flex justify-end gap-3 pt-2">
             <button onClick={() => setModalOpen(false)} className="btn-secondary">Cancelar</button>
             <button onClick={handleSave} disabled={saving} className="btn-primary">
-              {saving ? <><Loader2 size={15} className="animate-spin" /> Salvando...</> : 'Salvar'}
+              {saving ? <><Loader2 size={15} className="animate-spin" /> Salvando...</> : isCliente ? 'Confirmar chamado' : 'Salvar'}
             </button>
           </div>
         </div>
@@ -400,21 +540,50 @@ export default function ServiceOrdersPage() {
             )}
 
             {isGestor && (
-              <div>
-                <p className="text-xs font-semibold text-gray-500 uppercase mb-2">Atualizar Status</p>
-                <div className="flex flex-wrap gap-2">
-                  {(['em_analise', 'aguardando_diagnostico', 'aguardando_orcamento', 'aguardando_aprovacao', 'aprovada', 'em_execucao', 'finalizada', 'faturada', 'paga', 'cancelada'] as const).map((s) => (
-                    <button
-                      key={s}
-                      onClick={() => updateStatus(selectedOS.id, s)}
-                      disabled={selectedOS.status === s}
-                      className={`text-xs px-3 py-1.5 rounded-lg border font-medium transition-colors ${selectedOS.status === s ? 'bg-blue-600 text-white border-blue-600' : 'border-gray-200 text-gray-600 hover:border-blue-300 hover:text-blue-600'}`}
+              <>
+                <div className="border-t border-gray-100 pt-4">
+                  <p className="text-xs font-semibold text-gray-500 uppercase mb-2">Encaminhar para credenciado</p>
+                  <div className="flex flex-col sm:flex-row gap-2">
+                    <select
+                      value={forwardCredenciadoId}
+                      onChange={(e) => setForwardCredenciadoId(e.target.value)}
+                      className="form-select flex-1"
                     >
-                      {OS_STATUS_LABELS[s]}
+                      <option value="">Selecione o credenciado...</option>
+                      {credenciados.map((c) => <option key={c.id} value={c.id}>{c.razao_social}</option>)}
+                    </select>
+                    <button
+                      type="button"
+                      onClick={forwardToCredenciado}
+                      disabled={!forwardCredenciadoId || forwarding}
+                      className="btn-primary whitespace-nowrap justify-center"
+                    >
+                      {forwarding ? <Loader2 size={15} className="animate-spin" /> : <Send size={15} />}
+                      Encaminhar p/ orçamento
                     </button>
-                  ))}
+                  </div>
+                  <p className="text-xs text-gray-400 mt-1.5">
+                    Atribui o credenciado e muda o status para Aguardando Orçamento. Credenciado e cliente são notificados.
+                  </p>
                 </div>
-              </div>
+
+                <div>
+                  <p className="text-xs font-semibold text-gray-500 uppercase mb-2">Atualizar Status</p>
+                  <div className="flex flex-wrap gap-2">
+                    {(['em_analise', 'aguardando_diagnostico', 'aguardando_orcamento', 'aguardando_aprovacao', 'aprovada', 'em_execucao', 'finalizada', 'faturada', 'paga', 'cancelada'] as const).map((s) => (
+                      <button
+                        key={s}
+                        type="button"
+                        onClick={() => updateStatus(selectedOS.id, s)}
+                        disabled={selectedOS.status === s}
+                        className={`text-xs px-3 py-1.5 rounded-lg border font-medium transition-colors ${selectedOS.status === s ? 'bg-blue-600 text-white border-blue-600' : 'border-gray-200 text-gray-600 hover:border-blue-300 hover:text-blue-600'}`}
+                      >
+                        {OS_STATUS_LABELS[s]}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </>
             )}
           </div>
         )}

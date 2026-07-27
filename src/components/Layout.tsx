@@ -2,6 +2,7 @@ import { ReactNode, useState } from 'react';
 import { Menu, X } from 'lucide-react';
 import Sidebar from './Sidebar';
 import NotificationBell from './NotificationBell';
+import { NavigationProvider } from '../contexts/NavigationContext';
 
 interface LayoutProps {
   activeModule: string;
@@ -48,7 +49,9 @@ export default function Layout({ activeModule, onNavigate, children }: LayoutPro
         </div>
 
         <main className="flex-1 overflow-y-auto">
-          {children}
+          <NavigationProvider onNavigate={navigate}>
+            {children}
+          </NavigationProvider>
         </main>
       </div>
     </div>

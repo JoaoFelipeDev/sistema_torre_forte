@@ -1,8 +1,9 @@
 import { useEffect, useState, useRef } from 'react';
-import { Anchor, Car, CheckCircle, ClipboardList, Clock, FileText } from 'lucide-react';
+import { Anchor, Car, CheckCircle, ClipboardList, Clock, FileText, Plus } from 'lucide-react';
 import gsap from 'gsap';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../contexts/AuthContext';
+import { requestOpenChamado, useNavigation } from '../../contexts/NavigationContext';
 import { Contract, ServiceOrder, Vehicle, Vessel } from '../../types';
 import { OS_STATUS_COLORS, OS_STATUS_LABELS, formatCurrency, formatDate } from '../../lib/utils';
 import ContractFinancialPanel from '../../components/financial/ContractFinancialPanel';
@@ -10,6 +11,7 @@ import { useReducedMotion } from '../../hooks/useReducedMotion';
 
 export default function ClienteDashboard() {
   const { profile } = useAuth();
+  const navigate = useNavigation();
   const [contract, setContract] = useState<Contract | null>(null);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [vessels, setVessels] = useState<Vessel[]>([]);
@@ -77,9 +79,18 @@ export default function ClienteDashboard() {
 
   return (
     <div className="p-6 space-y-6">
-      <div>
-        <h1 className="page-title">Meu Painel</h1>
-        <p className="page-subtitle">Visão geral do seu contrato e operação</p>
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <h1 className="page-title">Meu Painel</h1>
+          <p className="page-subtitle">Visão geral do seu contrato e operação</p>
+        </div>
+        <button
+          type="button"
+          onClick={() => { requestOpenChamado(); navigate('service-orders'); }}
+          className="btn-primary shrink-0"
+        >
+          <Plus size={16} /> Abrir Chamado
+        </button>
       </div>
 
       {contract ? (

@@ -2,10 +2,11 @@ import { useEffect, useState } from 'react';
 import { AlertCircle, CheckCircle, ChevronDown, ChevronUp, ClipboardList, Clock, Plus, RefreshCw, Wrench } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../contexts/AuthContext';
-import { ServiceOrder } from '../../types';
+import { ServiceOrder, OsStatus } from '../../types';
 import { OS_STATUS_COLORS, OS_STATUS_LABELS, formatCurrency, formatDate, formatDatetime } from '../../lib/utils';
 import Modal from '../../components/Modal';
 import { notifyGestores } from '../../lib/notifications';
+import { notifyOrcamentoEnviadoParaCliente, notifyOsStatusChange } from '../../lib/os-workflow';
 
 type OSWithRelations = Omit<ServiceOrder, 'clients' | 'vehicles' | 'vessels'> & {
   clients?: { razao_social: string };
@@ -142,18 +143,44 @@ export default function CredenciadoServiceOrders() {
       { budget_id: budget.id, service_order_id: budgetModalOS.id }
     );
 
+    await notifyOrcamentoEnviadoParaCliente(
+      {
+        id: budgetModalOS.id,
+        os_number: budgetModalOS.os_number,
+        title: budgetModalOS.title,
+        client_id: budgetModalOS.client_id,
+      },
+      formatCurrency(grandTotal)
+    );
+
     setSaving(false);
     setBudgetModalOS(null);
     loadData();
   }
 
   async function handleUpdateStatus(osId: string, newStatus: string) {
+    const os = orders.find((o) => o.id === osId);
+    if (!os) return;
+
     await supabase.from('service_orders').update({
       status: newStatus,
       ...(newStatus === 'em_execucao' ? { started_at: new Date().toISOString() } : {}),
       ...(newStatus === 'finalizada' ? { finished_at: new Date().toISOString() } : {}),
       updated_at: new Date().toISOString(),
     }).eq('id', osId);
+
+    await notifyOsStatusChange(
+      {
+        id: os.id,
+        os_number: os.os_number,
+        title: os.title,
+        client_id: os.client_id,
+        credenciado_id: os.credenciado_id,
+      },
+      newStatus as OsStatus,
+      { notifyGestor: true }
+    );
+
     loadData();
   }
 

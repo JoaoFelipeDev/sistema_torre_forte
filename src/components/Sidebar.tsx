@@ -34,7 +34,7 @@ export default function Sidebar({ activeModule, onNavigate }: SidebarProps) {
     { id: 'dashboard', label: 'Dashboard', icon: <LayoutDashboard size={18} /> },
     { id: 'vehicles', label: 'Veículos', icon: <Car size={18} /> },
     { id: 'vessels', label: 'Embarcações', icon: <Anchor size={18} /> },
-    { id: 'service-orders', label: 'Ordens de Serviço', icon: <ClipboardList size={18} /> },
+    { id: 'service-orders', label: 'Chamados', icon: <ClipboardList size={18} /> },
     { id: 'contracts', label: 'Meu Contrato', icon: <FileText size={18} /> },
     { id: 'fuel-supplies', label: 'Abastecimentos', icon: <Fuel size={18} /> },
   ];

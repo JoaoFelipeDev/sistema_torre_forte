@@ -17,6 +17,8 @@ const TYPE_COLORS: Record<string, string> = {
   orcamento_aprovado: 'bg-signal-green-600/10 text-signal-green-600',
   orcamento_reprovado: 'bg-signal-red-600/10 text-signal-red-600',
   orcamento_enviado: 'bg-brass-500/10 text-brass-500',
+  os_aberta: 'bg-orange-50 text-orange-700',
+  os_encaminhada: 'bg-cyan-50 text-cyan-700',
   abastecimento: 'bg-blue-50 text-blue-700',
   contrato_alerta: 'bg-signal-red-600/10 text-signal-red-600',
   os_atualizada: 'bg-steel-600/10 text-steel-600',

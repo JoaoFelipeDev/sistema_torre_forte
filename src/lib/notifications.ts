@@ -5,6 +5,8 @@ export type NotificationType =
   | 'orcamento_aprovado'
   | 'orcamento_reprovado'
   | 'os_atualizada'
+  | 'os_aberta'
+  | 'os_encaminhada'
   | 'abastecimento'
   | 'contrato_alerta'
   | 'info';
@@ -21,40 +23,22 @@ export interface AppNotification {
   created_at: string;
 }
 
-async function sendToUser(
-  userId: string,
+async function notifyByRole(
+  role: 'gestor' | 'cliente' | 'credenciado',
   type: NotificationType,
   title: string,
   message: string,
   linkModule?: string,
   metadata?: Record<string, unknown>
 ) {
-  await supabase.rpc('send_notification', {
-    p_user_id: userId,
+  await supabase.rpc('notify_users_by_role', {
+    p_role: role,
     p_type: type,
     p_title: title,
     p_message: message,
     p_link_module: linkModule ?? null,
     p_metadata: metadata ?? {},
   });
-}
-
-async function notifyProfiles(
-  filter: { role?: string; client_id?: string; credenciado_id?: string },
-  type: NotificationType,
-  title: string,
-  message: string,
-  linkModule?: string,
-  metadata?: Record<string, unknown>
-) {
-  let query = supabase.from('profiles').select('id');
-  if (filter.role) query = query.eq('role', filter.role);
-  if (filter.client_id) query = query.eq('client_id', filter.client_id);
-  if (filter.credenciado_id) query = query.eq('credenciado_id', filter.credenciado_id);
-  const { data } = await query;
-  await Promise.all(
-    (data ?? []).map((p) => sendToUser(p.id, type, title, message, linkModule, metadata))
-  );
 }
 
 export async function notifyGestores(
@@ -64,7 +48,7 @@ export async function notifyGestores(
   linkModule?: string,
   metadata?: Record<string, unknown>
 ) {
-  await notifyProfiles({ role: 'gestor' }, type, title, message, linkModule, metadata);
+  await notifyByRole('gestor', type, title, message, linkModule, metadata);
 }
 
 export async function notifyClientUsers(
@@ -75,7 +59,14 @@ export async function notifyClientUsers(
   linkModule?: string,
   metadata?: Record<string, unknown>
 ) {
-  await notifyProfiles({ client_id: clientId }, type, title, message, linkModule, metadata);
+  await supabase.rpc('notify_users_by_client', {
+    p_client_id: clientId,
+    p_type: type,
+    p_title: title,
+    p_message: message,
+    p_link_module: linkModule ?? null,
+    p_metadata: metadata ?? {},
+  });
 }
 
 export async function notifyCredenciadoUsers(
@@ -86,7 +77,14 @@ export async function notifyCredenciadoUsers(
   linkModule?: string,
   metadata?: Record<string, unknown>
 ) {
-  await notifyProfiles({ credenciado_id: credenciadoId }, type, title, message, linkModule, metadata);
+  await supabase.rpc('notify_users_by_credenciado', {
+    p_credenciado_id: credenciadoId,
+    p_type: type,
+    p_title: title,
+    p_message: message,
+    p_link_module: linkModule ?? null,
+    p_metadata: metadata ?? {},
+  });
 }
 
 export async function fetchNotifications(limit = 20): Promise<AppNotification[]> {

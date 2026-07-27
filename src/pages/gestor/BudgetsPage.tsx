@@ -8,7 +8,9 @@ import BudgetApprovalModal from '../../components/financial/BudgetApprovalModal'
 import type { ExportColumn, ExportSummaryItem } from '../../lib/export';
 import { BUDGET_STATUS_COLORS, BUDGET_STATUS_LABELS, formatCurrency, formatDate } from '../../lib/utils';
 import { useAuth } from '../../contexts/AuthContext';
-import { notifyClientUsers, notifyCredenciadoUsers } from '../../lib/notifications';
+import { notifyClientUsers, notifyCredenciadoUsers, notifyGestores } from '../../lib/notifications';
+
+const ELIGIBLE_OS_STATUSES = ['aguardando_orcamento', 'aguardando_diagnostico', 'em_analise', 'aberta'] as const;
 
 type BudgetWithRels = Budget & {
   credenciados?: Credenciado;
@@ -48,15 +50,39 @@ export default function BudgetsPage() {
 
   useEffect(() => { loadData(); }, []);
 
+  async function loadEligibleServiceOrders(credenciadoId?: string) {
+    let query = supabase
+      .from('service_orders')
+      .select('id, os_number, title, client_id, status, credenciado_id')
+      .in('status', [...ELIGIBLE_OS_STATUSES])
+      .order('os_number', { ascending: false });
+
+    if (isCredenciado) {
+      if (!profile?.credenciado_id) {
+        setServiceOrders([]);
+        return;
+      }
+      query = query.eq('credenciado_id', profile.credenciado_id);
+    } else if (credenciadoId) {
+      query = query.or(`credenciado_id.eq.${credenciadoId},credenciado_id.is.null`);
+    }
+
+    const [{ data: osList }, { data: activeBudgets }] = await Promise.all([
+      query,
+      supabase.from('budgets').select('service_order_id').in('status', ['pendente', 'aprovado']),
+    ]);
+
+    const blocked = new Set((activeBudgets ?? []).map((b) => b.service_order_id));
+    setServiceOrders((osList ?? []).filter((o) => !blocked.has(o.id)) as ServiceOrder[]);
+  }
+
   async function loadData() {
     setLoading(true);
-    const [b, os, cr] = await Promise.all([
+    const [b, cr] = await Promise.all([
       supabase.from('budgets').select('*, credenciados(razao_social), service_orders(os_number, title, status, client_id, diagnosis, description, clients(razao_social), contracts(*))').order('created_at', { ascending: false }),
-      supabase.from('service_orders').select('id, os_number, title, client_id, status').in('status', ['aguardando_orcamento', 'aguardando_diagnostico', 'em_analise', 'aberta']),
       supabase.from('credenciados').select('id, razao_social').eq('status', 'ativo').order('razao_social'),
     ]);
     setBudgets(b.data as BudgetWithRels[] ?? []);
-    setServiceOrders(os.data as ServiceOrder[] ?? []);
     setCredenciados(cr.data as Credenciado[] ?? []);
     setLoading(false);
   }
@@ -69,10 +95,17 @@ export default function BudgetsPage() {
   }
 
   function openCreate() {
-    setForm({ service_order_id: '', credenciado_id: '', notes: '' });
+    const credId = isCredenciado ? (profile?.credenciado_id ?? '') : '';
+    setForm({ service_order_id: '', credenciado_id: credId, notes: '' });
     setItems([{ item_type: 'peca', description: '', quantity: 1, unit_price: 0 }]);
     setError('');
+    loadEligibleServiceOrders(credId || undefined);
     setModalOpen(true);
+  }
+
+  function handleCredenciadoChange(credenciadoId: string) {
+    setForm((p) => ({ ...p, credenciado_id: credenciadoId, service_order_id: '' }));
+    if (isGestor) loadEligibleServiceOrders(credenciadoId || undefined);
   }
 
   function addItem() { setItems((prev) => [...prev, { item_type: 'peca', description: '', quantity: 1, unit_price: 0 }]); }
@@ -117,6 +150,15 @@ export default function BudgetsPage() {
     if (itemsError) { setError('Erro ao inserir itens do orçamento.'); setSaving(false); return; }
 
     await supabase.from('service_orders').update({ status: 'aguardando_aprovacao', updated_at: new Date().toISOString() }).eq('id', form.service_order_id);
+
+    const selectedOs = serviceOrders.find((o) => o.id === form.service_order_id);
+    await notifyGestores(
+      'Novo orçamento enviado',
+      `${selectedOs?.os_number ?? 'OS'}: ${formatCurrency(grandTotal)} aguardando aprovação.`,
+      'orcamento_enviado',
+      'orcamentos'
+    );
+
     setSaving(false);
     setModalOpen(false);
     loadData();
@@ -308,20 +350,52 @@ export default function BudgetsPage() {
       {/* Create Modal */}
       <Modal open={modalOpen} onClose={() => setModalOpen(false)} title="Novo Orçamento" size="xl">
         <div className="space-y-5">
-          <div className="grid grid-cols-2 gap-4">
+          {isCredenciado && !profile?.credenciado_id && (
+            <div className="bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 text-sm text-amber-800">
+              Seu usuário não está vinculado a um credenciado. Peça ao gestor para vincular seu perfil em Credenciados.
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="form-label">Ordem de Serviço *</label>
-              <select value={form.service_order_id} onChange={(e) => setForm((p) => ({ ...p, service_order_id: e.target.value }))} className="form-select">
+              <select
+                value={form.service_order_id}
+                onChange={(e) => setForm((p) => ({ ...p, service_order_id: e.target.value }))}
+                className="form-select"
+                disabled={isCredenciado && !profile?.credenciado_id}
+              >
                 <option value="">Selecione...</option>
-                {serviceOrders.map((o) => <option key={o.id} value={o.id}>{o.os_number} - {o.title}</option>)}
+                {serviceOrders.map((o) => (
+                  <option key={o.id} value={o.id}>{o.os_number} - {o.title}</option>
+                ))}
               </select>
+              {serviceOrders.length === 0 && (
+                <p className="text-xs text-amber-700 mt-1.5 leading-relaxed">
+                  {isCredenciado
+                    ? 'Nenhuma OS sua está em "Aguardando Orçamento". Acesse Solicitações ou peça ao gestor para atualizar o status da OS.'
+                    : 'Nenhuma OS disponível. Crie uma OS e coloque-a em "Aguardando Orçamento" antes de registrar o orçamento.'}
+                </p>
+              )}
             </div>
             <div>
               <label className="form-label">Credenciado *</label>
-              <select value={form.credenciado_id} onChange={(e) => setForm((p) => ({ ...p, credenciado_id: e.target.value }))} className="form-select">
-                <option value="">Selecione...</option>
-                {credenciados.map((c) => <option key={c.id} value={c.id}>{c.razao_social}</option>)}
-              </select>
+              {isCredenciado ? (
+                <input
+                  readOnly
+                  value={credenciados.find((c) => c.id === profile?.credenciado_id)?.razao_social ?? '—'}
+                  className="form-input bg-gray-50"
+                />
+              ) : (
+                <select
+                  value={form.credenciado_id}
+                  onChange={(e) => handleCredenciadoChange(e.target.value)}
+                  className="form-select"
+                >
+                  <option value="">Selecione...</option>
+                  {credenciados.map((c) => <option key={c.id} value={c.id}>{c.razao_social}</option>)}
+                </select>
+              )}
             </div>
           </div>
 
@@ -361,7 +435,7 @@ export default function BudgetsPage() {
             </div>
           </div>
 
-          <div className="bg-blue-50 rounded-xl p-4 grid grid-cols-4 gap-3 text-center">
+          <div className="bg-blue-50 rounded-xl p-4 grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
             {[
               { label: 'Peças', value: totalParts },
               { label: 'Serviços', value: totalServices },
@@ -438,7 +512,7 @@ export default function BudgetsPage() {
               </div>
             )}
 
-            <div className="bg-blue-50 rounded-xl p-4 grid grid-cols-4 gap-3 text-center">
+            <div className="bg-blue-50 rounded-xl p-4 grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
               {[
                 { label: 'Peças', value: selectedBudget.total_parts },
                 { label: 'Serviços', value: selectedBudget.total_services },

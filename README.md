@@ -40,10 +40,11 @@ No SQL Editor do Supabase, execute as migrations em ordem:
 2. `supabase/migrations/00000000000001_financial_ledger.sql`
 3. `supabase/migrations/00000000000003_fix_auth_signup_trigger.sql` — **obrigatório** se o cadastro retornar `Database error saving new user`
 4. `supabase/migrations/00000000000004_notifications.sql` — notificações in-app (sino no header)
+5. `supabase/migrations/00000000000005_notify_by_role.sql` — RPCs para notificar entre perfis (cliente → gestor)
 
 Opcional — usuários de teste:
 
-5. `supabase/migrations/00000000000002_seed_test_users.sql`
+6. `supabase/migrations/00000000000002_seed_test_users.sql`
 
 ### 4. Rodar em desenvolvimento
 
