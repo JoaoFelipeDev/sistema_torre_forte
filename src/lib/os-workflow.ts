@@ -15,6 +15,7 @@ const CLIENT_NOTIFY_STATUSES: OsStatus[] = [
   'aguardando_diagnostico',
   'aguardando_orcamento',
   'aguardando_aprovacao',
+  'aguardando_liberacao',
   'aprovada',
   'em_execucao',
   'finalizada',
@@ -101,13 +102,68 @@ export async function notifyOsStatusChange(
 
 export async function notifyOrcamentoEnviadoParaCliente(
   os: OsNotifyContext,
-  valor: string
+  valor: string,
+  credenciadoNome?: string
 ) {
+  const cred = credenciadoNome ? ` (${credenciadoNome})` : '';
   await notifyClientUsers(
     os.client_id,
-    'Orçamento em análise',
-    `${os.os_number}: orçamento de ${valor} enviado pelo credenciado. Aguardando aprovação do gestor.`,
+    'Nova proposta recebida',
+    `${os.os_number}: proposta de ${valor}${cred}. Compare as opções em Cotações.`,
     'orcamento_enviado',
+    'budgets',
+    { service_order_id: os.id }
+  );
+}
+
+/** Fluxo 2: credenciado envia proposta → alerta gestor e cliente */
+export async function notifyPropostaEnviada(
+  os: OsNotifyContext,
+  valor: string,
+  credenciadoNome?: string
+) {
+  const cred = credenciadoNome ? ` — ${credenciadoNome}` : '';
+  await Promise.all([
+    notifyGestores(
+      'Credenciado respondeu cotação',
+      `${os.os_number}: proposta de ${valor}${cred}. Aguardando escolha do cliente.`,
+      'orcamento_enviado',
+      'budgets',
+      { service_order_id: os.id }
+    ),
+    notifyOrcamentoEnviadoParaCliente(os, valor, credenciadoNome),
+  ]);
+}
+
+/** Fluxo 3: cliente escolhe proposta → alerta gestor (credenciado será avisado pelo gestor) */
+export async function notifyClienteEscolheuProposta(
+  os: OsNotifyContext,
+  valor: string,
+  credenciadoNome?: string
+) {
+  const cred = credenciadoNome ? ` (${credenciadoNome})` : '';
+  await notifyGestores(
+    'Cliente escolheu proposta — liberar execução',
+    `${os.os_number}: proposta de ${valor}${cred} escolhida. Defina o prazo e notifique o credenciado.`,
+    'orcamento_aprovado',
+    'service-orders',
+    { service_order_id: os.id }
+  );
+}
+
+/** Fluxo 3: gestor libera execução com prazo → alerta credenciado */
+export async function notifyCredenciadoLiberacao(
+  os: OsNotifyContext,
+  prazoLabel: string,
+  observacoes?: string
+) {
+  if (!os.credenciado_id) return;
+  const extra = observacoes ? ` Observações: ${observacoes}` : '';
+  await notifyCredenciadoUsers(
+    os.credenciado_id,
+    'Execução liberada',
+    `${os.os_number} — ${os.title}. Prazo para execução: ${prazoLabel}.${extra}`,
+    'orcamento_aprovado',
     'service-orders',
     { service_order_id: os.id }
   );

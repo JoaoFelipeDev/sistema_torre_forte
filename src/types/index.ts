@@ -7,6 +7,7 @@ export type OsStatus =
   | 'aguardando_diagnostico'
   | 'aguardando_orcamento'
   | 'aguardando_aprovacao'
+  | 'aguardando_liberacao'
   | 'aprovada'
   | 'em_execucao'
   | 'finalizada'
@@ -56,6 +57,8 @@ export interface Client {
   contact_name?: string;
   status: string;
   notes?: string;
+  latitude?: number | null;
+  longitude?: number | null;
   created_at: string;
 }
 
@@ -191,6 +194,8 @@ export interface ServiceOrder {
   priority: string;
   opened_at: string;
   approved_at?: string;
+  execution_deadline?: string;
+  released_at?: string;
   started_at?: string;
   finished_at?: string;
   invoiced_at?: string;

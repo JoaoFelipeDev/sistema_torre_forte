@@ -5,8 +5,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { ServiceOrder, OsStatus } from '../../types';
 import { OS_STATUS_COLORS, OS_STATUS_LABELS, formatCurrency, formatDate, formatDatetime } from '../../lib/utils';
 import Modal from '../../components/Modal';
-import { notifyGestores } from '../../lib/notifications';
-import { notifyOrcamentoEnviadoParaCliente, notifyOsStatusChange } from '../../lib/os-workflow';
+import { notifyPropostaEnviada, notifyOsStatusChange } from '../../lib/os-workflow';
 
 type OSWithRelations = Omit<ServiceOrder, 'clients' | 'vehicles' | 'vessels'> & {
   clients?: { razao_social: string };
@@ -29,6 +28,7 @@ const ITEM_TYPE_LABELS = { peca: 'Peça', servico: 'Serviço', mao_de_obra: 'Mã
 export default function CredenciadoServiceOrders() {
   const { profile } = useAuth();
   const [orders, setOrders] = useState<OSWithRelations[]>([]);
+  const [myBudgetOsIds, setMyBudgetOsIds] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
   const [filterStatus, setFilterStatus] = useState<string>('all');
   const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -48,12 +48,37 @@ export default function CredenciadoServiceOrders() {
 
   async function loadData() {
     setLoading(true);
-    const { data } = await supabase
-      .from('service_orders')
-      .select('*, clients(razao_social), vehicles(plate, brand, model), vessels(name)')
-      .eq('credenciado_id', profile!.credenciado_id!)
-      .order('created_at', { ascending: false });
-    setOrders((data ?? []) as OSWithRelations[]);
+    const credId = profile!.credenciado_id!;
+
+    const [{ data: invites }, { data: assigned }, { data: myBudgets }] = await Promise.all([
+      supabase.from('service_order_invites').select('service_order_id').eq('credenciado_id', credId),
+      supabase
+        .from('service_orders')
+        .select('*, clients(razao_social), vehicles(plate, brand, model), vessels(name)')
+        .eq('credenciado_id', credId)
+        .order('created_at', { ascending: false }),
+      supabase
+        .from('budgets')
+        .select('service_order_id')
+        .eq('credenciado_id', credId)
+        .in('status', ['pendente', 'aprovado']),
+    ]);
+
+    const inviteIds = (invites ?? []).map((i) => i.service_order_id);
+    let invitedOrders: OSWithRelations[] = [];
+    if (inviteIds.length > 0) {
+      const { data } = await supabase
+        .from('service_orders')
+        .select('*, clients(razao_social), vehicles(plate, brand, model), vessels(name)')
+        .in('id', inviteIds)
+        .order('created_at', { ascending: false });
+      invitedOrders = (data ?? []) as OSWithRelations[];
+    }
+
+    const byId = new Map<string, OSWithRelations>();
+    for (const o of [...(assigned ?? []), ...invitedOrders]) byId.set(o.id, o as OSWithRelations);
+    setOrders(Array.from(byId.values()).sort((a, b) => b.created_at.localeCompare(a.created_at)));
+    setMyBudgetOsIds(new Set((myBudgets ?? []).map((b) => b.service_order_id)));
     setLoading(false);
   }
 
@@ -62,7 +87,8 @@ export default function CredenciadoServiceOrders() {
   const statusGroups = [
     { key: 'all', label: 'Todas', count: orders.length },
     { key: 'aguardando_orcamento', label: 'Aguardando Orçamento', count: orders.filter((o) => o.status === 'aguardando_orcamento').length },
-    { key: 'aguardando_aprovacao', label: 'Aguardando Aprovação', count: orders.filter((o) => o.status === 'aguardando_aprovacao').length },
+    { key: 'aguardando_aprovacao', label: 'Aguardando Escolha', count: orders.filter((o) => o.status === 'aguardando_aprovacao').length },
+    { key: 'aguardando_liberacao', label: 'Aguard. Liberação', count: orders.filter((o) => o.status === 'aguardando_liberacao').length },
     { key: 'aprovada', label: 'Aprovadas', count: orders.filter((o) => o.status === 'aprovada').length },
     { key: 'em_execucao', label: 'Em Execução', count: orders.filter((o) => o.status === 'em_execucao').length },
     { key: 'finalizada', label: 'Finalizadas', count: orders.filter((o) => ['finalizada', 'faturada', 'paga'].includes(o.status)).length },
@@ -135,20 +161,13 @@ export default function CredenciadoServiceOrders() {
       updated_at: new Date().toISOString(),
     }).eq('id', budgetModalOS.id);
 
-    await notifyGestores(
-      'Novo orçamento enviado',
-      `${budgetModalOS.os_number} — ${budgetModalOS.title}: ${formatCurrency(grandTotal)} aguardando aprovação.`,
-      'orcamento_enviado',
-      'orcamentos',
-      { budget_id: budget.id, service_order_id: budgetModalOS.id }
-    );
-
-    await notifyOrcamentoEnviadoParaCliente(
+    await notifyPropostaEnviada(
       {
         id: budgetModalOS.id,
         os_number: budgetModalOS.os_number,
         title: budgetModalOS.title,
         client_id: budgetModalOS.client_id,
+        credenciado_id: profile!.credenciado_id!,
       },
       formatCurrency(grandTotal)
     );
@@ -201,7 +220,7 @@ export default function CredenciadoServiceOrders() {
           </div>
           <div>
             <h1 className="text-2xl font-bold text-gray-900">Minhas Solicitações</h1>
-            <p className="text-gray-500 text-sm mt-0.5">Ordens de serviço direcionadas para você</p>
+            <p className="text-gray-500 text-sm mt-0.5">Cotações abertas e ordens atribuídas a você</p>
           </div>
         </div>
         <button onClick={loadData} className="btn-secondary gap-1.5">
@@ -209,7 +228,6 @@ export default function CredenciadoServiceOrders() {
         </button>
       </div>
 
-      {/* Status filter tabs */}
       <div className="flex flex-wrap gap-2">
         {statusGroups.map((g) => (
           <button
@@ -242,8 +260,11 @@ export default function CredenciadoServiceOrders() {
         <div className="space-y-3">
           {filtered.map((os) => {
             const isExpanded = expandedId === os.id;
-            const canSubmitBudget = os.status === 'aguardando_orcamento';
+            const alreadySubmitted = myBudgetOsIds.has(os.id);
+            const canSubmitBudget =
+              (os.status === 'aguardando_orcamento' || os.status === 'aguardando_aprovacao') && !alreadySubmitted;
             const canStartExecution = os.status === 'aprovada';
+            const awaitingRelease = os.status === 'aguardando_liberacao';
             const canFinalize = os.status === 'em_execucao';
 
             return (
@@ -281,7 +302,6 @@ export default function CredenciadoServiceOrders() {
 
                 {isExpanded && (
                   <div className="border-t border-gray-100 px-5 py-4 space-y-4">
-                    {/* Details grid */}
                     <div className="grid grid-cols-2 lg:grid-cols-3 gap-4 text-sm">
                       <div>
                         <p className="text-xs text-gray-400 uppercase font-semibold mb-1">Tipo de Manutenção</p>
@@ -303,6 +323,12 @@ export default function CredenciadoServiceOrders() {
                           <p className="text-emerald-700 font-bold">{formatCurrency(os.approved_value)}</p>
                         </div>
                       )}
+                      {os.execution_deadline && (
+                        <div>
+                          <p className="text-xs text-gray-400 uppercase font-semibold mb-1">Prazo de Execução</p>
+                          <p className="text-amber-700 font-semibold">{formatDatetime(os.execution_deadline)}</p>
+                        </div>
+                      )}
                     </div>
 
                     {os.description && (
@@ -318,17 +344,22 @@ export default function CredenciadoServiceOrders() {
                       </div>
                     )}
 
-                    {/* Action buttons */}
                     <div className="flex flex-wrap gap-2 pt-2">
                       {canSubmitBudget && (
                         <button
                           onClick={() => openBudgetModal(os)}
                           className="btn-primary gap-2 text-sm"
                         >
-                          <Plus size={15} /> Enviar Orçamento
+                          <Plus size={15} /> Enviar Proposta
                         </button>
                       )}
-                      {canStartExecution && (
+                      {awaitingRelease && (
+                        <div className="flex items-center gap-2 text-sm text-amber-700 bg-amber-50 rounded-lg px-3 py-2">
+                          <Clock size={14} />
+                          Proposta escolhida — aguardando o gestor definir prazo e liberar execução
+                        </div>
+                      )}
+                      {canStartExecution && os.execution_deadline && (
                         <button
                           onClick={() => handleUpdateStatus(os.id, 'em_execucao')}
                           className="btn-primary gap-2 text-sm bg-amber-600 hover:bg-amber-700"
@@ -344,10 +375,16 @@ export default function CredenciadoServiceOrders() {
                           <CheckCircle size={15} /> Marcar como Finalizada
                         </button>
                       )}
-                      {os.status === 'aguardando_aprovacao' && (
-                        <div className="flex items-center gap-2 text-sm text-amber-700 bg-amber-50 rounded-lg px-3 py-2">
+                      {alreadySubmitted && (os.status === 'aguardando_orcamento' || os.status === 'aguardando_aprovacao') && (
+                        <div className="flex items-center gap-2 text-sm text-emerald-700 bg-emerald-50 rounded-lg px-3 py-2">
+                          <CheckCircle size={14} />
+                          Proposta enviada — aguardando escolha do cliente
+                        </div>
+                      )}
+                      {os.status === 'aguardando_aprovacao' && !alreadySubmitted && (
+                        <div className="flex items-center gap-2 text-sm text-gray-600 bg-gray-50 rounded-lg px-3 py-2">
                           <Clock size={14} />
-                          Orçamento enviado — aguardando aprovação do gestor
+                          Cotação aberta — envie sua proposta para concorrer
                         </div>
                       )}
                     </div>
@@ -359,8 +396,7 @@ export default function CredenciadoServiceOrders() {
         </div>
       )}
 
-      {/* Budget Modal */}
-      <Modal open={!!budgetModalOS} onClose={() => setBudgetModalOS(null)} title={`Orçamento — ${budgetModalOS?.os_number}`} size="xl">
+      <Modal open={!!budgetModalOS} onClose={() => setBudgetModalOS(null)} title={`Proposta — ${budgetModalOS?.os_number}`} size="xl">
         <div className="space-y-5">
           {error && (
             <div className="flex items-center gap-2 bg-red-50 border border-red-200 rounded-lg px-4 py-3 text-red-700 text-sm">
@@ -372,12 +408,12 @@ export default function CredenciadoServiceOrders() {
           <div className="bg-blue-50 rounded-xl p-4 text-sm text-blue-800">
             <p className="font-semibold">{budgetModalOS?.title}</p>
             <p className="text-xs text-blue-600 mt-0.5">{budgetModalOS?.description}</p>
+            <p className="text-xs text-blue-600 mt-2">O cliente comparará sua proposta com as demais e escolherá a melhor.</p>
           </div>
 
-          {/* Items */}
           <div>
             <div className="flex items-center justify-between mb-3">
-              <h4 className="text-sm font-semibold text-gray-700">Itens do Orçamento</h4>
+              <h4 className="text-sm font-semibold text-gray-700">Itens da Proposta</h4>
               <button onClick={addItem} className="btn-secondary text-xs gap-1.5 py-1.5">
                 <Plus size={13} /> Adicionar Item
               </button>
@@ -446,7 +482,6 @@ export default function CredenciadoServiceOrders() {
             </div>
           </div>
 
-          {/* Totals */}
           <div className="bg-gray-50 rounded-xl p-4 space-y-2 text-sm">
             {totalParts > 0 && <div className="flex justify-between"><span className="text-gray-500">Peças</span><span>{formatCurrency(totalParts)}</span></div>}
             {totalServices > 0 && <div className="flex justify-between"><span className="text-gray-500">Serviços</span><span>{formatCurrency(totalServices)}</span></div>}
@@ -472,7 +507,7 @@ export default function CredenciadoServiceOrders() {
             <button onClick={() => setBudgetModalOS(null)} className="btn-secondary">Cancelar</button>
             <button onClick={handleSubmitBudget} disabled={saving} className="btn-primary gap-2">
               {saving ? <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" /> : <CheckCircle size={16} />}
-              Enviar Orçamento
+              Enviar Proposta
             </button>
           </div>
         </div>

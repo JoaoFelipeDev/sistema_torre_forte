@@ -1,0 +1,320 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Award, CheckCircle, ChevronDown, ChevronUp, Loader2, Scale, XCircle } from 'lucide-react';
+import { supabase } from '../../lib/supabase';
+import { useAuth } from '../../contexts/AuthContext';
+import { ApproveBudgetResult, Budget, BudgetItem, Contract, Credenciado, ServiceOrder } from '../../types';
+import Modal from '../../components/Modal';
+import BudgetApprovalModal from '../../components/financial/BudgetApprovalModal';
+import { BUDGET_STATUS_COLORS, BUDGET_STATUS_LABELS, formatCurrency, formatDate } from '../../lib/utils';
+import { notifyCredenciadoUsers } from '../../lib/notifications';
+import { notifyClienteEscolheuProposta } from '../../lib/os-workflow';
+
+type BudgetWithRels = Budget & {
+  credenciados?: Credenciado;
+  service_orders?: ServiceOrder & { contracts?: Contract };
+};
+
+interface OsGroup {
+  osId: string;
+  osNumber: string;
+  title: string;
+  budgets: BudgetWithRels[];
+}
+
+export default function ClienteBudgetsPage() {
+  const { profile } = useAuth();
+  const [budgets, setBudgets] = useState<BudgetWithRels[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [expandedOs, setExpandedOs] = useState<string | null>(null);
+  const [detailOpen, setDetailOpen] = useState(false);
+  const [selectedBudget, setSelectedBudget] = useState<BudgetWithRels | null>(null);
+  const [budgetItems, setBudgetItems] = useState<BudgetItem[]>([]);
+  const [approvalOpen, setApprovalOpen] = useState(false);
+  const [approvalMode, setApprovalMode] = useState<'approve' | 'reject'>('approve');
+  const [approving, setApproving] = useState(false);
+
+  useEffect(() => {
+    if (!profile?.client_id) {
+      setLoading(false);
+      return;
+    }
+    loadData();
+  }, [profile?.client_id]);
+
+  async function loadData() {
+    setLoading(true);
+    const { data } = await supabase
+      .from('budgets')
+      .select('*, credenciados(razao_social), service_orders(os_number, title, status, client_id, contracts(*))')
+      .order('created_at', { ascending: false });
+    const mine = (data ?? []).filter((b) => b.service_orders?.client_id === profile!.client_id) as BudgetWithRels[];
+    setBudgets(mine);
+    setLoading(false);
+  }
+
+  const pendingGroups = useMemo(() => {
+    const map = new Map<string, OsGroup>();
+    for (const b of budgets.filter((x) => x.status === 'pendente')) {
+      const os = b.service_orders;
+      if (!os) continue;
+      if (!map.has(b.service_order_id)) {
+        map.set(b.service_order_id, {
+          osId: b.service_order_id,
+          osNumber: os.os_number,
+          title: os.title,
+          budgets: [],
+        });
+      }
+      map.get(b.service_order_id)!.budgets.push(b);
+    }
+    return Array.from(map.values()).map((g) => ({
+      ...g,
+      budgets: [...g.budgets].sort((a, b) => a.total_value - b.total_value),
+    }));
+  }, [budgets]);
+
+  const otherBudgets = useMemo(() => budgets.filter((b) => b.status !== 'pendente'), [budgets]);
+
+  async function openDetail(b: BudgetWithRels) {
+    setSelectedBudget(b);
+    const { data } = await supabase.from('budget_items').select('*').eq('budget_id', b.id).order('item_type');
+    setBudgetItems(data ?? []);
+    setDetailOpen(true);
+  }
+
+  async function openChoose(b: BudgetWithRels) {
+    await openDetail(b);
+    setApprovalMode('approve');
+    setApprovalOpen(true);
+  }
+
+  async function handleApproveRpc() {
+    if (!selectedBudget) return;
+    setApproving(true);
+    const { data, error } = await supabase.rpc('approve_budget', { p_budget_id: selectedBudget.id });
+    setApproving(false);
+    if (error) throw new Error(error.message);
+    const result = data as ApproveBudgetResult;
+    if (!result?.success) throw new Error('Erro ao escolher proposta.');
+
+    const osNum = selectedBudget.service_orders?.os_number ?? 'OS';
+    const losers = budgets.filter(
+      (b) => b.service_order_id === selectedBudget.service_order_id && b.id !== selectedBudget.id && b.status === 'pendente'
+    );
+
+    await notifyClienteEscolheuProposta(
+      {
+        id: selectedBudget.service_order_id,
+        os_number: osNum,
+        title: selectedBudget.service_orders?.title ?? '',
+        client_id: selectedBudget.service_orders?.client_id ?? profile!.client_id!,
+        credenciado_id: selectedBudget.credenciado_id,
+      },
+      formatCurrency(selectedBudget.total_value),
+      selectedBudget.credenciados?.razao_social
+    );
+
+    await Promise.all(
+      losers.map((l) =>
+        notifyCredenciadoUsers(
+          l.credenciado_id,
+          'Proposta não selecionada',
+          `Outra proposta foi escolhida para ${osNum}.`,
+          'orcamento_reprovado',
+          'budgets'
+        )
+      )
+    );
+
+    loadData();
+    setDetailOpen(false);
+    setApprovalOpen(false);
+  }
+
+  async function handleRejectRpc(reason: string) {
+    if (!selectedBudget) return;
+    setApproving(true);
+    const { error } = await supabase.rpc('reject_budget', { p_budget_id: selectedBudget.id, p_reason: reason });
+    setApproving(false);
+    if (error) throw new Error(error.message);
+
+    const osNum = selectedBudget.service_orders?.os_number ?? 'OS';
+    await notifyCredenciadoUsers(
+      selectedBudget.credenciado_id,
+      'Proposta recusada',
+      `Proposta para ${osNum} recusada pelo cliente. Motivo: ${reason}`,
+      'orcamento_reprovado',
+      'budgets'
+    );
+
+    loadData();
+    setDetailOpen(false);
+    setApprovalOpen(false);
+  }
+
+  const ITEM_TYPE_LABELS: Record<string, string> = { peca: 'Peça', servico: 'Serviço', mao_de_obra: 'Mão de Obra' };
+
+  if (!profile?.client_id) {
+    return (
+      <div className="p-6">
+        <div className="card p-8 text-center text-gray-500">
+          Seu usuário não está vinculado a um cliente.
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="p-6 space-y-6">
+      <div>
+        <h1 className="page-title flex items-center gap-2">
+          <Scale size={22} className="text-brass-500" />
+          Cotações e Propostas
+        </h1>
+        <p className="page-subtitle">
+          Compare propostas e escolha a melhor opção para cada chamado.
+        </p>
+      </div>
+
+      {loading ? (
+        <div className="flex justify-center py-16">
+          <Loader2 size={28} className="animate-spin text-brass-500" />
+        </div>
+      ) : (
+        <>
+          <section className="space-y-4">
+            <h2 className="text-sm font-semibold text-gray-500 uppercase">
+              Aguardando sua escolha ({pendingGroups.length})
+            </h2>
+            {pendingGroups.length === 0 ? (
+              <div className="card p-8 text-center text-gray-400 text-sm">Nenhuma proposta pendente.</div>
+            ) : (
+              pendingGroups.map((group) => {
+                const isOpen = expandedOs === group.osId;
+                const lowest = group.budgets[0]?.total_value ?? 0;
+                return (
+                  <div key={group.osId} className="card overflow-hidden">
+                    <button
+                      type="button"
+                      className="w-full px-5 py-4 flex items-center justify-between hover:bg-gray-50 text-left"
+                      onClick={() => setExpandedOs(isOpen ? null : group.osId)}
+                    >
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono text-sm font-bold text-blue-700">{group.osNumber}</span>
+                          <span className="badge bg-amber-50 text-amber-700">{group.budgets.length} proposta(s)</span>
+                        </div>
+                        <p className="font-medium text-gray-900 mt-0.5">{group.title}</p>
+                        <p className="text-xs text-gray-500">Menor valor: <strong className="text-emerald-700">{formatCurrency(lowest)}</strong></p>
+                      </div>
+                      {isOpen ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
+                    </button>
+                    {isOpen && (
+                      <div className="border-t px-5 py-4 overflow-x-auto">
+                        <table className="w-full text-sm">
+                          <thead>
+                            <tr className="text-xs text-gray-500 uppercase">
+                              <th className="text-left py-2">Credenciado</th>
+                              <th className="text-right py-2">Total</th>
+                              <th className="text-left py-2">Enviado</th>
+                              <th className="py-2" />
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y">
+                            {group.budgets.map((b, idx) => (
+                              <tr key={b.id} className={idx === 0 && group.budgets.length > 1 ? 'bg-emerald-50/50' : ''}>
+                                <td className="py-3">
+                                  {idx === 0 && group.budgets.length > 1 && <Award size={14} className="inline text-emerald-600 mr-1" />}
+                                  {b.credenciados?.razao_social}
+                                </td>
+                                <td className="py-3 text-right font-bold">{formatCurrency(b.total_value)}</td>
+                                <td className="py-3 text-xs text-gray-500">{formatDate(b.submitted_at)}</td>
+                                <td className="py-3 text-right whitespace-nowrap">
+                                  <button type="button" onClick={() => openDetail(b)} className="text-xs px-2 py-1 border rounded mr-2">Ver</button>
+                                  <button type="button" onClick={() => openChoose(b)} className="text-xs px-2 py-1 rounded bg-emerald-600 text-white">Escolher</button>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </div>
+                );
+              })
+            )}
+          </section>
+
+          {otherBudgets.length > 0 && (
+            <section className="space-y-3">
+              <h2 className="text-sm font-semibold text-gray-500 uppercase">Histórico</h2>
+              <div className="card overflow-hidden">
+                <table className="w-full text-sm">
+                  <tbody className="divide-y">
+                    {otherBudgets.map((b) => (
+                      <tr key={b.id}>
+                        <td className="px-5 py-3 font-mono text-blue-700">{b.service_orders?.os_number}</td>
+                        <td className="px-5 py-3">{b.credenciados?.razao_social}</td>
+                        <td className="px-5 py-3"><span className={`badge ${BUDGET_STATUS_COLORS[b.status]}`}>{BUDGET_STATUS_LABELS[b.status]}</span></td>
+                        <td className="px-5 py-3 text-right font-semibold">{formatCurrency(b.total_value)}</td>
+                        <td className="px-5 py-3"><button type="button" onClick={() => openDetail(b)} className="text-xs border px-2 py-1 rounded">Ver</button></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
+        </>
+      )}
+
+      <Modal open={detailOpen} onClose={() => setDetailOpen(false)} title="Detalhes da Proposta" size="lg">
+        {selectedBudget && (
+          <div className="space-y-4">
+            <span className={`badge ${BUDGET_STATUS_COLORS[selectedBudget.status]}`}>{BUDGET_STATUS_LABELS[selectedBudget.status]}</span>
+            {budgetItems.length > 0 && (
+              <table className="w-full text-xs">
+                <tbody>
+                  {budgetItems.map((item) => (
+                    <tr key={item.id} className="border-b">
+                      <td className="py-2">{ITEM_TYPE_LABELS[item.item_type]}</td>
+                      <td className="py-2">{item.description}</td>
+                      <td className="py-2 text-right">{formatCurrency(item.total_price)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+            {selectedBudget.status === 'pendente' && (
+              <div className="flex gap-3">
+                <button type="button" onClick={() => { setApprovalMode('reject'); setApprovalOpen(true); }} className="btn-danger flex-1 justify-center">
+                  <XCircle size={16} /> Recusar
+                </button>
+                <button type="button" onClick={() => { setApprovalMode('approve'); setApprovalOpen(true); }} className="btn-success flex-1 justify-center">
+                  <CheckCircle size={16} /> Escolher
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+      </Modal>
+
+      {selectedBudget && (
+        <BudgetApprovalModal
+          open={approvalOpen}
+          onClose={() => setApprovalOpen(false)}
+          budget={selectedBudget}
+          items={budgetItems}
+          serviceOrder={selectedBudget.service_orders}
+          onApprove={handleApproveRpc}
+          onReject={handleRejectRpc}
+          approving={approving}
+          rejectOnly={approvalMode === 'reject'}
+          initialStep={approvalMode === 'reject' ? 'confirm-reject' : 'review'}
+          approveLabel="Escolher esta proposta"
+          confirmApproveLabel="Confirmar escolha"
+        />
+      )}
+    </div>
+  );
+}

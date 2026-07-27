@@ -1,15 +1,17 @@
-import { useEffect, useState } from 'react';
-import { Download, Edit2, Loader2, Plus, Search, Send } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { Download, Edit2, Loader2, MapPin, Plus, Search, Send } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { AssetType, ClientSummary, Contract, Credenciado, MaintenanceType, OsStatus, ServiceOrder, Vehicle, Vessel } from '../../types';
 import Modal from '../../components/Modal';
 import ExportModal from '../../components/ExportModal';
 import type { ExportColumn, ExportSummaryItem } from '../../lib/export';
-import { OS_STATUS_COLORS, OS_STATUS_LABELS, formatCurrency, formatDate } from '../../lib/utils';
+import { OS_STATUS_COLORS, OS_STATUS_LABELS, formatCurrency, formatDate, formatDatetime } from '../../lib/utils';
+import { formatDistanceKm, sortCredenciadosByProximity, type GeoPoint } from '../../lib/geo';
 import { useAuth } from '../../contexts/AuthContext';
 import { consumeOpenChamadoRequest } from '../../contexts/NavigationContext';
 import {
   notifyChamadoAberto,
+  notifyCredenciadoLiberacao,
   notifyOsEncaminhada,
   notifyOsStatusChange,
 } from '../../lib/os-workflow';
@@ -42,8 +44,13 @@ export default function ServiceOrdersPage() {
   const [filteredContracts, setFilteredContracts] = useState<Contract[]>([]);
   const [filteredVehicles, setFilteredVehicles] = useState<Vehicle[]>([]);
   const [filteredVessels, setFilteredVessels] = useState<Vessel[]>([]);
-  const [forwardCredenciadoId, setForwardCredenciadoId] = useState('');
+  const [forwardCredenciadoIds, setForwardCredenciadoIds] = useState<string[]>([]);
   const [forwarding, setForwarding] = useState(false);
+  const [clientLocation, setClientLocation] = useState<GeoPoint | null>(null);
+  const [releaseDeadline, setReleaseDeadline] = useState('');
+  const [releaseNotes, setReleaseNotes] = useState('');
+  const [releasing, setReleasing] = useState(false);
+  const [releaseError, setReleaseError] = useState('');
   const [form, setForm] = useState({
     client_id: '', contract_id: '', asset_type: 'veiculo', vehicle_id: '', vessel_id: '',
     credenciado_id: '', maintenance_type: 'corretiva', title: '', description: '',
@@ -66,7 +73,7 @@ export default function ServiceOrdersPage() {
       supabase.from('contracts').select('id, contract_number, client_id').eq('status', 'ativo'),
       supabase.from('vehicles').select('id, plate, brand, model, client_id'),
       supabase.from('vessels').select('id, name, client_id'),
-      supabase.from('credenciados').select('id, razao_social').eq('status', 'ativo').order('razao_social'),
+      supabase.from('credenciados').select('id, razao_social, city, state, latitude, longitude').eq('status', 'ativo').order('razao_social'),
     ]);
     setOrders(os.data as OSWithRels[] ?? []);
     setClients(cl.data as ClientSummary[] ?? []);
@@ -126,11 +133,25 @@ export default function ServiceOrdersPage() {
     setModalOpen(true);
   }
 
-  function openDetail(os: OSWithRels) {
+  async function openDetail(os: OSWithRels) {
     setSelectedOS(os);
-    setForwardCredenciadoId(os.credenciado_id ?? '');
+    setForwardCredenciadoIds(os.credenciado_id ? [os.credenciado_id] : []);
+    setReleaseDeadline('');
+    setReleaseNotes('');
+    setReleaseError('');
+    const { data: client } = await supabase
+      .from('clients')
+      .select('city, state, latitude, longitude')
+      .eq('id', os.client_id)
+      .maybeSingle();
+    setClientLocation(client ?? null);
     setDetailOpen(true);
   }
+
+  const sortedCredenciados = useMemo(
+    () => sortCredenciadosByProximity(credenciados, clientLocation),
+    [credenciados, clientLocation]
+  );
 
   async function handleSave() {
     if (!form.title.trim()) { setError('Título é obrigatório.'); return; }
@@ -186,28 +207,87 @@ export default function ServiceOrdersPage() {
   }
 
   async function forwardToCredenciado() {
-    if (!selectedOS || !forwardCredenciadoId) return;
+    if (!selectedOS || forwardCredenciadoIds.length === 0) return;
     setForwarding(true);
+
     const { error: e } = await supabase.from('service_orders').update({
-      credenciado_id: forwardCredenciadoId,
       status: 'aguardando_orcamento',
       updated_at: new Date().toISOString(),
     }).eq('id', selectedOS.id);
-    setForwarding(false);
-    if (e) return;
 
-    const cred = credenciados.find((c) => c.id === forwardCredenciadoId);
+    if (e) {
+      setForwarding(false);
+      return;
+    }
+
+    const inviteRows = forwardCredenciadoIds.map((credenciado_id) => ({
+      service_order_id: selectedOS.id,
+      credenciado_id,
+      invited_by: user?.id ?? null,
+    }));
+    await supabase.from('service_order_invites').upsert(inviteRows, { onConflict: 'service_order_id,credenciado_id' });
+
+    for (const credId of forwardCredenciadoIds) {
+      const cred = credenciados.find((c) => c.id === credId);
+      await notifyOsEncaminhada(
+        {
+          id: selectedOS.id,
+          os_number: selectedOS.os_number,
+          title: selectedOS.title,
+          client_id: selectedOS.client_id,
+          credenciado_id: credId,
+        },
+        cred?.razao_social
+      );
+    }
+
+    setForwarding(false);
+    loadData();
+    setSelectedOS((prev) => prev ? { ...prev, status: 'aguardando_orcamento' } : null);
+  }
+
+  function toggleForwardCredenciado(id: string) {
+    setForwardCredenciadoIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+  }
+
+  async function releaseExecution() {
+    if (!selectedOS || !releaseDeadline) {
+      setReleaseError('Informe o prazo de execução.');
+      return;
+    }
+    setReleasing(true);
+    setReleaseError('');
+    const deadlineIso = new Date(releaseDeadline).toISOString();
+    const { error } = await supabase.rpc('release_service_order', {
+      p_service_order_id: selectedOS.id,
+      p_execution_deadline: deadlineIso,
+      p_notes: releaseNotes.trim() || null,
+    });
+    if (error) {
+      setReleaseError(error.message);
+      setReleasing(false);
+      return;
+    }
+
     const ctx = {
       id: selectedOS.id,
       os_number: selectedOS.os_number,
       title: selectedOS.title,
       client_id: selectedOS.client_id,
-      credenciado_id: forwardCredenciadoId,
+      credenciado_id: selectedOS.credenciado_id,
     };
-    await notifyOsEncaminhada(ctx, cred?.razao_social);
+    await Promise.all([
+      notifyCredenciadoLiberacao(ctx, formatDatetime(deadlineIso), releaseNotes.trim() || undefined),
+      notifyOsStatusChange(ctx, 'aprovada', { extra: `Prazo de execução: ${formatDatetime(deadlineIso)}` }),
+    ]);
 
+    setReleasing(false);
     loadData();
-    setSelectedOS((prev) => prev ? { ...prev, credenciado_id: forwardCredenciadoId, status: 'aguardando_orcamento', credenciados: cred } : null);
+    setSelectedOS((prev) =>
+      prev ? { ...prev, status: 'aprovada', execution_deadline: deadlineIso } : null
+    );
   }
 
   async function updateStatus(id: string, status: OsStatus) {
@@ -542,35 +622,96 @@ export default function ServiceOrdersPage() {
             {isGestor && (
               <>
                 <div className="border-t border-gray-100 pt-4">
-                  <p className="text-xs font-semibold text-gray-500 uppercase mb-2">Encaminhar para credenciado</p>
-                  <div className="flex flex-col sm:flex-row gap-2">
-                    <select
-                      value={forwardCredenciadoId}
-                      onChange={(e) => setForwardCredenciadoId(e.target.value)}
-                      className="form-select flex-1"
-                    >
-                      <option value="">Selecione o credenciado...</option>
-                      {credenciados.map((c) => <option key={c.id} value={c.id}>{c.razao_social}</option>)}
-                    </select>
-                    <button
-                      type="button"
-                      onClick={forwardToCredenciado}
-                      disabled={!forwardCredenciadoId || forwarding}
-                      className="btn-primary whitespace-nowrap justify-center"
-                    >
-                      {forwarding ? <Loader2 size={15} className="animate-spin" /> : <Send size={15} />}
-                      Encaminhar p/ orçamento
-                    </button>
+                  <p className="text-xs font-semibold text-gray-500 uppercase mb-2 flex items-center gap-1">
+                    <MapPin size={14} /> Credenciados próximos ao cliente
+                  </p>
+                  {clientLocation?.city && (
+                    <p className="text-xs text-gray-500 mb-2">
+                      Referência: {clientLocation.city}{clientLocation.state ? `/${clientLocation.state}` : ''}
+                      {clientLocation.latitude == null && ' (cadastre lat/lng do cliente no mapa para distância exata)'}
+                    </p>
+                  )}
+                  <div className="max-h-48 overflow-y-auto border border-gray-200 rounded-lg p-3 space-y-2 mb-3">
+                    {sortedCredenciados.map((c) => (
+                      <label key={c.id} className="flex items-center gap-2 text-sm cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={forwardCredenciadoIds.includes(c.id)}
+                          onChange={() => toggleForwardCredenciado(c.id)}
+                          className="rounded border-gray-300"
+                        />
+                        <span className="flex-1">{c.razao_social}</span>
+                        {(c.city || c.distanceKm != null) && (
+                          <span className="text-xs text-gray-400 whitespace-nowrap">
+                            {[c.city, c.state].filter(Boolean).join('/')}
+                            {c.distanceKm != null && ` · ${formatDistanceKm(c.distanceKm)}`}
+                          </span>
+                        )}
+                      </label>
+                    ))}
                   </div>
+                  <button
+                    type="button"
+                    onClick={forwardToCredenciado}
+                    disabled={
+                      forwardCredenciadoIds.length === 0 ||
+                      forwarding ||
+                      !['aberta', 'em_analise', 'aguardando_orcamento'].includes(selectedOS.status)
+                    }
+                    className="btn-primary whitespace-nowrap justify-center w-full sm:w-auto"
+                  >
+                    {forwarding ? <Loader2 size={15} className="animate-spin" /> : <Send size={15} />}
+                    Direcionar cotação ({forwardCredenciadoIds.length})
+                  </button>
                   <p className="text-xs text-gray-400 mt-1.5">
-                    Atribui o credenciado e muda o status para Aguardando Orçamento. Credenciado e cliente são notificados.
+                    Fluxo 1: selecione credenciados próximos que possam atender. Eles enviam propostas; o cliente escolhe.
                   </p>
                 </div>
+
+                {selectedOS.status === 'aguardando_liberacao' && (
+                  <div className="border-t border-gray-100 pt-4 space-y-3 bg-amber-50/50 rounded-xl p-4">
+                    <p className="text-xs font-semibold text-amber-800 uppercase">Fluxo 3 — Liberar execução</p>
+                    <p className="text-sm text-amber-900">
+                      O cliente escolheu a proposta de <strong>{selectedOS.credenciados?.razao_social ?? 'credenciado'}</strong>
+                      {selectedOS.approved_value > 0 && <> ({formatCurrency(selectedOS.approved_value)})</>}.
+                      Notifique o credenciado e defina o prazo.
+                    </p>
+                    <div>
+                      <label className="form-label">Prazo para execução *</label>
+                      <input
+                        type="datetime-local"
+                        value={releaseDeadline}
+                        onChange={(e) => setReleaseDeadline(e.target.value)}
+                        className="form-input"
+                        min={new Date().toISOString().slice(0, 16)}
+                      />
+                    </div>
+                    <div>
+                      <label className="form-label">Observações ao credenciado</label>
+                      <textarea
+                        value={releaseNotes}
+                        onChange={(e) => setReleaseNotes(e.target.value)}
+                        className="form-input min-h-[60px] resize-none"
+                        placeholder="Instruções, local de entrega, contato..."
+                      />
+                    </div>
+                    {releaseError && <p className="text-red-600 text-sm">{releaseError}</p>}
+                    <button
+                      type="button"
+                      onClick={releaseExecution}
+                      disabled={releasing || !releaseDeadline}
+                      className="btn-primary w-full sm:w-auto justify-center"
+                    >
+                      {releasing ? <Loader2 size={15} className="animate-spin" /> : <Send size={15} />}
+                      Notificar credenciado e liberar execução
+                    </button>
+                  </div>
+                )}
 
                 <div>
                   <p className="text-xs font-semibold text-gray-500 uppercase mb-2">Atualizar Status</p>
                   <div className="flex flex-wrap gap-2">
-                    {(['em_analise', 'aguardando_diagnostico', 'aguardando_orcamento', 'aguardando_aprovacao', 'aprovada', 'em_execucao', 'finalizada', 'faturada', 'paga', 'cancelada'] as const).map((s) => (
+                    {(['em_analise', 'aguardando_diagnostico', 'aguardando_orcamento', 'aguardando_aprovacao', 'aguardando_liberacao', 'aprovada', 'em_execucao', 'finalizada', 'faturada', 'paga', 'cancelada'] as const).map((s) => (
                       <button
                         key={s}
                         type="button"

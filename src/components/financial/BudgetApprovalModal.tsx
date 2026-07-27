@@ -20,6 +20,8 @@ interface BudgetApprovalModalProps {
   initialStep?: 'review' | 'confirm-reject';
   /** Oculta fluxo de aprovação — só reprovação/estorno */
   rejectOnly?: boolean;
+  approveLabel?: string;
+  confirmApproveLabel?: string;
 }
 
 const ITEM_TYPE_LABELS: Record<string, string> = {
@@ -39,6 +41,8 @@ export default function BudgetApprovalModal({
   approving = false,
   initialStep = 'review',
   rejectOnly = false,
+  approveLabel = 'Aprovar orçamento',
+  confirmApproveLabel = 'Confirmar aprovação',
 }: BudgetApprovalModalProps) {
   const [step, setStep] = useState<'review' | 'confirm-approve' | 'confirm-reject'>(initialStep);
   const [rejectReason, setRejectReason] = useState('');
@@ -91,7 +95,7 @@ export default function BudgetApprovalModal({
     ? 'Reprovar orçamento e estornar empenho'
     : step === 'confirm-reject'
       ? 'Reprovar orçamento'
-      : 'Aprovar orçamento';
+      : approveLabel;
 
   return (
     <Modal open={open} onClose={handleClose} title={modalTitle} size="xl">
@@ -189,7 +193,7 @@ export default function BudgetApprovalModal({
               </button>
               {!rejectOnly && (
                 <button onClick={() => setStep('confirm-approve')} className="btn-success flex-1 justify-center">
-                  <CheckCircle size={16} /> Aprovar orçamento
+                  <CheckCircle size={16} /> {approveLabel}
                 </button>
               )}
             </div>
@@ -207,16 +211,16 @@ export default function BudgetApprovalModal({
             <div className="w-14 h-14 mx-auto bg-signal-green-600/10 rounded-full flex items-center justify-center">
               <CheckCircle size={28} className="text-signal-green-600" />
             </div>
-            <h3 className="text-lg font-display font-semibold text-navy-950">Confirmar aprovação</h3>
+            <h3 className="text-lg font-display font-semibold text-navy-950">{confirmApproveLabel}</h3>
             <p className="text-sm text-steel-600 max-w-sm mx-auto">
               O valor de <strong className="font-mono text-navy-950">{formatCurrency(budget.total_value)}</strong> será
-              empenhado imediatamente do contrato. Esta ação não pode ser desfeita sem reprovar o orçamento.
+              empenhado do saldo do seu contrato. Esta ação seleciona esta proposta e recusa as demais.
             </p>
             {error && <p className="text-sm text-signal-red-600 bg-signal-red-600/5 px-3 py-2 rounded-lg">{error}</p>}
             <div className="flex gap-3 justify-center pt-2">
               <button onClick={() => setStep('review')} className="btn-secondary" disabled={approving}>Voltar</button>
               <button onClick={handleApprove} className="btn-success" disabled={approving}>
-                {approving ? <><Loader2 size={15} className="animate-spin" /> Processando...</> : 'Confirmar aprovação'}
+                {approving ? <><Loader2 size={15} className="animate-spin" /> Processando...</> : confirmApproveLabel}
               </button>
             </div>
           </motion.div>

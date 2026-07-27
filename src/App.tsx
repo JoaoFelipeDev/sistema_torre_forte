@@ -21,6 +21,7 @@ import MapPage from './pages/gestor/MapPage';
 
 // Cliente pages
 import ClienteDashboard from './pages/cliente/ClienteDashboard';
+import ClienteBudgetsPage from './pages/cliente/ClienteBudgetsPage';
 
 // Credenciado pages
 import CredenciadoDashboard from './pages/credenciado/CredenciadoDashboard';
@@ -75,6 +76,7 @@ function AppContent() {
         case 'vehicles': return <VehiclesPage />;
         case 'vessels': return <VesselsPage />;
         case 'service-orders': return <ServiceOrdersPage />;
+        case 'budgets': return <ClienteBudgetsPage />;
         case 'contracts': return <ContractsPage />;
         case 'fuel-supplies': return <FuelSuppliesPage />;
         default: return <ClienteDashboard />;

@@ -1,4 +1,4 @@
-import { Anchor, Car, ClipboardList, DollarSign, FileText, Fuel, LayoutDashboard, LogOut, Map, MapPin, ShieldCheck, TrendingUp, Truck, Users, Wrench } from 'lucide-react';
+import { Anchor, Car, ClipboardList, DollarSign, FileText, Fuel, LayoutDashboard, LogOut, Map, MapPin, Scale, ShieldCheck, TrendingUp, Truck, Users, Wrench } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 
 interface NavItem {
@@ -35,6 +35,7 @@ export default function Sidebar({ activeModule, onNavigate }: SidebarProps) {
     { id: 'vehicles', label: 'Veículos', icon: <Car size={18} /> },
     { id: 'vessels', label: 'Embarcações', icon: <Anchor size={18} /> },
     { id: 'service-orders', label: 'Chamados', icon: <ClipboardList size={18} /> },
+    { id: 'budgets', label: 'Cotações', icon: <Scale size={18} /> },
     { id: 'contracts', label: 'Meu Contrato', icon: <FileText size={18} /> },
     { id: 'fuel-supplies', label: 'Abastecimentos', icon: <Fuel size={18} /> },
   ];

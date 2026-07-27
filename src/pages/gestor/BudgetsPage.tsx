@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { CheckCircle, Download, Loader2, Plus, Search, XCircle } from 'lucide-react';
+import { Download, Loader2, Plus, Search, XCircle } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { ApproveBudgetResult, Budget, BudgetItem, Contract, Credenciado, ServiceOrder } from '../../types';
 import Modal from '../../components/Modal';
@@ -8,9 +8,10 @@ import BudgetApprovalModal from '../../components/financial/BudgetApprovalModal'
 import type { ExportColumn, ExportSummaryItem } from '../../lib/export';
 import { BUDGET_STATUS_COLORS, BUDGET_STATUS_LABELS, formatCurrency, formatDate } from '../../lib/utils';
 import { useAuth } from '../../contexts/AuthContext';
-import { notifyClientUsers, notifyCredenciadoUsers, notifyGestores } from '../../lib/notifications';
+import { notifyClientUsers, notifyCredenciadoUsers } from '../../lib/notifications';
+import { notifyPropostaEnviada } from '../../lib/os-workflow';
 
-const ELIGIBLE_OS_STATUSES = ['aguardando_orcamento', 'aguardando_diagnostico', 'em_analise', 'aberta'] as const;
+const ELIGIBLE_OS_STATUSES = ['aguardando_orcamento', 'aguardando_aprovacao', 'aguardando_diagnostico', 'em_analise', 'aberta'] as const;
 
 type BudgetWithRels = Budget & {
   credenciados?: Credenciado;
@@ -51,29 +52,61 @@ export default function BudgetsPage() {
   useEffect(() => { loadData(); }, []);
 
   async function loadEligibleServiceOrders(credenciadoId?: string) {
-    let query = supabase
-      .from('service_orders')
-      .select('id, os_number, title, client_id, status, credenciado_id')
-      .in('status', [...ELIGIBLE_OS_STATUSES])
-      .order('os_number', { ascending: false });
-
-    if (isCredenciado) {
-      if (!profile?.credenciado_id) {
-        setServiceOrders([]);
-        return;
-      }
-      query = query.eq('credenciado_id', profile.credenciado_id);
-    } else if (credenciadoId) {
-      query = query.or(`credenciado_id.eq.${credenciadoId},credenciado_id.is.null`);
+    const credId = isCredenciado ? profile?.credenciado_id : credenciadoId;
+    if (isCredenciado && !credId) {
+      setServiceOrders([]);
+      return;
     }
 
-    const [{ data: osList }, { data: activeBudgets }] = await Promise.all([
-      query,
-      supabase.from('budgets').select('service_order_id').in('status', ['pendente', 'aprovado']),
-    ]);
+    let osList: ServiceOrder[] = [];
 
-    const blocked = new Set((activeBudgets ?? []).map((b) => b.service_order_id));
-    setServiceOrders((osList ?? []).filter((o) => !blocked.has(o.id)) as ServiceOrder[]);
+    if (isCredenciado && credId) {
+      const [{ data: invites }, { data: assigned }] = await Promise.all([
+        supabase.from('service_order_invites').select('service_order_id').eq('credenciado_id', credId),
+        supabase
+          .from('service_orders')
+          .select('id, os_number, title, client_id, status, credenciado_id')
+          .eq('credenciado_id', credId)
+          .in('status', [...ELIGIBLE_OS_STATUSES]),
+      ]);
+      const inviteIds = (invites ?? []).map((i) => i.service_order_id);
+      let invitedOs: ServiceOrder[] = [];
+      if (inviteIds.length > 0) {
+        const { data } = await supabase
+          .from('service_orders')
+          .select('id, os_number, title, client_id, status, credenciado_id')
+          .in('id', inviteIds)
+          .in('status', [...ELIGIBLE_OS_STATUSES]);
+        invitedOs = (data ?? []) as ServiceOrder[];
+      }
+      const byId = new Map<string, ServiceOrder>();
+      for (const o of [...(assigned ?? []), ...invitedOs]) byId.set(o.id, o as ServiceOrder);
+      osList = Array.from(byId.values());
+    } else if (credenciadoId) {
+      const { data } = await supabase
+        .from('service_orders')
+        .select('id, os_number, title, client_id, status, credenciado_id')
+        .in('status', [...ELIGIBLE_OS_STATUSES])
+        .or(`credenciado_id.eq.${credenciadoId},credenciado_id.is.null`);
+      osList = (data ?? []) as ServiceOrder[];
+    } else {
+      const { data } = await supabase
+        .from('service_orders')
+        .select('id, os_number, title, client_id, status, credenciado_id')
+        .in('status', [...ELIGIBLE_OS_STATUSES]);
+      osList = (data ?? []) as ServiceOrder[];
+    }
+
+    const { data: myBudgets } = credId
+      ? await supabase
+          .from('budgets')
+          .select('service_order_id')
+          .in('status', ['pendente', 'aprovado'])
+          .eq('credenciado_id', credId)
+      : { data: [] as { service_order_id: string }[] };
+
+    const blocked = new Set((myBudgets ?? []).map((b) => b.service_order_id));
+    setServiceOrders(osList.filter((o) => !blocked.has(o.id)));
   }
 
   async function loadData() {
@@ -152,12 +185,20 @@ export default function BudgetsPage() {
     await supabase.from('service_orders').update({ status: 'aguardando_aprovacao', updated_at: new Date().toISOString() }).eq('id', form.service_order_id);
 
     const selectedOs = serviceOrders.find((o) => o.id === form.service_order_id);
-    await notifyGestores(
-      'Novo orçamento enviado',
-      `${selectedOs?.os_number ?? 'OS'}: ${formatCurrency(grandTotal)} aguardando aprovação.`,
-      'orcamento_enviado',
-      'orcamentos'
-    );
+    if (selectedOs?.client_id) {
+      const cred = credenciados.find((c) => c.id === form.credenciado_id);
+      await notifyPropostaEnviada(
+        {
+          id: form.service_order_id,
+          os_number: selectedOs.os_number,
+          title: selectedOs.title,
+          client_id: selectedOs.client_id,
+          credenciado_id: form.credenciado_id,
+        },
+        formatCurrency(grandTotal),
+        cred?.razao_social
+      );
+    }
 
     setSaving(false);
     setModalOpen(false);
@@ -227,13 +268,6 @@ export default function BudgetsPage() {
     setApprovalOpen(false);
   }
 
-  function openApproval() {
-    if (selectedBudget) {
-      setApprovalMode('approve');
-      setApprovalOpen(true);
-    }
-  }
-
   function openReject(mode: 'reject' | 'reverse' = 'reject') {
     if (selectedBudget) {
       setApprovalMode(mode);
@@ -281,7 +315,7 @@ export default function BudgetsPage() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="page-title">Orçamentos</h1>
-          <p className="page-subtitle">Orçamentos de manutenção enviados pelos credenciados</p>
+          <p className="page-subtitle">Propostas enviadas pelos credenciados — o cliente escolhe a melhor opção</p>
         </div>
         <div className="flex items-center gap-2">
           <button onClick={() => setExportOpen(true)} className="btn-secondary"><Download size={16} /> Exportar</button>
@@ -534,14 +568,9 @@ export default function BudgetsPage() {
             )}
 
             {isGestor && selectedBudget.status === 'pendente' && (
-              <div className="flex gap-3 pt-2">
-                <button onClick={() => openReject('reject')} className="btn-danger flex-1 justify-center">
-                  <XCircle size={16} /> Reprovar
-                </button>
-                <button onClick={openApproval} className="btn-success flex-1 justify-center">
-                  <CheckCircle size={16} /> Aprovar orçamento
-                </button>
-              </div>
+              <p className="text-sm text-amber-700 bg-amber-50 rounded-lg px-3 py-2">
+                Proposta pendente — aguardando o cliente escolher. Após a escolha, você libera a execução com prazo.
+              </p>
             )}
 
             {isGestor && selectedBudget.status === 'aprovado' && (
