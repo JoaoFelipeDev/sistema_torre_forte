@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
-import { AlertCircle, ArrowRight, Download, Edit2, Loader2, Plus, Search, ShieldAlert, Trash2 } from 'lucide-react';
+import { AlertCircle, ArrowRight, Download, Edit2, ExternalLink, Loader2, Plus, Search, ShieldAlert, Trash2 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
+import { useAuth } from '../../contexts/AuthContext';
 import { Client, ClientSummary, Contract, ContractStatus } from '../../types';
 import Modal from '../../components/Modal';
+import ContractDetailModal from '../../components/contracts/ContractDetailModal';
 import ExportModal from '../../components/ExportModal';
 import type { ExportColumn, ExportSummaryItem } from '../../lib/export';
 import { CONTRACT_STATUS_LABELS, formatCurrency, formatDate } from '../../lib/utils';
@@ -12,11 +14,15 @@ interface ContractWithClient extends Contract {
 }
 
 export default function ContractsPage() {
+  const { profile } = useAuth();
+  const canEdit = profile?.role === 'gestor';
   const [contracts, setContracts] = useState<ContractWithClient[]>([]);
   const [clients, setClients] = useState<ClientSummary[]>([]);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
+  const [detailOpen, setDetailOpen] = useState(false);
+  const [selected, setSelected] = useState<ContractWithClient | null>(null);
   const [editing, setEditing] = useState<ContractWithClient | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -50,6 +56,11 @@ export default function ContractsPage() {
     setForm({ contract_number: '', client_id: '', start_date: '', end_date: '', total_value: '', cost_center: '', status: 'ativo', notes: '' });
     setError('');
     setModalOpen(true);
+  }
+
+  function openDetail(c: ContractWithClient) {
+    setSelected(c);
+    setDetailOpen(true);
   }
 
   function openEdit(c: ContractWithClient) {
@@ -157,9 +168,11 @@ export default function ContractsPage() {
         </div>
         <div className="flex items-center gap-2">
           <button onClick={() => setExportOpen(true)} className="btn-secondary"><Download size={16} /> Exportar</button>
-          <button onClick={openCreate} className="btn-primary">
-            <Plus size={16} /> Novo Contrato
-          </button>
+          {canEdit && (
+            <button onClick={openCreate} className="btn-primary">
+              <Plus size={16} /> Novo Contrato
+            </button>
+          )}
         </div>
       </div>
 
@@ -197,7 +210,11 @@ export default function ContractsPage() {
             const isAlert = pctEmpenhado > 85 || execOverflow;
 
             return (
-              <div key={c.id} className={`card p-5 ${execOverflow ? 'ring-2 ring-red-400' : ''}`}>
+              <div
+                key={c.id}
+                className={`card p-5 cursor-pointer hover:shadow-md transition-shadow ${execOverflow ? 'ring-2 ring-red-400' : ''}`}
+                onClick={() => openDetail(c)}
+              >
                 {/* Overflow alert */}
                 {execOverflow && (
                   <div className="flex items-center gap-2 bg-red-50 border border-red-200 rounded-lg px-3 py-2 mb-4">
@@ -222,9 +239,21 @@ export default function ContractsPage() {
                       {c.cost_center && ` · CC: ${c.cost_center}`}
                     </p>
                   </div>
-                  <div className="flex items-center gap-1">
-                    <button onClick={() => openEdit(c)} className="p-1.5 rounded hover:bg-gray-100 text-gray-500 hover:text-blue-600 transition-colors"><Edit2 size={15} /></button>
-                    <button onClick={() => handleDelete(c.id)} className="p-1.5 rounded hover:bg-gray-100 text-gray-500 hover:text-red-600 transition-colors"><Trash2 size={15} /></button>
+                  <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+                    <button
+                      data-testid="open-contract-detail"
+                      onClick={() => openDetail(c)}
+                      className="p-1.5 rounded hover:bg-gray-100 text-gray-500 hover:text-blue-600 transition-colors"
+                      title="Abrir contrato"
+                    >
+                      <ExternalLink size={15} />
+                    </button>
+                    {canEdit && (
+                      <>
+                        <button onClick={() => openEdit(c)} className="p-1.5 rounded hover:bg-gray-100 text-gray-500 hover:text-blue-600 transition-colors"><Edit2 size={15} /></button>
+                        <button onClick={() => handleDelete(c.id)} className="p-1.5 rounded hover:bg-gray-100 text-gray-500 hover:text-red-600 transition-colors"><Trash2 size={15} /></button>
+                      </>
+                    )}
                   </div>
                 </div>
 
@@ -305,6 +334,16 @@ export default function ContractsPage() {
         )}
       </div>
 
+      <ContractDetailModal
+        open={detailOpen}
+        onClose={() => { setDetailOpen(false); setSelected(null); }}
+        contract={selected}
+        clients={clients}
+        canEdit={canEdit}
+        onUpdated={loadData}
+      />
+
+      {canEdit && (
       <Modal open={modalOpen} onClose={() => setModalOpen(false)} title={editing ? 'Editar Contrato' : 'Novo Contrato'} size="lg">
         <div className="space-y-4">
           <div className="grid grid-cols-2 gap-4">
@@ -358,6 +397,7 @@ export default function ContractsPage() {
           </div>
         </div>
       </Modal>
+      )}
 
       <ExportModal
         open={exportOpen}

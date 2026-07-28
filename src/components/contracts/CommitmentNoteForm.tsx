@@ -1,0 +1,320 @@
+import { useMemo, useState } from 'react';
+import { Loader2, Plus, Save, Trash2 } from 'lucide-react';
+import { supabase } from '../../lib/supabase';
+import { uploadContractDocument, getSignedDocumentUrl } from '../../lib/storage';
+import { Client, CommitmentNoteItem, Contract, RegisterCommitmentNoteResult } from '../../types';
+import { formatCurrency } from '../../lib/utils';
+import PdfUploadField from './PdfUploadField';
+
+interface CommitmentNoteFormProps {
+  contract: Contract & { clients?: Client };
+  onSaved: (committedValue: number) => void;
+  onCancel: () => void;
+}
+
+interface ItemRow {
+  description: string;
+  quantity: string;
+  unit_price: string;
+}
+
+const emptyItem = (): ItemRow => ({ description: '', quantity: '1', unit_price: '0' });
+
+export default function CommitmentNoteForm({ contract, onSaved, onCancel }: CommitmentNoteFormProps) {
+  const currentYear = new Date().getFullYear();
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const [pdfFile, setPdfFile] = useState<File | null>(null);
+  const [items, setItems] = useState<ItemRow[]>([emptyItem()]);
+  const [form, setForm] = useState({
+    year: String(currentYear),
+    type: 'NE',
+    number: '',
+    ug_emitente: '',
+    favorecido: '',
+    processo: '',
+    licitacao: '',
+    issue_date: '',
+    validity_date: '',
+    ptres: '',
+    fonte: '',
+    natureza: '',
+    ugr: '',
+    plano_interno: '',
+    delivery_location: '',
+    complementary_info: '',
+  });
+
+  const f = (field: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+    setForm((prev) => ({ ...prev, [field]: e.target.value }));
+
+  const lineTotal = (item: ItemRow) => {
+    const q = parseFloat(item.quantity) || 0;
+    const u = parseFloat(item.unit_price) || 0;
+    return q * u;
+  };
+
+  const totalGeral = useMemo(() => items.reduce((sum, item) => sum + lineTotal(item), 0), [items]);
+
+  function updateItem(index: number, field: keyof ItemRow, value: string) {
+    setItems((prev) => prev.map((row, i) => (i === index ? { ...row, [field]: value } : row)));
+  }
+
+  function addItem() {
+    setItems((prev) => [...prev, emptyItem()]);
+  }
+
+  function removeItem(index: number) {
+    if (items.length <= 1) return;
+    setItems((prev) => prev.filter((_, i) => i !== index));
+  }
+
+  async function handleSave() {
+    if (!form.number.trim()) { setError('Número da NE é obrigatório.'); return; }
+    if (!form.issue_date) { setError('Data de emissão é obrigatória.'); return; }
+    const validItems = items.filter((i) => i.description.trim());
+    if (validItems.length === 0) { setError('Informe ao menos um item com descrição.'); return; }
+    if (totalGeral <= 0) { setError('Total da NE deve ser maior que zero.'); return; }
+
+    setSaving(true);
+    setError('');
+
+    let pdfPath: string | null = null;
+    if (pdfFile) {
+      const upload = await uploadContractDocument(contract.id, pdfFile, 'empenho');
+      if ('error' in upload) {
+        setError(upload.error);
+        setSaving(false);
+        return;
+      }
+      pdfPath = upload.path;
+    }
+
+    const payload = {
+      p_contract_id: contract.id,
+      p_year: parseInt(form.year, 10) || currentYear,
+      p_type: form.type,
+      p_number: form.number.trim(),
+      p_ug_emitente: form.ug_emitente || null,
+      p_favorecido: form.favorecido || null,
+      p_processo: form.processo || null,
+      p_licitacao: form.licitacao || null,
+      p_issue_date: form.issue_date,
+      p_validity_date: form.validity_date || null,
+      p_ptres: form.ptres || null,
+      p_fonte: form.fonte || null,
+      p_natureza: form.natureza || null,
+      p_ugr: form.ugr || null,
+      p_plano_interno: form.plano_interno || null,
+      p_delivery_location: form.delivery_location || null,
+      p_complementary_info: form.complementary_info || null,
+      p_pdf_url: pdfPath,
+      p_items: validItems.map((i) => ({
+        description: i.description.trim(),
+        quantity: parseFloat(i.quantity) || 1,
+        unit_price: parseFloat(i.unit_price) || 0,
+      })) as CommitmentNoteItem[],
+    };
+
+    const { data, error: rpcError } = await supabase.rpc('register_commitment_note', payload);
+    if (rpcError) {
+      setError(rpcError.message.includes('excede') ? rpcError.message : 'Erro ao salvar nota de empenho.');
+      setSaving(false);
+      return;
+    }
+
+    const result = data as RegisterCommitmentNoteResult;
+    setSaving(false);
+    onSaved(result.committed_value);
+  }
+
+  return (
+    <div className="space-y-5">
+      {/* Cabeçalho */}
+      <section className="card p-4">
+        <h3 className="text-sm font-semibold text-gray-900 mb-3">Cabeçalho</h3>
+        <div className="grid grid-cols-3 gap-3">
+          <div>
+            <label className="form-label">Ano *</label>
+            <input value={form.year} onChange={f('year')} className="form-input" type="number" />
+          </div>
+          <div>
+            <label className="form-label">Tipo</label>
+            <input value={form.type} onChange={f('type')} className="form-input" placeholder="Ex: NE, OB..." />
+          </div>
+          <div>
+            <label className="form-label">Número *</label>
+            <input value={form.number} onChange={f('number')} className="form-input" placeholder="Ex: 2025NE000192" />
+          </div>
+        </div>
+      </section>
+
+      {/* Dados da NE */}
+      <section className="card p-4">
+        <h3 className="text-sm font-semibold text-gray-900 mb-3">Dados da NE</h3>
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <label className="form-label">Cliente *</label>
+            <input
+              value={contract.clients?.razao_social ?? ''}
+              className="form-input bg-gray-50"
+              disabled
+            />
+          </div>
+          <div>
+            <label className="form-label">UG Emitente/Órgão</label>
+            <input value={form.ug_emitente} onChange={f('ug_emitente')} className="form-input" />
+          </div>
+          <div>
+            <label className="form-label">Favorecido</label>
+            <input value={form.favorecido} onChange={f('favorecido')} className="form-input" />
+          </div>
+          <div>
+            <label className="form-label">Processo</label>
+            <input value={form.processo} onChange={f('processo')} className="form-input" />
+          </div>
+          <div>
+            <label className="form-label">Licitação</label>
+            <input value={form.licitacao} onChange={f('licitacao')} className="form-input" />
+          </div>
+          <div>
+            <label className="form-label">Data Emissão *</label>
+            <input type="date" value={form.issue_date} onChange={f('issue_date')} className="form-input" />
+          </div>
+          <div>
+            <label className="form-label">Data Validade</label>
+            <input type="date" value={form.validity_date} onChange={f('validity_date')} className="form-input" />
+          </div>
+        </div>
+      </section>
+
+      {/* Célula Orçamentária */}
+      <section className="card p-4">
+        <h3 className="text-sm font-semibold text-gray-900 mb-3">Célula Orçamentária</h3>
+        <div className="grid grid-cols-3 gap-3">
+          <div>
+            <label className="form-label">PTRES</label>
+            <input value={form.ptres} onChange={f('ptres')} className="form-input" />
+          </div>
+          <div>
+            <label className="form-label">Fonte</label>
+            <input value={form.fonte} onChange={f('fonte')} className="form-input" />
+          </div>
+          <div>
+            <label className="form-label">Natureza</label>
+            <input value={form.natureza} onChange={f('natureza')} className="form-input" />
+          </div>
+          <div>
+            <label className="form-label">UGR</label>
+            <input value={form.ugr} onChange={f('ugr')} className="form-input" />
+          </div>
+          <div className="col-span-2">
+            <label className="form-label">Plano Interno</label>
+            <input value={form.plano_interno} onChange={f('plano_interno')} className="form-input" />
+          </div>
+        </div>
+      </section>
+
+      {/* Itens da NE */}
+      <section className="card p-4">
+        <h3 className="text-sm font-semibold text-gray-900 mb-3">Itens da NE</h3>
+        <div className="hidden sm:grid grid-cols-12 gap-2 text-[10px] uppercase tracking-wide text-gray-500 font-semibold mb-2 px-1">
+          <span className="col-span-5">Descrição</span>
+          <span className="col-span-2">Quantidade</span>
+          <span className="col-span-2">Valor Unit.</span>
+          <span className="col-span-2">Total</span>
+          <span className="col-span-1" />
+        </div>
+        <div className="space-y-2">
+          {items.map((item, index) => (
+            <div key={index} className="grid grid-cols-12 gap-2 items-center">
+              <input
+                value={item.description}
+                onChange={(e) => updateItem(index, 'description', e.target.value)}
+                className="form-input col-span-12 sm:col-span-5"
+                placeholder="Descrição do item"
+              />
+              <input
+                type="number"
+                min="0.0001"
+                step="any"
+                value={item.quantity}
+                onChange={(e) => updateItem(index, 'quantity', e.target.value)}
+                className="form-input col-span-4 sm:col-span-2"
+              />
+              <input
+                type="number"
+                min="0"
+                step="0.01"
+                value={item.unit_price}
+                onChange={(e) => updateItem(index, 'unit_price', e.target.value)}
+                className="form-input col-span-4 sm:col-span-2"
+              />
+              <input
+                value={lineTotal(item).toFixed(2)}
+                className="form-input col-span-3 sm:col-span-2 bg-gray-50"
+                disabled
+              />
+              <button
+                type="button"
+                onClick={() => removeItem(index)}
+                disabled={items.length <= 1}
+                className="col-span-1 p-1.5 rounded hover:bg-red-50 text-gray-400 hover:text-red-600 disabled:opacity-30"
+              >
+                <Trash2 size={14} />
+              </button>
+            </div>
+          ))}
+        </div>
+        <button type="button" onClick={addItem} className="mt-3 btn-secondary text-sm">
+          <Plus size={14} /> Adicionar Item
+        </button>
+        <div className="flex justify-end mt-4 pt-3 border-t border-gray-100">
+          <div className="text-right">
+            <p className="text-xs text-gray-500">Total Geral</p>
+            <p className="text-xl font-bold text-gray-900">{formatCurrency(totalGeral)}</p>
+          </div>
+        </div>
+      </section>
+
+      {/* Informações Adicionais */}
+      <section className="card p-4">
+        <h3 className="text-sm font-semibold text-gray-900 mb-3">Informações Adicionais</h3>
+        <div className="space-y-3">
+          <div>
+            <label className="form-label">Local de Entrega</label>
+            <input value={form.delivery_location} onChange={f('delivery_location')} className="form-input" />
+          </div>
+          <div>
+            <label className="form-label">Informações Complementares</label>
+            <textarea
+              value={form.complementary_info}
+              onChange={f('complementary_info')}
+              className="form-input min-h-[80px] resize-none"
+            />
+          </div>
+          <PdfUploadField
+            label="Anexar PDF da NE"
+            optional
+            file={pdfFile}
+            onFileChange={setPdfFile}
+          />
+        </div>
+      </section>
+
+      {error && <p className="text-red-600 text-sm bg-red-50 px-3 py-2 rounded-lg">{error}</p>}
+
+      <div className="flex justify-end gap-3 pb-2">
+        <button type="button" onClick={onCancel} className="btn-secondary">Cancelar</button>
+        <button type="button" onClick={handleSave} disabled={saving} className="btn-primary">
+          {saving ? <><Loader2 size={15} className="animate-spin" /> Salvando...</> : <><Save size={15} /> Salvar Nota de Empenho</>}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export async function openCommitmentPdf(path: string) {
+  const url = await getSignedDocumentUrl(path);
+  if (url) window.open(url, '_blank');
+}

@@ -78,8 +78,52 @@ export interface Contract {
   cost_center?: string;
   status: ContractStatus;
   notes?: string;
+  attachment_url?: string | null;
   created_at: string;
   clients?: Client;
+}
+
+export interface CommitmentNoteItem {
+  id?: string;
+  commitment_note_id?: string;
+  description: string;
+  quantity: number;
+  unit_price: number;
+  total_price?: number;
+  sort_order?: number;
+}
+
+export interface CommitmentNote {
+  id: string;
+  contract_id: string;
+  year: number;
+  type: string;
+  number: string;
+  ug_emitente?: string | null;
+  favorecido?: string | null;
+  processo?: string | null;
+  licitacao?: string | null;
+  issue_date: string;
+  validity_date?: string | null;
+  ptres?: string | null;
+  fonte?: string | null;
+  natureza?: string | null;
+  ugr?: string | null;
+  plano_interno?: string | null;
+  delivery_location?: string | null;
+  complementary_info?: string | null;
+  total_value: number;
+  pdf_url?: string | null;
+  created_by: string;
+  created_at: string;
+  commitment_note_items?: CommitmentNoteItem[];
+}
+
+export interface RegisterCommitmentNoteResult {
+  success: boolean;
+  commitment_note_id: string;
+  total_value: number;
+  committed_value: number;
 }
 
 export interface FinancialTransaction {
@@ -87,6 +131,7 @@ export interface FinancialTransaction {
   contract_id: string;
   budget_id?: string;
   service_order_id?: string;
+  commitment_note_id?: string;
   transaction_type: FinancialTransactionType;
   amount: number;
   balance_before: number;
