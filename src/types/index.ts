@@ -207,6 +207,8 @@ export interface Vessel {
   name: string;
   registration_number?: string;
   vessel_type: string;
+  employment_type?: string | null;
+  operation_area?: string | null;
   manufacturer?: string;
   model?: string;
   year?: number;
@@ -214,6 +216,72 @@ export interface Vessel {
   hour_meter: number;
   capacity?: string;
   operation_location?: string;
+  length_total_m?: number | null;
+  beam_m?: number | null;
+  depth_m?: number | null;
+  draft_m?: number | null;
+  endurance?: string | null;
+  range_text?: string | null;
+  max_speed_knots?: number | null;
+  hull_material?: string | null;
+  armament?: string | null;
+  engine_count?: number | null;
+  engine_power_hp?: number | null;
+  propeller_count?: number | null;
+  cargo_type?: string | null;
+  crew_count?: number | null;
+  passenger_capacity?: number | null;
+  responsible_person?: string;
+  status: AssetStatus;
+  notes?: string;
+  created_at: string;
+  clients?: Client;
+}
+
+export interface Machine {
+  id: string;
+  client_id: string;
+  contract_id?: string;
+  name: string;
+  machine_type: string;
+  brand?: string;
+  model?: string;
+  year?: number;
+  plate?: string;
+  chassis?: string;
+  serial_number?: string;
+  fuel_type?: string;
+  engine_power_hp?: number | null;
+  load_capacity_kg?: number | null;
+  current_hours?: number;
+  current_km?: number;
+  cost_center?: string;
+  responsible_unit?: string;
+  responsible_person?: string;
+  status: AssetStatus;
+  notes?: string;
+  created_at: string;
+  clients?: Client;
+}
+
+export interface Aircraft {
+  id: string;
+  client_id: string;
+  contract_id?: string;
+  registration: string;
+  aircraft_type: string;
+  manufacturer?: string;
+  model?: string;
+  year?: number;
+  serial_number?: string;
+  engine_type?: string;
+  flight_hours?: number;
+  passenger_capacity?: number | null;
+  cargo_capacity_kg?: number | null;
+  max_takeoff_weight_kg?: number | null;
+  cruise_speed_kt?: number | null;
+  range_nm?: number | null;
+  base_location?: string;
   responsible_person?: string;
   status: AssetStatus;
   notes?: string;

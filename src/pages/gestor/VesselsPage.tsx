@@ -9,6 +9,20 @@ import { ASSET_STATUS_COLORS, ASSET_STATUS_LABELS } from '../../lib/utils';
 
 type VesselWithClient = Vessel & { clients?: ClientSummary };
 
+const EMPTY: Partial<Vessel> = {
+  name: '', registration_number: '', vessel_type: 'lancha', employment_type: '', operation_area: '',
+  manufacturer: '', model: '', year: new Date().getFullYear(), motorization: '', hour_meter: 0,
+  capacity: '', operation_location: '', length_total_m: undefined, beam_m: undefined, depth_m: undefined,
+  draft_m: undefined, endurance: '', range_text: '', max_speed_knots: undefined, hull_material: '',
+  armament: '', engine_count: undefined, engine_power_hp: undefined, propeller_count: undefined,
+  cargo_type: '', crew_count: undefined, passenger_capacity: undefined,
+  responsible_person: '', status: 'ativo', notes: '', client_id: '', contract_id: undefined,
+};
+
+function SectionTitle({ children }: { children: React.ReactNode }) {
+  return <h3 className="text-sm font-semibold text-gray-900 border-b border-gray-100 pb-2 mb-3 col-span-2">{children}</h3>;
+}
+
 export default function VesselsPage() {
   const [vessels, setVessels] = useState<VesselWithClient[]>([]);
   const [clients, setClients] = useState<ClientSummary[]>([]);
@@ -21,11 +35,7 @@ export default function VesselsPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [exportOpen, setExportOpen] = useState(false);
-  const [form, setForm] = useState<Partial<Vessel>>({
-    name: '', registration_number: '', vessel_type: 'lancha', manufacturer: '', model: '',
-    year: new Date().getFullYear(), motorization: '', hour_meter: 0, capacity: '',
-    operation_location: '', responsible_person: '', status: 'ativo', notes: '', client_id: '', contract_id: undefined,
-  });
+  const [form, setForm] = useState<Partial<Vessel>>({ ...EMPTY });
 
   useEffect(() => { loadData(); }, []);
 
@@ -44,7 +54,7 @@ export default function VesselsPage() {
 
   function openCreate() {
     setEditing(null);
-    setForm({ name: '', vessel_type: 'lancha', hour_meter: 0, status: 'ativo', client_id: '' });
+    setForm({ ...EMPTY, client_id: '' });
     setFilteredContracts([]);
     setError('');
     setModalOpen(true);
@@ -70,11 +80,39 @@ export default function VesselsPage() {
     setError('');
 
     const payload = {
-      name: form.name, registration_number: form.registration_number, vessel_type: form.vessel_type,
-      manufacturer: form.manufacturer, model: form.model, year: form.year, motorization: form.motorization,
-      hour_meter: form.hour_meter, capacity: form.capacity, operation_location: form.operation_location,
-      responsible_person: form.responsible_person, status: form.status, notes: form.notes,
-      client_id: form.client_id, contract_id: form.contract_id || null, updated_at: new Date().toISOString(),
+      name: form.name,
+      registration_number: form.registration_number || null,
+      vessel_type: form.vessel_type,
+      employment_type: form.employment_type || null,
+      operation_area: form.operation_area || null,
+      manufacturer: form.manufacturer || null,
+      model: form.model || null,
+      year: form.year || null,
+      motorization: form.motorization || null,
+      hour_meter: form.hour_meter ?? 0,
+      capacity: form.capacity || null,
+      operation_location: form.operation_location || null,
+      length_total_m: form.length_total_m ?? null,
+      beam_m: form.beam_m ?? null,
+      depth_m: form.depth_m ?? null,
+      draft_m: form.draft_m ?? null,
+      endurance: form.endurance || null,
+      range_text: form.range_text || null,
+      max_speed_knots: form.max_speed_knots ?? null,
+      hull_material: form.hull_material || null,
+      armament: form.armament || null,
+      engine_count: form.engine_count ?? null,
+      engine_power_hp: form.engine_power_hp ?? null,
+      propeller_count: form.propeller_count ?? null,
+      cargo_type: form.cargo_type || null,
+      crew_count: form.crew_count ?? null,
+      passenger_capacity: form.passenger_capacity ?? null,
+      responsible_person: form.responsible_person || null,
+      status: form.status,
+      notes: form.notes || null,
+      client_id: form.client_id,
+      contract_id: form.contract_id || null,
+      updated_at: new Date().toISOString(),
     };
 
     if (editing) {
@@ -99,18 +137,22 @@ export default function VesselsPage() {
     (v) =>
       v.name.toLowerCase().includes(search.toLowerCase()) ||
       (v.clients?.razao_social ?? '').toLowerCase().includes(search.toLowerCase()) ||
-      (v.vessel_type ?? '').toLowerCase().includes(search.toLowerCase())
+      (v.vessel_type ?? '').toLowerCase().includes(search.toLowerCase()) ||
+      (v.registration_number ?? '').toLowerCase().includes(search.toLowerCase())
   );
 
-  const f = (field: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
-    setForm((prev) => ({ ...prev, [field]: e.target.type === 'number' ? Number(e.target.value) : e.target.value }));
+  const f = (field: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
+    const val = e.target.type === 'number' ? (e.target.value === '' ? undefined : Number(e.target.value)) : e.target.value;
+    setForm((prev) => ({ ...prev, [field]: val }));
+  };
 
   const exportColumns: ExportColumn[] = [
     { key: 'name', label: 'Embarcação' },
     { key: 'type', label: 'Tipo' },
     { key: 'client', label: 'Cliente' },
-    { key: 'year', label: 'Ano' },
-    { key: 'hour_meter', label: 'Horímetro', numeric: true },
+    { key: 'length', label: 'Comprimento (m)' },
+    { key: 'max_speed', label: 'Vel. máx (nós)' },
+    { key: 'passengers', label: 'Passageiros', numeric: true },
     { key: 'status', label: 'Status' },
   ];
 
@@ -118,8 +160,9 @@ export default function VesselsPage() {
     name: v.name,
     type: v.vessel_type,
     client: v.clients?.razao_social ?? '-',
-    year: v.year ?? '-',
-    hour_meter: v.hour_meter,
+    length: v.length_total_m ?? '-',
+    max_speed: v.max_speed_knots ?? '-',
+    passengers: v.passenger_capacity ?? '-',
     status: ASSET_STATUS_LABELS[v.status] ?? v.status,
   }));
 
@@ -128,7 +171,7 @@ export default function VesselsPage() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Embarcações</h1>
-          <p className="text-gray-500 text-sm mt-0.5">Frota náutica cadastrada</p>
+          <p className="text-gray-500 text-sm mt-0.5">Frota náutica cadastrada — catálogo técnico ANEXO III</p>
         </div>
         <div className="flex items-center gap-2">
           <button onClick={() => setExportOpen(true)} className="btn-secondary"><Download size={16} /> Exportar</button>
@@ -139,7 +182,7 @@ export default function VesselsPage() {
       <div className="card p-4">
         <div className="relative">
           <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-          <input value={search} onChange={(e) => setSearch(e.target.value)} className="form-input pl-9" placeholder="Buscar por nome, tipo ou cliente..." />
+          <input value={search} onChange={(e) => setSearch(e.target.value)} className="form-input pl-9" placeholder="Buscar por nome, tipo, inscrição ou cliente..." />
         </div>
       </div>
 
@@ -153,8 +196,8 @@ export default function VesselsPage() {
                 <th className="text-left px-5 py-3 text-xs font-semibold text-gray-500 uppercase">Embarcação</th>
                 <th className="text-left px-5 py-3 text-xs font-semibold text-gray-500 uppercase">Tipo</th>
                 <th className="text-left px-5 py-3 text-xs font-semibold text-gray-500 uppercase">Cliente</th>
-                <th className="text-left px-5 py-3 text-xs font-semibold text-gray-500 uppercase">Ano</th>
-                <th className="text-left px-5 py-3 text-xs font-semibold text-gray-500 uppercase">Horímetro</th>
+                <th className="text-left px-5 py-3 text-xs font-semibold text-gray-500 uppercase">Comprimento</th>
+                <th className="text-left px-5 py-3 text-xs font-semibold text-gray-500 uppercase">Passageiros</th>
                 <th className="text-left px-5 py-3 text-xs font-semibold text-gray-500 uppercase">Status</th>
                 <th className="px-5 py-3" />
               </tr>
@@ -176,10 +219,10 @@ export default function VesselsPage() {
                         </div>
                       </div>
                     </td>
-                    <td className="px-5 py-3 text-gray-600 capitalize">{v.vessel_type}</td>
+                    <td className="px-5 py-3 text-gray-600 capitalize">{v.vessel_type?.replace(/_/g, ' ')}</td>
                     <td className="px-5 py-3 text-gray-600">{v.clients?.razao_social ?? '-'}</td>
-                    <td className="px-5 py-3 text-gray-600">{v.year ?? '-'}</td>
-                    <td className="px-5 py-3 text-gray-600">{v.hour_meter?.toLocaleString('pt-BR')} h</td>
+                    <td className="px-5 py-3 text-gray-600">{v.length_total_m != null ? `${v.length_total_m} m` : '-'}</td>
+                    <td className="px-5 py-3 text-gray-600">{v.passenger_capacity ?? '-'}</td>
                     <td className="px-5 py-3"><span className={`badge ${ASSET_STATUS_COLORS[v.status]}`}>{ASSET_STATUS_LABELS[v.status]}</span></td>
                     <td className="px-5 py-3">
                       <div className="flex items-center justify-end gap-1">
@@ -195,9 +238,10 @@ export default function VesselsPage() {
         )}
       </div>
 
-      <Modal open={modalOpen} onClose={() => setModalOpen(false)} title={editing ? 'Editar Embarcação' : 'Nova Embarcação'} size="xl">
+      <Modal open={modalOpen} onClose={() => setModalOpen(false)} title={editing ? 'Editar Embarcação' : 'Nova Embarcação'} size="2xl">
         <div className="space-y-4">
           <div className="grid grid-cols-2 gap-4">
+            <SectionTitle>Identificação</SectionTitle>
             <div>
               <label className="form-label">Cliente *</label>
               <select value={form.client_id} onChange={(e) => handleClientChange(e.target.value)} className="form-select">
@@ -214,42 +258,131 @@ export default function VesselsPage() {
             </div>
             <div>
               <label className="form-label">Nome da Embarcação *</label>
-              <input value={form.name ?? ''} onChange={f('name')} className="form-input" placeholder="Ex: Lancha Águia" />
+              <input value={form.name ?? ''} onChange={f('name')} className="form-input" placeholder="Ex: SG Borges" />
             </div>
             <div>
-              <label className="form-label">Tipo</label>
+              <label className="form-label">Nº Inscrição / Identificação Náutica</label>
+              <input value={form.registration_number ?? ''} onChange={f('registration_number')} className="form-input" />
+            </div>
+            <div>
+              <label className="form-label">Tipo de Embarcação</label>
               <select value={form.vessel_type ?? 'lancha'} onChange={f('vessel_type')} className="form-select">
+                <option value="etp_g">ETP Grande (Transporte Pessoal)</option>
+                <option value="etp_m">ETP Média</option>
+                <option value="edvm">EDVM (Desembarque Viatura/Material)</option>
+                <option value="lrg">Lancha Representação Grande</option>
+                <option value="laep">LAEP (Apoio Ensino/Patrulha)</option>
+                <option value="leg">LEG (Emprego Geral)</option>
+                <option value="ecsr_p">ECSR Pequena</option>
+                <option value="ecsr_m">ECSR Média</option>
+                <option value="ambulancha">Ambulancha</option>
                 <option value="lancha">Lancha</option>
                 <option value="barco_apoio">Barco de Apoio</option>
                 <option value="rebocador">Rebocador</option>
-                <option value="operacional">Embarcação Operacional</option>
-                <option value="transporte">Embarcação de Transporte</option>
+                <option value="transporte">Transporte</option>
                 <option value="outro">Outro</option>
               </select>
+            </div>
+            <div>
+              <label className="form-label">Tipo de Emprego</label>
+              <input value={form.employment_type ?? ''} onChange={f('employment_type')} className="form-input" placeholder="Ex: Transporte de pessoal administrativo" />
+            </div>
+            <div>
+              <label className="form-label">Área de Operação</label>
+              <input value={form.operation_area ?? ''} onChange={f('operation_area')} className="form-input" placeholder="Ex: Áreas marítimas abrigadas" />
+            </div>
+            <div>
+              <label className="form-label">Local de Operação</label>
+              <input value={form.operation_location ?? ''} onChange={f('operation_location')} className="form-input" />
             </div>
             <div>
               <label className="form-label">Fabricante</label>
               <input value={form.manufacturer ?? ''} onChange={f('manufacturer')} className="form-input" />
             </div>
             <div>
-              <label className="form-label">Modelo</label>
-              <input value={form.model ?? ''} onChange={f('model')} className="form-input" />
+              <label className="form-label">Modelo / Ano</label>
+              <div className="flex gap-2">
+                <input value={form.model ?? ''} onChange={f('model')} className="form-input flex-1" placeholder="Modelo" />
+                <input type="number" value={form.year ?? ''} onChange={f('year')} className="form-input w-24" placeholder="Ano" />
+              </div>
+            </div>
+
+            <SectionTitle>Dimensões e Navegação</SectionTitle>
+            <div>
+              <label className="form-label">Comprimento Total (m)</label>
+              <input type="number" step="0.01" value={form.length_total_m ?? ''} onChange={f('length_total_m')} className="form-input" />
             </div>
             <div>
-              <label className="form-label">Ano</label>
-              <input type="number" value={form.year ?? ''} onChange={f('year')} className="form-input" />
+              <label className="form-label">Boca (m)</label>
+              <input type="number" step="0.01" value={form.beam_m ?? ''} onChange={f('beam_m')} className="form-input" />
+            </div>
+            <div>
+              <label className="form-label">Pontal (m)</label>
+              <input type="number" step="0.01" value={form.depth_m ?? ''} onChange={f('depth_m')} className="form-input" />
+            </div>
+            <div>
+              <label className="form-label">Calado Carregado (m)</label>
+              <input type="number" step="0.01" value={form.draft_m ?? ''} onChange={f('draft_m')} className="form-input" />
+            </div>
+            <div>
+              <label className="form-label">Autonomia</label>
+              <input value={form.endurance ?? ''} onChange={f('endurance')} className="form-input" placeholder="Ex: 6 horas" />
+            </div>
+            <div>
+              <label className="form-label">Raio de Ação</label>
+              <input value={form.range_text ?? ''} onChange={f('range_text')} className="form-input" placeholder="Ex: 180 milhas náuticas" />
+            </div>
+            <div>
+              <label className="form-label">Velocidade Máxima (nós)</label>
+              <input type="number" step="0.1" value={form.max_speed_knots ?? ''} onChange={f('max_speed_knots')} className="form-input" />
+            </div>
+            <div>
+              <label className="form-label">Material do Casco</label>
+              <input value={form.hull_material ?? ''} onChange={f('hull_material')} className="form-input" placeholder="Ex: Aço Naval, Fibra de Vidro" />
+            </div>
+            <div>
+              <label className="form-label">Armamento</label>
+              <input value={form.armament ?? ''} onChange={f('armament')} className="form-input" placeholder="Ex: Não aplicável" />
+            </div>
+
+            <SectionTitle>Propulsão</SectionTitle>
+            <div className="col-span-2">
+              <label className="form-label">Propulsão (motores)</label>
+              <input value={form.motorization ?? ''} onChange={f('motorization')} className="form-input" placeholder="Ex: Motores Scania e Reversor ZF" />
+            </div>
+            <div>
+              <label className="form-label">Nº de MCP (motores)</label>
+              <input type="number" min="0" value={form.engine_count ?? ''} onChange={f('engine_count')} className="form-input" />
+            </div>
+            <div>
+              <label className="form-label">Potência por Motor (HP)</label>
+              <input type="number" step="0.01" value={form.engine_power_hp ?? ''} onChange={f('engine_power_hp')} className="form-input" />
+            </div>
+            <div>
+              <label className="form-label">Nº de Hélices</label>
+              <input type="number" min="0" value={form.propeller_count ?? ''} onChange={f('propeller_count')} className="form-input" />
             </div>
             <div>
               <label className="form-label">Horímetro (horas)</label>
               <input type="number" value={form.hour_meter ?? 0} onChange={f('hour_meter')} className="form-input" min="0" />
             </div>
+
+            <SectionTitle>Carga e Pessoal</SectionTitle>
             <div>
-              <label className="form-label">Motorização</label>
-              <input value={form.motorization ?? ''} onChange={f('motorization')} className="form-input" placeholder="Ex: 2x Yamaha 150 HP" />
+              <label className="form-label">Tipo e Embalagem (Carga)</label>
+              <input value={form.cargo_type ?? ''} onChange={f('cargo_type')} className="form-input" />
             </div>
             <div>
-              <label className="form-label">Local de Operação</label>
-              <input value={form.operation_location ?? ''} onChange={f('operation_location')} className="form-input" />
+              <label className="form-label">Capacidade de Carga</label>
+              <input value={form.capacity ?? ''} onChange={f('capacity')} className="form-input" />
+            </div>
+            <div>
+              <label className="form-label">Tripulantes e Reservas</label>
+              <input type="number" min="0" value={form.crew_count ?? ''} onChange={f('crew_count')} className="form-input" />
+            </div>
+            <div>
+              <label className="form-label">Passageiros</label>
+              <input type="number" min="0" value={form.passenger_capacity ?? ''} onChange={f('passenger_capacity')} className="form-input" />
             </div>
             <div>
               <label className="form-label">Responsável</label>
@@ -264,10 +397,6 @@ export default function VesselsPage() {
                 <option value="bloqueado">Bloqueado</option>
                 <option value="vendido">Vendido</option>
               </select>
-            </div>
-            <div className="col-span-2">
-              <label className="form-label">Número de Inscrição / Identificação Náutica</label>
-              <input value={form.registration_number ?? ''} onChange={f('registration_number')} className="form-input" />
             </div>
             <div className="col-span-2">
               <label className="form-label">Observações</label>
@@ -288,7 +417,7 @@ export default function VesselsPage() {
         open={exportOpen}
         onClose={() => setExportOpen(false)}
         title="Relatório de Embarcações"
-        subtitle="FleetManager - Gestão de Frotas"
+        subtitle="Torre Forte - Catálogo Náutico"
         columns={exportColumns}
         rows={exportRows}
         filters={search ? { Busca: search } : {}}

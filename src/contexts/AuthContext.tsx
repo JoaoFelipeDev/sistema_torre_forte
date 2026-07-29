@@ -9,10 +9,12 @@ interface AuthContextType {
   profile: Profile | null;
   session: Session | null;
   loading: boolean;
+  inactiveAccountError: string | null;
   signIn: (email: string, password: string) => Promise<{ error: Error | null }>;
   signUp: (email: string, password: string, fullName: string, role: string) => Promise<{ error: Error | null; needsEmailConfirmation?: boolean }>;
   signOut: () => Promise<void>;
   refreshProfile: () => Promise<void>;
+  clearInactiveError: () => void;
 }
 
 const AuthContext = createContext<AuthContextType | null>(null);
@@ -22,8 +24,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
+  const [inactiveAccountError, setInactiveAccountError] = useState<string | null>(null);
 
-  async function fetchProfile(userId: string) {
+  async function fetchProfile(userId: string): Promise<'ok' | 'inactive' | 'not_found'> {
     const { data, error } = await supabase
       .from('profiles')
       .select('*')
@@ -31,8 +34,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .maybeSingle();
 
     if (!error && data) {
+      if (data.active === false) {
+        setInactiveAccountError('Sua conta está desativada. Contate o gestor do sistema.');
+        await supabase.auth.signOut();
+        setProfile(null);
+        setUser(null);
+        setSession(null);
+        return 'inactive';
+      }
       setProfile(data as Profile);
+      setInactiveAccountError(null);
+      return 'ok';
     }
+    return 'not_found';
+  }
+
+  function clearInactiveError() {
+    setInactiveAccountError(null);
   }
 
   async function refreshProfile() {
@@ -68,9 +86,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   async function signIn(email: string, password: string) {
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    setInactiveAccountError(null);
+    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
     if (error) {
       return { error: new Error(getAuthErrorMessage(error)) };
+    }
+    if (data.user) {
+      const result = await fetchProfile(data.user.id);
+      if (result === 'inactive') {
+        return { error: new Error('Sua conta está desativada. Contate o gestor do sistema.') };
+      }
+      if (result === 'not_found') {
+        return { error: new Error('Perfil não encontrado.') };
+      }
     }
     return { error: null };
   }
@@ -93,10 +121,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   async function signOut() {
     await supabase.auth.signOut();
     setProfile(null);
+    setInactiveAccountError(null);
   }
 
   return (
-    <AuthContext.Provider value={{ user, profile, session, loading, signIn, signUp, signOut, refreshProfile }}>
+    <AuthContext.Provider value={{ user, profile, session, loading, inactiveAccountError, signIn, signUp, signOut, refreshProfile, clearInactiveError }}>
       {children}
     </AuthContext.Provider>
   );

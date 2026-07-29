@@ -1,10 +1,28 @@
-import { Anchor, Car, ClipboardList, DollarSign, FileText, Fuel, LayoutDashboard, LogOut, Map, MapPin, Scale, ShieldCheck, TrendingUp, Truck, Users, Wrench } from 'lucide-react';
+import { useState } from 'react';
+import {
+  Anchor, BarChart3, Car, ChevronDown, ChevronRight, ClipboardList, DollarSign,
+  FileText, FolderOpen, Fuel, LayoutDashboard, LogOut, Map, MapPin, Plane,
+  ShieldCheck, Truck, UserCog, Users, Wrench,
+} from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 
 interface NavItem {
   id: string;
   label: string;
   icon: React.ReactNode;
+}
+
+interface NavGroup {
+  id: string;
+  label: string;
+  icon: React.ReactNode;
+  items: NavItem[];
+}
+
+type NavEntry = NavItem | NavGroup;
+
+function isGroup(entry: NavEntry): entry is NavGroup {
+  return 'items' in entry;
 }
 
 interface SidebarProps {
@@ -15,27 +33,54 @@ interface SidebarProps {
 export default function Sidebar({ activeModule, onNavigate }: SidebarProps) {
   const { profile, signOut } = useAuth();
 
-  const gestorNav: NavItem[] = [
+  const gestorNav: NavEntry[] = [
     { id: 'dashboard', label: 'Dashboard', icon: <LayoutDashboard size={18} /> },
-    { id: 'clients', label: 'Clientes', icon: <Users size={18} /> },
+    {
+      id: 'cadastros',
+      label: 'Cadastros',
+      icon: <FolderOpen size={18} />,
+      items: [
+        { id: 'clients', label: 'Clientes', icon: <Users size={16} /> },
+        { id: 'credenciados', label: 'Credenciados', icon: <Truck size={16} /> },
+        { id: 'users', label: 'Usuários', icon: <UserCog size={16} /> },
+      ],
+    },
+    {
+      id: 'frota',
+      label: 'Frota',
+      icon: <Car size={18} />,
+      items: [
+        { id: 'vessels', label: 'Embarcações', icon: <Anchor size={16} /> },
+        { id: 'vehicles', label: 'Veículos', icon: <Car size={16} /> },
+        { id: 'machines', label: 'Máquinas e Caminhões', icon: <Truck size={16} /> },
+        { id: 'aircraft', label: 'Aeronaves', icon: <Plane size={16} /> },
+      ],
+    },
     { id: 'contracts', label: 'Contratos', icon: <FileText size={18} /> },
-    { id: 'vehicles', label: 'Veículos', icon: <Car size={18} /> },
-    { id: 'vessels', label: 'Embarcações', icon: <Anchor size={18} /> },
-    { id: 'credenciados', label: 'Credenciados', icon: <Truck size={18} /> },
     { id: 'service-orders', label: 'Ordens de Serviço', icon: <ClipboardList size={18} /> },
     { id: 'budgets', label: 'Orçamentos', icon: <DollarSign size={18} /> },
     { id: 'fuel-supplies', label: 'Abastecimentos', icon: <Fuel size={18} /> },
     { id: 'fuel-stations', label: 'Postos', icon: <MapPin size={18} /> },
     { id: 'map', label: 'Mapa', icon: <Map size={18} /> },
+    { id: 'reports', label: 'Relatórios', icon: <BarChart3 size={18} /> },
     { id: 'audit', label: 'Auditoria', icon: <ShieldCheck size={18} /> },
   ];
 
-  const clienteNav: NavItem[] = [
+  const clienteNav: NavEntry[] = [
     { id: 'dashboard', label: 'Dashboard', icon: <LayoutDashboard size={18} /> },
-    { id: 'vehicles', label: 'Veículos', icon: <Car size={18} /> },
-    { id: 'vessels', label: 'Embarcações', icon: <Anchor size={18} /> },
+    {
+      id: 'frota',
+      label: 'Frota',
+      icon: <Car size={18} />,
+      items: [
+        { id: 'vessels', label: 'Embarcações', icon: <Anchor size={16} /> },
+        { id: 'vehicles', label: 'Veículos', icon: <Car size={16} /> },
+        { id: 'machines', label: 'Máquinas e Caminhões', icon: <Truck size={16} /> },
+        { id: 'aircraft', label: 'Aeronaves', icon: <Plane size={16} /> },
+      ],
+    },
     { id: 'service-orders', label: 'Chamados', icon: <ClipboardList size={18} /> },
-    { id: 'budgets', label: 'Cotações', icon: <Scale size={18} /> },
+    { id: 'budgets', label: 'Cotações', icon: <DollarSign size={18} /> },
     { id: 'contracts', label: 'Meu Contrato', icon: <FileText size={18} /> },
     { id: 'fuel-supplies', label: 'Abastecimentos', icon: <Fuel size={18} /> },
   ];
@@ -44,13 +89,23 @@ export default function Sidebar({ activeModule, onNavigate }: SidebarProps) {
     { id: 'dashboard', label: 'Dashboard', icon: <LayoutDashboard size={18} /> },
     { id: 'service-orders', label: 'Solicitações', icon: <ClipboardList size={18} /> },
     { id: 'budgets', label: 'Meus Orçamentos', icon: <DollarSign size={18} /> },
-    { id: 'financial', label: 'Financeiro', icon: <TrendingUp size={18} /> },
+    { id: 'financial', label: 'Financeiro', icon: <BarChart3 size={18} /> },
   ];
 
-  const navItems =
+  const navEntries: NavEntry[] =
     profile?.role === 'gestor' ? gestorNav
     : profile?.role === 'cliente' ? clienteNav
     : credenciadoNav;
+
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({ cadastros: true, frota: true });
+
+  function toggleGroup(id: string) {
+    setExpanded((prev) => ({ ...prev, [id]: !prev[id] }));
+  }
+
+  function isGroupActive(group: NavGroup) {
+    return group.items.some((item) => item.id === activeModule);
+  }
 
   const roleLabel =
     profile?.role === 'gestor' ? 'Gestor'
@@ -91,19 +146,60 @@ export default function Sidebar({ activeModule, onNavigate }: SidebarProps) {
       </div>
 
       <nav className="flex-1 px-3 py-4 space-y-0.5 overflow-y-auto scrollbar-hide">
-        {navItems.map((item) => (
-          <button
-            type="button"
-            key={item.id}
-            onClick={() => onNavigate(item.id)}
-            className={`sidebar-item w-full text-left ${
-              activeModule === item.id ? 'sidebar-item-active' : 'sidebar-item-inactive'
-            }`}
-          >
-            {item.icon}
-            <span>{item.label}</span>
-          </button>
-        ))}
+        {navEntries.map((entry) => {
+          if (isGroup(entry)) {
+            const isOpen = expanded[entry.id] ?? true;
+            const groupActive = isGroupActive(entry);
+            return (
+              <div key={entry.id}>
+                <button
+                  type="button"
+                  onClick={() => toggleGroup(entry.id)}
+                  className={`sidebar-item w-full text-left justify-between ${
+                    groupActive ? 'sidebar-item-active' : 'sidebar-item-inactive'
+                  }`}
+                >
+                  <span className="flex items-center gap-2">
+                    {entry.icon}
+                    <span>{entry.label}</span>
+                  </span>
+                  {isOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                </button>
+                {isOpen && (
+                  <div className="ml-3 mt-0.5 space-y-0.5 border-l border-steel-600/20 pl-2">
+                    {entry.items.map((item) => (
+                      <button
+                        type="button"
+                        key={item.id}
+                        onClick={() => onNavigate(item.id)}
+                        className={`sidebar-item w-full text-left text-sm py-2 ${
+                          activeModule === item.id ? 'sidebar-item-active' : 'sidebar-item-inactive'
+                        }`}
+                      >
+                        {item.icon}
+                        <span>{item.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          }
+
+          return (
+            <button
+              type="button"
+              key={entry.id}
+              onClick={() => onNavigate(entry.id)}
+              className={`sidebar-item w-full text-left ${
+                activeModule === entry.id ? 'sidebar-item-active' : 'sidebar-item-inactive'
+              }`}
+            >
+              {entry.icon}
+              <span>{entry.label}</span>
+            </button>
+          );
+        })}
       </nav>
 
       <div className="px-3 py-4 border-t border-steel-600/20">

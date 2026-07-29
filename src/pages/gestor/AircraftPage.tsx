@@ -1,0 +1,350 @@
+import { useEffect, useState } from 'react';
+import { Download, Edit2, Loader2, Plane, Plus, Search, Trash2 } from 'lucide-react';
+import { supabase } from '../../lib/supabase';
+import { Aircraft, ClientSummary, Contract } from '../../types';
+import Modal from '../../components/Modal';
+import ExportModal from '../../components/ExportModal';
+import type { ExportColumn } from '../../lib/export';
+import { ASSET_STATUS_COLORS, ASSET_STATUS_LABELS } from '../../lib/utils';
+import { useAuth } from '../../contexts/AuthContext';
+
+type AircraftWithClient = Aircraft & { clients?: ClientSummary };
+
+const EMPTY: Partial<Aircraft> = {
+  registration: '', aircraft_type: 'helicoptero', manufacturer: '', model: '',
+  year: new Date().getFullYear(), serial_number: '', engine_type: '', flight_hours: 0,
+  passenger_capacity: undefined, cargo_capacity_kg: undefined, max_takeoff_weight_kg: undefined,
+  cruise_speed_kt: undefined, range_nm: undefined, base_location: '', responsible_person: '',
+  status: 'ativo', notes: '', client_id: '', contract_id: undefined,
+};
+
+const AIRCRAFT_TYPE_LABELS: Record<string, string> = {
+  helicoptero: 'Helicóptero',
+  aviao: 'Avião',
+  drone: 'Drone',
+  outro: 'Outro',
+};
+
+export default function AircraftPage() {
+  const { profile } = useAuth();
+  const canEdit = profile?.role === 'gestor';
+  const [aircraft, setAircraft] = useState<AircraftWithClient[]>([]);
+  const [clients, setClients] = useState<ClientSummary[]>([]);
+  const [contracts, setContracts] = useState<Contract[]>([]);
+  const [filteredContracts, setFilteredContracts] = useState<Contract[]>([]);
+  const [search, setSearch] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editing, setEditing] = useState<Aircraft | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const [exportOpen, setExportOpen] = useState(false);
+  const [form, setForm] = useState<Partial<Aircraft>>({ ...EMPTY });
+
+  useEffect(() => { loadData(); }, []);
+
+  async function loadData() {
+    setLoading(true);
+    const [a, c, ct] = await Promise.all([
+      supabase.from('aircraft').select('*, clients(razao_social)').order('registration'),
+      supabase.from('clients').select('id, razao_social').eq('status', 'ativo').order('razao_social'),
+      supabase.from('contracts').select('id, contract_number, client_id').eq('status', 'ativo'),
+    ]);
+    setAircraft(a.data as AircraftWithClient[] ?? []);
+    setClients(c.data as ClientSummary[] ?? []);
+    setContracts(ct.data as Contract[] ?? []);
+    setLoading(false);
+  }
+
+  function openCreate() {
+    setEditing(null);
+    setForm({ ...EMPTY, client_id: '' });
+    setFilteredContracts([]);
+    setError('');
+    setModalOpen(true);
+  }
+
+  function openEdit(a: Aircraft) {
+    setEditing(a);
+    setForm({ ...a });
+    setFilteredContracts(contracts.filter((c) => c.client_id === a.client_id));
+    setError('');
+    setModalOpen(true);
+  }
+
+  function handleClientChange(clientId: string) {
+    setForm((prev) => ({ ...prev, client_id: clientId, contract_id: undefined }));
+    setFilteredContracts(contracts.filter((c) => c.client_id === clientId));
+  }
+
+  async function handleSave() {
+    if (!form.registration?.trim()) { setError('Matrícula/prefixo é obrigatório.'); return; }
+    if (!form.client_id) { setError('Selecione o cliente.'); return; }
+    setSaving(true);
+    setError('');
+
+    const payload = {
+      registration: form.registration.trim(),
+      aircraft_type: form.aircraft_type ?? 'helicoptero',
+      manufacturer: form.manufacturer || null,
+      model: form.model || null,
+      year: form.year || null,
+      serial_number: form.serial_number || null,
+      engine_type: form.engine_type || null,
+      flight_hours: form.flight_hours ?? 0,
+      passenger_capacity: form.passenger_capacity ?? null,
+      cargo_capacity_kg: form.cargo_capacity_kg ?? null,
+      max_takeoff_weight_kg: form.max_takeoff_weight_kg ?? null,
+      cruise_speed_kt: form.cruise_speed_kt ?? null,
+      range_nm: form.range_nm ?? null,
+      base_location: form.base_location || null,
+      responsible_person: form.responsible_person || null,
+      status: form.status,
+      notes: form.notes || null,
+      client_id: form.client_id,
+      contract_id: form.contract_id || null,
+      updated_at: new Date().toISOString(),
+    };
+
+    if (editing) {
+      const { error: e } = await supabase.from('aircraft').update(payload).eq('id', editing.id);
+      if (e) { setError('Erro ao atualizar.'); setSaving(false); return; }
+    } else {
+      const { error: e } = await supabase.from('aircraft').insert(payload);
+      if (e) { setError('Erro ao criar.'); setSaving(false); return; }
+    }
+    setSaving(false);
+    setModalOpen(false);
+    loadData();
+  }
+
+  async function handleDelete(id: string) {
+    if (!confirm('Excluir esta aeronave?')) return;
+    await supabase.from('aircraft').delete().eq('id', id);
+    loadData();
+  }
+
+  const filtered = aircraft.filter(
+    (a) =>
+      a.registration.toLowerCase().includes(search.toLowerCase()) ||
+      (a.manufacturer ?? '').toLowerCase().includes(search.toLowerCase()) ||
+      (a.model ?? '').toLowerCase().includes(search.toLowerCase()) ||
+      (a.clients?.razao_social ?? '').toLowerCase().includes(search.toLowerCase())
+  );
+
+  const f = (field: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
+    const val = e.target.type === 'number' ? (e.target.value === '' ? undefined : Number(e.target.value)) : e.target.value;
+    setForm((prev) => ({ ...prev, [field]: val }));
+  };
+
+  const exportColumns: ExportColumn[] = [
+    { key: 'registration', label: 'Matrícula' },
+    { key: 'type', label: 'Tipo' },
+    { key: 'aircraft', label: 'Aeronave' },
+    { key: 'client', label: 'Cliente' },
+    { key: 'hours', label: 'Horas voo', numeric: true },
+    { key: 'status', label: 'Status' },
+  ];
+
+  const exportRows = filtered.map((a) => ({
+    registration: a.registration,
+    type: AIRCRAFT_TYPE_LABELS[a.aircraft_type] ?? a.aircraft_type,
+    aircraft: `${a.manufacturer ?? ''} ${a.model ?? ''}`.trim() || '-',
+    client: a.clients?.razao_social ?? '-',
+    hours: a.flight_hours ?? 0,
+    status: ASSET_STATUS_LABELS[a.status] ?? a.status,
+  }));
+
+  return (
+    <div className="p-6 space-y-5">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold text-gray-900">Aeronaves</h1>
+          <p className="text-gray-500 text-sm mt-0.5">Helicópteros, aviões e drones da frota</p>
+        </div>
+        <div className="flex items-center gap-2">
+          <button onClick={() => setExportOpen(true)} className="btn-secondary"><Download size={16} /> Exportar</button>
+          {canEdit && (
+            <button onClick={openCreate} className="btn-primary"><Plus size={16} /> Nova Aeronave</button>
+          )}
+        </div>
+      </div>
+
+      <div className="card p-4">
+        <div className="relative">
+          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+          <input value={search} onChange={(e) => setSearch(e.target.value)} className="form-input pl-9" placeholder="Buscar por matrícula, fabricante ou cliente..." />
+        </div>
+      </div>
+
+      <div className="card overflow-hidden">
+        {loading ? (
+          <div className="flex items-center justify-center py-16"><Loader2 size={24} className="animate-spin text-blue-600" /></div>
+        ) : (
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="bg-gray-50 border-b border-gray-100">
+                <th className="text-left px-5 py-3 text-xs font-semibold text-gray-500 uppercase">Matrícula</th>
+                <th className="text-left px-5 py-3 text-xs font-semibold text-gray-500 uppercase">Tipo</th>
+                <th className="text-left px-5 py-3 text-xs font-semibold text-gray-500 uppercase">Aeronave</th>
+                <th className="text-left px-5 py-3 text-xs font-semibold text-gray-500 uppercase">Cliente</th>
+                <th className="text-left px-5 py-3 text-xs font-semibold text-gray-500 uppercase">Horas</th>
+                <th className="text-left px-5 py-3 text-xs font-semibold text-gray-500 uppercase">Status</th>
+                <th className="px-5 py-3" />
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-50">
+              {filtered.length === 0 ? (
+                <tr><td colSpan={7} className="px-5 py-10 text-center text-gray-400">{search ? 'Nenhuma aeronave encontrada.' : 'Nenhuma aeronave cadastrada.'}</td></tr>
+              ) : (
+                filtered.map((a) => (
+                  <tr key={a.id} className="table-row-hover">
+                    <td className="px-5 py-3 font-mono font-semibold text-gray-900">{a.registration}</td>
+                    <td className="px-5 py-3 text-gray-600">{AIRCRAFT_TYPE_LABELS[a.aircraft_type] ?? a.aircraft_type}</td>
+                    <td className="px-5 py-3">
+                      <div className="flex items-center gap-2">
+                        <div className="w-7 h-7 bg-indigo-50 rounded-lg flex items-center justify-center flex-shrink-0">
+                          <Plane size={14} className="text-indigo-600" />
+                        </div>
+                        <span className="text-gray-900">{a.manufacturer} {a.model}</span>
+                      </div>
+                    </td>
+                    <td className="px-5 py-3 text-gray-600">{a.clients?.razao_social ?? '-'}</td>
+                    <td className="px-5 py-3 text-gray-600">{(a.flight_hours ?? 0).toLocaleString('pt-BR')} h</td>
+                    <td className="px-5 py-3"><span className={`badge ${ASSET_STATUS_COLORS[a.status]}`}>{ASSET_STATUS_LABELS[a.status]}</span></td>
+                    <td className="px-5 py-3">
+                      {canEdit && (
+                        <div className="flex items-center justify-end gap-1">
+                          <button onClick={() => openEdit(a)} className="p-1.5 rounded hover:bg-gray-100 text-gray-500 hover:text-blue-600 transition-colors"><Edit2 size={15} /></button>
+                          <button onClick={() => handleDelete(a.id)} className="p-1.5 rounded hover:bg-gray-100 text-gray-500 hover:text-red-600 transition-colors"><Trash2 size={15} /></button>
+                        </div>
+                      )}
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        )}
+      </div>
+
+      {canEdit && (
+        <Modal open={modalOpen} onClose={() => setModalOpen(false)} title={editing ? 'Editar Aeronave' : 'Nova Aeronave'} size="xl">
+          <div className="space-y-4">
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="form-label">Cliente *</label>
+                <select value={form.client_id} onChange={(e) => handleClientChange(e.target.value)} className="form-select">
+                  <option value="">Selecione...</option>
+                  {clients.map((c) => <option key={c.id} value={c.id}>{c.razao_social}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="form-label">Contrato</label>
+                <select value={form.contract_id ?? ''} onChange={f('contract_id')} className="form-select">
+                  <option value="">Nenhum</option>
+                  {filteredContracts.map((c) => <option key={c.id} value={c.id}>{c.contract_number}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="form-label">Matrícula / Prefixo *</label>
+                <input value={form.registration ?? ''} onChange={f('registration')} className="form-input uppercase" placeholder="Ex: PR-ABC" />
+              </div>
+              <div>
+                <label className="form-label">Tipo</label>
+                <select value={form.aircraft_type ?? 'helicoptero'} onChange={f('aircraft_type')} className="form-select">
+                  {Object.entries(AIRCRAFT_TYPE_LABELS).map(([k, v]) => (
+                    <option key={k} value={k}>{v}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="form-label">Fabricante</label>
+                <input value={form.manufacturer ?? ''} onChange={f('manufacturer')} className="form-input" />
+              </div>
+              <div>
+                <label className="form-label">Modelo / Ano</label>
+                <div className="flex gap-2">
+                  <input value={form.model ?? ''} onChange={f('model')} className="form-input flex-1" />
+                  <input type="number" value={form.year ?? ''} onChange={f('year')} className="form-input w-24" />
+                </div>
+              </div>
+              <div>
+                <label className="form-label">Nº Série</label>
+                <input value={form.serial_number ?? ''} onChange={f('serial_number')} className="form-input" />
+              </div>
+              <div>
+                <label className="form-label">Tipo de Motor</label>
+                <input value={form.engine_type ?? ''} onChange={f('engine_type')} className="form-input" />
+              </div>
+              <div>
+                <label className="form-label">Horas de Voo</label>
+                <input type="number" step="0.1" value={form.flight_hours ?? 0} onChange={f('flight_hours')} className="form-input" min="0" />
+              </div>
+              <div>
+                <label className="form-label">Passageiros (capacidade)</label>
+                <input type="number" min="0" value={form.passenger_capacity ?? ''} onChange={f('passenger_capacity')} className="form-input" />
+              </div>
+              <div>
+                <label className="form-label">Carga (kg)</label>
+                <input type="number" step="0.01" value={form.cargo_capacity_kg ?? ''} onChange={f('cargo_capacity_kg')} className="form-input" />
+              </div>
+              <div>
+                <label className="form-label">Peso Máx. Decolagem (kg)</label>
+                <input type="number" step="0.01" value={form.max_takeoff_weight_kg ?? ''} onChange={f('max_takeoff_weight_kg')} className="form-input" />
+              </div>
+              <div>
+                <label className="form-label">Vel. Cruzeiro (kt)</label>
+                <input type="number" step="0.1" value={form.cruise_speed_kt ?? ''} onChange={f('cruise_speed_kt')} className="form-input" />
+              </div>
+              <div>
+                <label className="form-label">Alcance (nm)</label>
+                <input type="number" step="0.1" value={form.range_nm ?? ''} onChange={f('range_nm')} className="form-input" />
+              </div>
+              <div>
+                <label className="form-label">Base / Local</label>
+                <input value={form.base_location ?? ''} onChange={f('base_location')} className="form-input" />
+              </div>
+              <div>
+                <label className="form-label">Responsável</label>
+                <input value={form.responsible_person ?? ''} onChange={f('responsible_person')} className="form-input" />
+              </div>
+              <div>
+                <label className="form-label">Status</label>
+                <select value={form.status ?? 'ativo'} onChange={f('status')} className="form-select">
+                  <option value="ativo">Ativo</option>
+                  <option value="inativo">Inativo</option>
+                  <option value="em_manutencao">Em Manutenção</option>
+                  <option value="bloqueado">Bloqueado</option>
+                  <option value="vendido">Vendido</option>
+                </select>
+              </div>
+              <div className="col-span-2">
+                <label className="form-label">Observações</label>
+                <textarea value={form.notes ?? ''} onChange={f('notes')} className="form-input min-h-[70px] resize-none" />
+              </div>
+            </div>
+            {error && <p className="text-red-600 text-sm bg-red-50 px-3 py-2 rounded-lg">{error}</p>}
+            <div className="flex justify-end gap-3 pt-2">
+              <button onClick={() => setModalOpen(false)} className="btn-secondary">Cancelar</button>
+              <button onClick={handleSave} disabled={saving} className="btn-primary">
+                {saving ? <><Loader2 size={15} className="animate-spin" /> Salvando...</> : 'Salvar'}
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
+
+      <ExportModal
+        open={exportOpen}
+        onClose={() => setExportOpen(false)}
+        title="Relatório de Aeronaves"
+        subtitle="Torre Forte - Frota Aérea"
+        columns={exportColumns}
+        rows={exportRows}
+        filters={search ? { Busca: search } : {}}
+        filename="aeronaves"
+      />
+    </div>
+  );
+}

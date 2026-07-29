@@ -18,6 +18,10 @@ import AuditPage from './pages/gestor/AuditPage';
 import FuelSuppliesPage from './pages/gestor/FuelSuppliesPage';
 import FuelStationsPage from './pages/gestor/FuelStationsPage';
 import MapPage from './pages/gestor/MapPage';
+import MachinesPage from './pages/gestor/MachinesPage';
+import AircraftPage from './pages/gestor/AircraftPage';
+import UsersPage from './pages/gestor/UsersPage';
+import ReportsPage from './pages/gestor/ReportsPage';
 
 // Cliente pages
 import ClienteDashboard from './pages/cliente/ClienteDashboard';
@@ -56,12 +60,16 @@ function AppContent() {
       switch (activeModule) {
         case 'dashboard': return <GestorDashboard />;
         case 'clients': return <ClientsPage />;
+        case 'users': return <UsersPage />;
         case 'contracts': return <ContractsPage />;
         case 'vehicles': return <VehiclesPage />;
         case 'vessels': return <VesselsPage />;
+        case 'machines': return <MachinesPage />;
+        case 'aircraft': return <AircraftPage />;
         case 'credenciados': return <CredenciadosPage />;
         case 'service-orders': return <ServiceOrdersPage />;
         case 'budgets': return <BudgetsPage />;
+        case 'reports': return <ReportsPage />;
         case 'audit': return <AuditPage />;
         case 'fuel-supplies': return <FuelSuppliesPage />;
         case 'fuel-stations': return <FuelStationsPage />;
@@ -75,6 +83,8 @@ function AppContent() {
         case 'dashboard': return <ClienteDashboard />;
         case 'vehicles': return <VehiclesPage />;
         case 'vessels': return <VesselsPage />;
+        case 'machines': return <MachinesPage />;
+        case 'aircraft': return <AircraftPage />;
         case 'service-orders': return <ServiceOrdersPage />;
         case 'budgets': return <ClienteBudgetsPage />;
         case 'contracts': return <ContractsPage />;

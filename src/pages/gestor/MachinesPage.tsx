@@ -1,0 +1,364 @@
+import { useEffect, useState } from 'react';
+import { Download, Edit2, Loader2, Plus, Search, Trash2, Truck } from 'lucide-react';
+import { supabase } from '../../lib/supabase';
+import { ClientSummary, Contract, Machine } from '../../types';
+import Modal from '../../components/Modal';
+import ExportModal from '../../components/ExportModal';
+import type { ExportColumn } from '../../lib/export';
+import { ASSET_STATUS_COLORS, ASSET_STATUS_LABELS } from '../../lib/utils';
+import { useAuth } from '../../contexts/AuthContext';
+
+type MachineWithClient = Machine & { clients?: ClientSummary };
+
+const EMPTY: Partial<Machine> = {
+  name: '', machine_type: 'caminhao', brand: '', model: '', year: new Date().getFullYear(),
+  plate: '', chassis: '', serial_number: '', fuel_type: 'diesel', engine_power_hp: undefined,
+  load_capacity_kg: undefined, current_hours: 0, current_km: 0, cost_center: '',
+  responsible_unit: '', responsible_person: '', status: 'ativo', notes: '', client_id: '', contract_id: undefined,
+};
+
+const MACHINE_TYPE_LABELS: Record<string, string> = {
+  caminhao: 'Caminhão',
+  escavadeira: 'Escavadeira',
+  trator: 'Trator',
+  guindaste: 'Guindaste',
+  retroescavadeira: 'Retroescavadeira',
+  pa_carregadeira: 'Pá Carregadeira',
+  motoniveladora: 'Motoniveladora',
+  outro: 'Outro',
+};
+
+export default function MachinesPage() {
+  const { profile } = useAuth();
+  const canEdit = profile?.role === 'gestor';
+  const [machines, setMachines] = useState<MachineWithClient[]>([]);
+  const [clients, setClients] = useState<ClientSummary[]>([]);
+  const [contracts, setContracts] = useState<Contract[]>([]);
+  const [filteredContracts, setFilteredContracts] = useState<Contract[]>([]);
+  const [search, setSearch] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editing, setEditing] = useState<Machine | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const [exportOpen, setExportOpen] = useState(false);
+  const [form, setForm] = useState<Partial<Machine>>({ ...EMPTY });
+
+  useEffect(() => { loadData(); }, []);
+
+  async function loadData() {
+    setLoading(true);
+    const [m, c, ct] = await Promise.all([
+      supabase.from('machines').select('*, clients(razao_social)').order('name'),
+      supabase.from('clients').select('id, razao_social').eq('status', 'ativo').order('razao_social'),
+      supabase.from('contracts').select('id, contract_number, client_id').eq('status', 'ativo'),
+    ]);
+    setMachines(m.data as MachineWithClient[] ?? []);
+    setClients(c.data as ClientSummary[] ?? []);
+    setContracts(ct.data as Contract[] ?? []);
+    setLoading(false);
+  }
+
+  function openCreate() {
+    setEditing(null);
+    setForm({ ...EMPTY, client_id: '' });
+    setFilteredContracts([]);
+    setError('');
+    setModalOpen(true);
+  }
+
+  function openEdit(m: Machine) {
+    setEditing(m);
+    setForm({ ...m });
+    setFilteredContracts(contracts.filter((c) => c.client_id === m.client_id));
+    setError('');
+    setModalOpen(true);
+  }
+
+  function handleClientChange(clientId: string) {
+    setForm((prev) => ({ ...prev, client_id: clientId, contract_id: undefined }));
+    setFilteredContracts(contracts.filter((c) => c.client_id === clientId));
+  }
+
+  async function handleSave() {
+    if (!form.name?.trim()) { setError('Nome/identificação é obrigatório.'); return; }
+    if (!form.client_id) { setError('Selecione o cliente.'); return; }
+    setSaving(true);
+    setError('');
+
+    const payload = {
+      name: form.name,
+      machine_type: form.machine_type ?? 'caminhao',
+      brand: form.brand || null,
+      model: form.model || null,
+      year: form.year || null,
+      plate: form.plate || null,
+      chassis: form.chassis || null,
+      serial_number: form.serial_number || null,
+      fuel_type: form.fuel_type || null,
+      engine_power_hp: form.engine_power_hp ?? null,
+      load_capacity_kg: form.load_capacity_kg ?? null,
+      current_hours: form.current_hours ?? 0,
+      current_km: form.current_km ?? 0,
+      cost_center: form.cost_center || null,
+      responsible_unit: form.responsible_unit || null,
+      responsible_person: form.responsible_person || null,
+      status: form.status,
+      notes: form.notes || null,
+      client_id: form.client_id,
+      contract_id: form.contract_id || null,
+      updated_at: new Date().toISOString(),
+    };
+
+    if (editing) {
+      const { error: e } = await supabase.from('machines').update(payload).eq('id', editing.id);
+      if (e) { setError('Erro ao atualizar.'); setSaving(false); return; }
+    } else {
+      const { error: e } = await supabase.from('machines').insert(payload);
+      if (e) { setError('Erro ao criar.'); setSaving(false); return; }
+    }
+    setSaving(false);
+    setModalOpen(false);
+    loadData();
+  }
+
+  async function handleDelete(id: string) {
+    if (!confirm('Excluir este equipamento?')) return;
+    await supabase.from('machines').delete().eq('id', id);
+    loadData();
+  }
+
+  const filtered = machines.filter(
+    (m) =>
+      m.name.toLowerCase().includes(search.toLowerCase()) ||
+      (m.plate ?? '').toLowerCase().includes(search.toLowerCase()) ||
+      (m.clients?.razao_social ?? '').toLowerCase().includes(search.toLowerCase())
+  );
+
+  const f = (field: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
+    const val = e.target.type === 'number' ? (e.target.value === '' ? undefined : Number(e.target.value)) : e.target.value;
+    setForm((prev) => ({ ...prev, [field]: val }));
+  };
+
+  const exportColumns: ExportColumn[] = [
+    { key: 'name', label: 'Identificação' },
+    { key: 'type', label: 'Tipo' },
+    { key: 'plate', label: 'Placa' },
+    { key: 'client', label: 'Cliente' },
+    { key: 'hours', label: 'Horas', numeric: true },
+    { key: 'status', label: 'Status' },
+  ];
+
+  const exportRows = filtered.map((m) => ({
+    name: m.name,
+    type: MACHINE_TYPE_LABELS[m.machine_type] ?? m.machine_type,
+    plate: m.plate ?? '-',
+    client: m.clients?.razao_social ?? '-',
+    hours: m.current_hours ?? 0,
+    status: ASSET_STATUS_LABELS[m.status] ?? m.status,
+  }));
+
+  return (
+    <div className="p-6 space-y-5">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold text-gray-900">Máquinas e Caminhões</h1>
+          <p className="text-gray-500 text-sm mt-0.5">Equipamentos pesados e caminhões da frota</p>
+        </div>
+        <div className="flex items-center gap-2">
+          <button onClick={() => setExportOpen(true)} className="btn-secondary"><Download size={16} /> Exportar</button>
+          {canEdit && (
+            <button onClick={openCreate} className="btn-primary"><Plus size={16} /> Novo Equipamento</button>
+          )}
+        </div>
+      </div>
+
+      <div className="card p-4">
+        <div className="relative">
+          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+          <input value={search} onChange={(e) => setSearch(e.target.value)} className="form-input pl-9" placeholder="Buscar por nome, placa ou cliente..." />
+        </div>
+      </div>
+
+      <div className="card overflow-hidden">
+        {loading ? (
+          <div className="flex items-center justify-center py-16"><Loader2 size={24} className="animate-spin text-blue-600" /></div>
+        ) : (
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="bg-gray-50 border-b border-gray-100">
+                <th className="text-left px-5 py-3 text-xs font-semibold text-gray-500 uppercase">Equipamento</th>
+                <th className="text-left px-5 py-3 text-xs font-semibold text-gray-500 uppercase">Tipo</th>
+                <th className="text-left px-5 py-3 text-xs font-semibold text-gray-500 uppercase">Placa</th>
+                <th className="text-left px-5 py-3 text-xs font-semibold text-gray-500 uppercase">Cliente</th>
+                <th className="text-left px-5 py-3 text-xs font-semibold text-gray-500 uppercase">Horas/KM</th>
+                <th className="text-left px-5 py-3 text-xs font-semibold text-gray-500 uppercase">Status</th>
+                <th className="px-5 py-3" />
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-50">
+              {filtered.length === 0 ? (
+                <tr><td colSpan={7} className="px-5 py-10 text-center text-gray-400">{search ? 'Nenhum equipamento encontrado.' : 'Nenhum equipamento cadastrado.'}</td></tr>
+              ) : (
+                filtered.map((m) => (
+                  <tr key={m.id} className="table-row-hover">
+                    <td className="px-5 py-3">
+                      <div className="flex items-center gap-2">
+                        <div className="w-7 h-7 bg-amber-50 rounded-lg flex items-center justify-center flex-shrink-0">
+                          <Truck size={14} className="text-amber-700" />
+                        </div>
+                        <div>
+                          <p className="font-medium text-gray-900">{m.name}</p>
+                          {(m.brand || m.model) && <p className="text-xs text-gray-500">{m.brand} {m.model}</p>}
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-5 py-3 text-gray-600">{MACHINE_TYPE_LABELS[m.machine_type] ?? m.machine_type}</td>
+                    <td className="px-5 py-3 font-mono text-gray-600">{m.plate ?? '-'}</td>
+                    <td className="px-5 py-3 text-gray-600">{m.clients?.razao_social ?? '-'}</td>
+                    <td className="px-5 py-3 text-gray-600">
+                      {(m.current_hours ?? 0).toLocaleString('pt-BR')} h
+                      {(m.current_km ?? 0) > 0 && ` · ${m.current_km?.toLocaleString('pt-BR')} km`}
+                    </td>
+                    <td className="px-5 py-3"><span className={`badge ${ASSET_STATUS_COLORS[m.status]}`}>{ASSET_STATUS_LABELS[m.status]}</span></td>
+                    <td className="px-5 py-3">
+                      {canEdit && (
+                        <div className="flex items-center justify-end gap-1">
+                          <button onClick={() => openEdit(m)} className="p-1.5 rounded hover:bg-gray-100 text-gray-500 hover:text-blue-600 transition-colors"><Edit2 size={15} /></button>
+                          <button onClick={() => handleDelete(m.id)} className="p-1.5 rounded hover:bg-gray-100 text-gray-500 hover:text-red-600 transition-colors"><Trash2 size={15} /></button>
+                        </div>
+                      )}
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        )}
+      </div>
+
+      {canEdit && (
+        <Modal open={modalOpen} onClose={() => setModalOpen(false)} title={editing ? 'Editar Equipamento' : 'Novo Equipamento'} size="xl">
+          <div className="space-y-4">
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="form-label">Cliente *</label>
+                <select value={form.client_id} onChange={(e) => handleClientChange(e.target.value)} className="form-select">
+                  <option value="">Selecione...</option>
+                  {clients.map((c) => <option key={c.id} value={c.id}>{c.razao_social}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="form-label">Contrato</label>
+                <select value={form.contract_id ?? ''} onChange={f('contract_id')} className="form-select">
+                  <option value="">Nenhum</option>
+                  {filteredContracts.map((c) => <option key={c.id} value={c.id}>{c.contract_number}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="form-label">Identificação / Nome *</label>
+                <input value={form.name ?? ''} onChange={f('name')} className="form-input" />
+              </div>
+              <div>
+                <label className="form-label">Tipo *</label>
+                <select value={form.machine_type ?? 'caminhao'} onChange={f('machine_type')} className="form-select">
+                  {Object.entries(MACHINE_TYPE_LABELS).map(([k, v]) => (
+                    <option key={k} value={k}>{v}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="form-label">Marca</label>
+                <input value={form.brand ?? ''} onChange={f('brand')} className="form-input" />
+              </div>
+              <div>
+                <label className="form-label">Modelo / Ano</label>
+                <div className="flex gap-2">
+                  <input value={form.model ?? ''} onChange={f('model')} className="form-input flex-1" />
+                  <input type="number" value={form.year ?? ''} onChange={f('year')} className="form-input w-24" />
+                </div>
+              </div>
+              <div>
+                <label className="form-label">Placa</label>
+                <input value={form.plate ?? ''} onChange={f('plate')} className="form-input uppercase" />
+              </div>
+              <div>
+                <label className="form-label">Chassi / Nº Série</label>
+                <input value={form.chassis ?? ''} onChange={f('chassis')} className="form-input" />
+              </div>
+              <div>
+                <label className="form-label">Combustível</label>
+                <select value={form.fuel_type ?? 'diesel'} onChange={f('fuel_type')} className="form-select">
+                  <option value="diesel">Diesel</option>
+                  <option value="gasolina">Gasolina</option>
+                  <option value="eletrico">Elétrico</option>
+                  <option value="outro">Outro</option>
+                </select>
+              </div>
+              <div>
+                <label className="form-label">Potência (HP)</label>
+                <input type="number" step="0.01" value={form.engine_power_hp ?? ''} onChange={f('engine_power_hp')} className="form-input" />
+              </div>
+              <div>
+                <label className="form-label">Capacidade de Carga (kg)</label>
+                <input type="number" step="0.01" value={form.load_capacity_kg ?? ''} onChange={f('load_capacity_kg')} className="form-input" />
+              </div>
+              <div>
+                <label className="form-label">Horímetro (h)</label>
+                <input type="number" step="0.1" value={form.current_hours ?? 0} onChange={f('current_hours')} className="form-input" min="0" />
+              </div>
+              <div>
+                <label className="form-label">Quilometragem (km)</label>
+                <input type="number" value={form.current_km ?? 0} onChange={f('current_km')} className="form-input" min="0" />
+              </div>
+              <div>
+                <label className="form-label">Centro de Custo</label>
+                <input value={form.cost_center ?? ''} onChange={f('cost_center')} className="form-input" />
+              </div>
+              <div>
+                <label className="form-label">Unidade Responsável</label>
+                <input value={form.responsible_unit ?? ''} onChange={f('responsible_unit')} className="form-input" />
+              </div>
+              <div>
+                <label className="form-label">Responsável</label>
+                <input value={form.responsible_person ?? ''} onChange={f('responsible_person')} className="form-input" />
+              </div>
+              <div>
+                <label className="form-label">Status</label>
+                <select value={form.status ?? 'ativo'} onChange={f('status')} className="form-select">
+                  <option value="ativo">Ativo</option>
+                  <option value="inativo">Inativo</option>
+                  <option value="em_manutencao">Em Manutenção</option>
+                  <option value="bloqueado">Bloqueado</option>
+                  <option value="vendido">Vendido</option>
+                </select>
+              </div>
+              <div className="col-span-2">
+                <label className="form-label">Observações</label>
+                <textarea value={form.notes ?? ''} onChange={f('notes')} className="form-input min-h-[70px] resize-none" />
+              </div>
+            </div>
+            {error && <p className="text-red-600 text-sm bg-red-50 px-3 py-2 rounded-lg">{error}</p>}
+            <div className="flex justify-end gap-3 pt-2">
+              <button onClick={() => setModalOpen(false)} className="btn-secondary">Cancelar</button>
+              <button onClick={handleSave} disabled={saving} className="btn-primary">
+                {saving ? <><Loader2 size={15} className="animate-spin" /> Salvando...</> : 'Salvar'}
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
+
+      <ExportModal
+        open={exportOpen}
+        onClose={() => setExportOpen(false)}
+        title="Relatório de Máquinas e Caminhões"
+        subtitle="Torre Forte - Frota"
+        columns={exportColumns}
+        rows={exportRows}
+        filters={search ? { Busca: search } : {}}
+        filename="maquinas-caminhoes"
+      />
+    </div>
+  );
+}

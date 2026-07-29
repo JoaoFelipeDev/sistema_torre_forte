@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Anchor, ArrowLeft, Car, Eye, EyeOff, Loader2, Wrench } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 
@@ -7,7 +7,7 @@ interface LoginPageProps {
 }
 
 export default function LoginPage({ onBack }: LoginPageProps) {
-  const { signIn, signUp } = useAuth();
+  const { signIn, signUp, inactiveAccountError, clearInactiveError } = useAuth();
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -18,10 +18,17 @@ export default function LoginPage({ onBack }: LoginPageProps) {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
 
+  useEffect(() => {
+    if (inactiveAccountError) {
+      setError(inactiveAccountError);
+    }
+  }, [inactiveAccountError]);
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError('');
     setSuccess('');
+    clearInactiveError();
     setLoading(true);
 
     if (mode === 'login') {
