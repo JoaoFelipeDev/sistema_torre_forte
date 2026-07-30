@@ -31,6 +31,8 @@ interface OsRow {
   opened_at?: string;
   finished_at?: string;
   credenciado_id?: string;
+  client_id: string;
+  contract_id: string;
   clients?: { razao_social: string };
   credenciados?: { razao_social: string };
 }
@@ -61,9 +63,9 @@ type ViewMode = 'global' | 'individual';
 
 export default function GestorDashboard() {
   const [allOrders, setAllOrders] = useState<OsRow[]>([]);
-  const [recentOS, setRecentOS] = useState<OsRow[]>([]);
   const [contracts, setContracts] = useState<ContractWithClient[]>([]);
   const [fleetCounts, setFleetCounts] = useState({ vehicles: 0, vessels: 0, machines: 0, aircraft: 0 });
+  const [fleetByClient, setFleetByClient] = useState<Record<string, { vehicles: number; vessels: number; machines: number; aircraft: number }>>({});
   const [approvedBudgets, setApprovedBudgets] = useState(0);
   const [loading, setLoading] = useState(true);
   const [viewMode, setViewMode] = useState<ViewMode>('global');
@@ -74,6 +76,10 @@ export default function GestorDashboard() {
   const reduced = useReducedMotion();
 
   useEffect(() => { loadDashboard(); }, []);
+
+  useEffect(() => {
+    setSelectedContract(null);
+  }, [filterStatus, filterClient]);
 
   useEffect(() => {
     if (reduced || loading || !kpiRef.current) return;
@@ -88,38 +94,63 @@ export default function GestorDashboard() {
     setLoading(true);
     const [contractsRes, vehicles, vessels, machines, aircraft, orders, budgets] = await Promise.all([
       supabase.from('contracts').select('*, clients(*)').order('created_at', { ascending: false }),
-      supabase.from('vehicles').select('id'),
-      supabase.from('vessels').select('id'),
-      supabase.from('machines').select('id'),
-      supabase.from('aircraft').select('id'),
+      supabase.from('vehicles').select('id, client_id'),
+      supabase.from('vessels').select('id, client_id'),
+      supabase.from('machines').select('id, client_id'),
+      supabase.from('aircraft').select('id, client_id'),
       supabase.from('service_orders').select(
-        'status, approved_value, os_number, title, created_at, opened_at, finished_at, credenciado_id, clients(razao_social), credenciados(razao_social)',
+        'status, approved_value, os_number, title, created_at, opened_at, finished_at, credenciado_id, client_id, contract_id, clients(razao_social), credenciados(razao_social)',
       ).order('created_at', { ascending: false }),
       supabase.from('budgets').select('id').eq('status', 'aprovado'),
     ]);
 
     const os = (orders.data ?? []) as unknown as OsRow[];
     setAllOrders(os);
-    setRecentOS(os.slice(0, 8));
     setContracts((contractsRes.data ?? []) as ContractWithClient[]);
+
+    type FleetAsset = { id: string; client_id: string };
+    const tally = (items: FleetAsset[] | null) => {
+      const total = items?.length ?? 0;
+      const byClient: Record<string, number> = {};
+      items?.forEach((item) => {
+        if (item.client_id) byClient[item.client_id] = (byClient[item.client_id] ?? 0) + 1;
+      });
+      return { total, byClient };
+    };
+
+    const v = tally(vehicles.data as FleetAsset[] | null);
+    const vs = tally(vessels.data as FleetAsset[] | null);
+    const m = tally(machines.data as FleetAsset[] | null);
+    const a = tally(aircraft.data as FleetAsset[] | null);
+
+    const clientIds = new Set([
+      ...Object.keys(v.byClient),
+      ...Object.keys(vs.byClient),
+      ...Object.keys(m.byClient),
+      ...Object.keys(a.byClient),
+    ]);
+    const byClient: Record<string, { vehicles: number; vessels: number; machines: number; aircraft: number }> = {};
+    clientIds.forEach((cid) => {
+      byClient[cid] = {
+        vehicles: v.byClient[cid] ?? 0,
+        vessels: vs.byClient[cid] ?? 0,
+        machines: m.byClient[cid] ?? 0,
+        aircraft: a.byClient[cid] ?? 0,
+      };
+    });
+
+    setFleetByClient(byClient);
     setFleetCounts({
-      vehicles: vehicles.data?.length ?? 0,
-      vessels: vessels.data?.length ?? 0,
-      machines: machines.data?.length ?? 0,
-      aircraft: aircraft.data?.length ?? 0,
+      vehicles: v.total,
+      vessels: vs.total,
+      machines: m.total,
+      aircraft: a.total,
     });
     setApprovedBudgets(budgets.data?.length ?? 0);
     setLoading(false);
   }
 
-  const activeContracts = useMemo(() => contracts.filter((c) => c.status === 'ativo'), [contracts]);
-  const globalFinancial = useMemo(() => aggregateContractFinancials(activeContracts), [activeContracts]);
-
-  const clientOptions = useMemo(() => {
-    const seen = new Map<string, string>();
-    contracts.forEach((c) => { if (c.clients?.razao_social) seen.set(c.client_id, c.clients.razao_social); });
-    return Array.from(seen.entries()).sort((a, b) => a[1].localeCompare(b[1]));
-  }, [contracts]);
+  const hasFilters = filterStatus !== 'all' || filterClient !== 'all';
 
   const filteredContracts = useMemo(() => contracts.filter((c) => {
     if (filterStatus !== 'all' && c.status !== filterStatus) return false;
@@ -127,15 +158,54 @@ export default function GestorDashboard() {
     return true;
   }), [contracts, filterStatus, filterClient]);
 
+  const filteredContractIds = useMemo(
+    () => new Set(filteredContracts.map((c) => c.id)),
+    [filteredContracts],
+  );
+
+  const filteredOrders = useMemo(() => {
+    if (!hasFilters) return allOrders;
+    return allOrders.filter((o) => {
+      if (filterClient !== 'all' && o.client_id !== filterClient) return false;
+      if (filterStatus !== 'all' && !filteredContractIds.has(o.contract_id)) return false;
+      return true;
+    });
+  }, [allOrders, hasFilters, filterClient, filterStatus, filteredContractIds]);
+
+  const scopedFleet = useMemo(() => {
+    if (filterClient === 'all') return fleetCounts;
+    const c = fleetByClient[filterClient];
+    return c ?? { vehicles: 0, vessels: 0, machines: 0, aircraft: 0 };
+  }, [filterClient, fleetCounts, fleetByClient]);
+
+  const scopedFinancial = useMemo(() => {
+    if (!hasFilters) return aggregateContractFinancials(contracts.filter((c) => c.status === 'ativo'));
+    return aggregateContractFinancials(filteredContracts);
+  }, [contracts, filteredContracts, hasFilters]);
+
+  const clientOptions = useMemo(() => {
+    const seen = new Map<string, string>();
+    contracts.forEach((c) => { if (c.clients?.razao_social) seen.set(c.client_id, c.clients.razao_social); });
+    return Array.from(seen.entries()).sort((a, b) => a[1].localeCompare(b[1]));
+  }, [contracts]);
+
+  const recentOS = useMemo(() => filteredOrders.slice(0, 8), [filteredOrders]);
+
+  const completionPct = useMemo(() => (
+    filteredOrders.length > 0
+      ? Math.round((filteredOrders.filter((o) => DONE_STATUSES.includes(o.status)).length / filteredOrders.length) * 100)
+      : 0
+  ), [filteredOrders]);
+
   const kpis = useMemo(() => {
-    const osAbertas = allOrders.filter((o) => OPEN_STATUSES.includes(o.status)).length;
-    const frotaTotal = fleetCounts.vehicles + fleetCounts.vessels + fleetCounts.machines + fleetCounts.aircraft;
-    const osFaturadas = allOrders.filter((o) => INVOICED_STATUSES.includes(o.status)).length;
-    const valorFaturado = allOrders
+    const osAbertas = filteredOrders.filter((o) => OPEN_STATUSES.includes(o.status)).length;
+    const frotaTotal = scopedFleet.vehicles + scopedFleet.vessels + scopedFleet.machines + scopedFleet.aircraft;
+    const osFaturadas = filteredOrders.filter((o) => INVOICED_STATUSES.includes(o.status)).length;
+    const valorFaturado = filteredOrders
       .filter((o) => INVOICED_STATUSES.includes(o.status))
       .reduce((s, o) => s + (o.approved_value ?? 0), 0);
 
-    const finishedWithDates = allOrders.filter((o) => o.finished_at && (o.opened_at || o.created_at));
+    const finishedWithDates = filteredOrders.filter((o) => o.finished_at && (o.opened_at || o.created_at));
     let kpi5Value = 0;
     let kpi5Format: 'number' | 'percent' = 'percent';
     let kpi5Label = 'Taxa de Conclusão';
@@ -150,21 +220,21 @@ export default function GestorDashboard() {
       kpi5Format = 'number';
       kpi5Label = 'Lead Time Médio (dias)';
     } else {
-      kpi5Value = allOrders.length > 0
-        ? (allOrders.filter((o) => DONE_STATUSES.includes(o.status)).length / allOrders.length) * 100
+      kpi5Value = filteredOrders.length > 0
+        ? (filteredOrders.filter((o) => DONE_STATUSES.includes(o.status)).length / filteredOrders.length) * 100
         : 0;
     }
 
     return {
       osAbertas,
       frotaTotal,
-      osFaturadas: osFaturadas || approvedBudgets,
-      valorFaturado: valorFaturado || globalFinancial.invoiced,
+      osFaturadas: hasFilters ? osFaturadas : (osFaturadas || approvedBudgets),
+      valorFaturado: valorFaturado > 0 ? valorFaturado : scopedFinancial.invoiced,
       kpi5Value,
       kpi5Format,
       kpi5Label,
     };
-  }, [allOrders, fleetCounts, approvedBudgets, globalFinancial.invoiced]);
+  }, [filteredOrders, scopedFleet, scopedFinancial, hasFilters, approvedBudgets]);
 
   const trendData = useMemo((): TrendPoint[] => {
     const now = new Date();
@@ -172,7 +242,7 @@ export default function GestorDashboard() {
     for (let i = 5; i >= 0; i--) {
       const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
       const label = `${MONTH_LABELS[d.getMonth()]}/${String(d.getFullYear()).slice(2)}`;
-      const inMonth = allOrders.filter((o) => {
+      const inMonth = filteredOrders.filter((o) => {
         const cd = new Date(o.created_at);
         return cd.getFullYear() === d.getFullYear() && cd.getMonth() === d.getMonth();
       });
@@ -185,11 +255,11 @@ export default function GestorDashboard() {
       });
     }
     return months;
-  }, [allOrders]);
+  }, [filteredOrders]);
 
   const osStatusDonut = useMemo(() => {
     const groups: Record<string, number> = {};
-    allOrders.forEach((o) => { groups[o.status] = (groups[o.status] ?? 0) + 1; });
+    filteredOrders.forEach((o) => { groups[o.status] = (groups[o.status] ?? 0) + 1; });
     return Object.entries(groups)
       .map(([status, value]) => ({
         label: OS_STATUS_LABELS[status] ?? status,
@@ -198,18 +268,18 @@ export default function GestorDashboard() {
       }))
       .sort((a, b) => b.value - a.value)
       .slice(0, 6);
-  }, [allOrders]);
+  }, [filteredOrders]);
 
   const fleetDonut = useMemo(() => [
-    { label: 'Veículos', value: fleetCounts.vehicles, color: '#d9ec39' },
-    { label: 'Embarcações', value: fleetCounts.vessels, color: '#00b8e1' },
-    { label: 'Máquinas', value: fleetCounts.machines, color: '#9964e5' },
-    { label: 'Aeronaves', value: fleetCounts.aircraft, color: '#89b559' },
-  ], [fleetCounts]);
+    { label: 'Veículos', value: scopedFleet.vehicles, color: '#d9ec39' },
+    { label: 'Embarcações', value: scopedFleet.vessels, color: '#00b8e1' },
+    { label: 'Máquinas', value: scopedFleet.machines, color: '#9964e5' },
+    { label: 'Aeronaves', value: scopedFleet.aircraft, color: '#89b559' },
+  ], [scopedFleet]);
 
   const credenciadoBars = useMemo((): CredenciadoBar[] => {
     const map = new Map<string, CredenciadoBar>();
-    allOrders.forEach((o) => {
+    filteredOrders.forEach((o) => {
       const name = o.credenciados?.razao_social ?? 'Sem credenciado';
       const cur = map.get(name) ?? { name, count: 0, value: 0 };
       cur.count += 1;
@@ -217,11 +287,11 @@ export default function GestorDashboard() {
       map.set(name, cur);
     });
     return Array.from(map.values());
-  }, [allOrders]);
+  }, [filteredOrders]);
 
   const topClients = useMemo(() => {
     const map = new Map<string, { name: string; count: number; value: number }>();
-    allOrders.forEach((o) => {
+    filteredOrders.forEach((o) => {
       const name = o.clients?.razao_social ?? '—';
       const cur = map.get(name) ?? { name, count: 0, value: 0 };
       cur.count += 1;
@@ -229,7 +299,7 @@ export default function GestorDashboard() {
       map.set(name, cur);
     });
     return Array.from(map.values()).sort((a, b) => b.value - a.value).slice(0, 5);
-  }, [allOrders]);
+  }, [filteredOrders]);
 
   const panelMotion = reduced
     ? {}
@@ -253,11 +323,16 @@ export default function GestorDashboard() {
             <span className="text-[11px] uppercase tracking-[0.2em] text-brass-500 font-medium">Torre de Controle</span>
           </div>
           <h1 className="page-title text-glow-lime">Dashboard Operacional</h1>
-          <p className="page-subtitle">Visão em tempo real da frota, OS e financeiro contratual</p>
+          <p className="page-subtitle">
+            Visão em tempo real da frota, OS e financeiro contratual
+            {hasFilters && (
+              <span className="ml-2 text-brass-500">· filtros ativos</span>
+            )}
+          </p>
         </div>
         <div className="flex gap-3 flex-wrap items-end">
           <div className="min-w-[140px]">
-            <label className="text-[10px] uppercase tracking-wider text-steel-400 mb-1 block">Contrato</label>
+            <label className="text-[10px] uppercase tracking-wider text-steel-400 mb-1 block">Status contrato</label>
             <select value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)} className="form-select text-sm py-2">
               <option value="all">Todos status</option>
               {Object.entries(CONTRACT_STATUS_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
@@ -312,7 +387,7 @@ export default function GestorDashboard() {
           <div className="flex items-center justify-around gap-4">
             <DonutChart
               data={osStatusDonut}
-              centerValue={`${allOrders.length > 0 ? Math.round((allOrders.filter((o) => DONE_STATUSES.includes(o.status)).length / allOrders.length) * 100) : 0}%`}
+              centerValue={`${completionPct}%`}
               centerLabel="Concluídas"
             />
           </div>
@@ -379,7 +454,7 @@ export default function GestorDashboard() {
             </div>
           </div>
 
-          {viewMode === 'global' && <FinancialWaterfall data={globalFinancial} compact />}
+          {viewMode === 'global' && <FinancialWaterfall data={scopedFinancial} compact hideTitle bare />}
 
           {viewMode === 'individual' && (
             <div className="space-y-3">
