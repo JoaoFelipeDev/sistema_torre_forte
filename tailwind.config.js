@@ -4,40 +4,60 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        sans: ['Inter', 'system-ui', 'sans-serif'],
-        display: ['Archivo', 'system-ui', 'sans-serif'],
+        sans: ['"DM Sans"', 'system-ui', 'sans-serif'],
+        display: ['"Space Grotesk"', 'system-ui', 'sans-serif'],
         mono: ['JetBrains Mono', 'ui-monospace', 'monospace'],
       },
       colors: {
         navy: {
-          950: '#0B1521',
-          900: '#0f2035',
-          800: '#162d4a',
+          950: '#0b0d11',
+          900: '#16181d',
+          800: '#1b1e23',
         },
         steel: {
-          600: '#4A5A68',
-          500: '#5c6d7b',
-          400: '#7a8996',
+          600: '#5a6068',
+          500: '#727880',
+          400: '#999fa7',
         },
         fog: {
-          100: '#EDF1F4',
-          200: '#dde4ea',
+          100: '#eff2f5',
+          200: '#c8ced6',
         },
         brass: {
-          500: '#C08A3E',
-          400: '#d4a05a',
-          300: '#e8bc7a',
+          500: '#d9ec39',
+          400: '#c5e030',
+          300: '#e8f56a',
+        },
+        lime: {
+          500: '#d9ec39',
+          400: '#c5e030',
+          300: '#e8f56a',
+        },
+        surface: {
+          DEFAULT: '#1b1e23',
+          raised: '#23272c',
+        },
+        accent: {
+          purple: '#9964e5',
         },
         signal: {
-          red: { 600: '#C23B3B' },
-          green: { 600: '#2E7D5B' },
+          red: { 600: '#e64343' },
+          green: { 600: '#7cb87a' },
+        },
+        chart: {
+          1: '#d9ec39',
+          2: '#89b559',
+          3: '#4c8141',
+          4: '#9964e5',
+          5: '#00b8e1',
         },
       },
       borderRadius: {
-        panel: '0.625rem',
+        panel: '0.75rem',
       },
       boxShadow: {
-        panel: '0 1px 3px 0 rgb(11 21 33 / 0.06)',
+        panel: '0 4px 24px rgb(0 0 0 / 0.35)',
+        glow: '0 0 20px rgb(217 236 57 / 0.15)',
       },
     },
   },

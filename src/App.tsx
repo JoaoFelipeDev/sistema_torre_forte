@@ -4,6 +4,8 @@ import LoginPage from './pages/LoginPage';
 import InstitutionalPage from './pages/InstitutionalPage';
 import Layout from './components/Layout';
 import { Loader2 } from 'lucide-react';
+import { Toaster } from './components/ui/sonner';
+import { ConfirmProvider } from './components/ConfirmDialog';
 
 // Gestor pages
 import GestorDashboard from './pages/gestor/GestorDashboard';
@@ -39,7 +41,7 @@ function AppContent() {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-fog-100">
+      <div className="min-h-screen flex items-center justify-center bg-navy-950">
         <div className="flex flex-col items-center gap-3">
           <Loader2 size={32} className="animate-spin text-brass-500" />
           <p className="text-steel-600 text-sm font-display">Carregando Torre Forte...</p>
@@ -103,7 +105,7 @@ function AppContent() {
       }
     }
 
-    return <div className="p-6 text-gray-500">Perfil não reconhecido.</div>;
+    return <div className="p-6 text-steel-400">Perfil não reconhecido.</div>;
   }
 
   return (
@@ -116,7 +118,10 @@ function AppContent() {
 export default function App() {
   return (
     <AuthProvider>
-      <AppContent />
+      <ConfirmProvider>
+        <AppContent />
+        <Toaster />
+      </ConfirmProvider>
     </AuthProvider>
   );
 }

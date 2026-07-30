@@ -112,7 +112,7 @@ export default function BudgetApprovalModal({
               {/* Diagnóstico */}
               <div className="panel p-4">
                 <h4 className="text-xs font-display uppercase tracking-wide text-steel-600 mb-3">Diagnóstico</h4>
-                <p className="text-sm font-medium text-navy-950 mb-2">{serviceOrder?.title ?? '-'}</p>
+                <p className="text-sm font-medium text-fog-100 mb-2">{serviceOrder?.title ?? '-'}</p>
                 <p className="text-sm text-steel-600 whitespace-pre-wrap">
                   {serviceOrder?.diagnosis || serviceOrder?.description || 'Sem diagnóstico registrado.'}
                 </p>
@@ -129,18 +129,18 @@ export default function BudgetApprovalModal({
                       <th className="text-right py-1.5 text-steel-600">Total</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-steel-600/5">
+                  <tbody>
                     {items.map((item) => (
                       <tr key={item.id}>
                         <td className="py-1.5 text-steel-600">{ITEM_TYPE_LABELS[item.item_type]}</td>
-                        <td className="py-1.5 text-navy-950">{item.description}</td>
+                        <td className="py-1.5 text-fog-100">{item.description}</td>
                         <td className="py-1.5 text-right font-mono">{formatCurrency(item.total_price)}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
                 <div className="mt-3 pt-3 border-t border-steel-600/10 flex justify-between items-center">
-                  <span className="text-sm font-medium text-navy-950">Total do orçamento</span>
+                  <span className="text-sm font-medium text-fog-100">Total do orçamento</span>
                   <AnimatedCurrency value={budget.total_value} className="text-base font-bold text-brass-500" />
                 </div>
               </div>
@@ -150,7 +150,7 @@ export default function BudgetApprovalModal({
               <div className="panel p-4 grid grid-cols-3 gap-4 text-center">
                 <div>
                   <p className="text-[10px] uppercase text-steel-600">Saldo atual</p>
-                  <AnimatedCurrency value={financials.availableBalance} className="text-sm font-bold text-navy-950" />
+                  <AnimatedCurrency value={financials.availableBalance} className="text-sm font-bold text-fog-100" />
                 </div>
                 <div>
                   <p className="text-[10px] uppercase text-steel-600">Valor do orçamento</p>
@@ -211,9 +211,9 @@ export default function BudgetApprovalModal({
             <div className="w-14 h-14 mx-auto bg-signal-green-600/10 rounded-full flex items-center justify-center">
               <CheckCircle size={28} className="text-signal-green-600" />
             </div>
-            <h3 className="text-lg font-display font-semibold text-navy-950">{confirmApproveLabel}</h3>
+            <h3 className="text-lg font-display font-semibold text-fog-100">{confirmApproveLabel}</h3>
             <p className="text-sm text-steel-600 max-w-sm mx-auto">
-              O valor de <strong className="font-mono text-navy-950">{formatCurrency(budget.total_value)}</strong> será
+              O valor de <strong className="font-mono text-fog-100">{formatCurrency(budget.total_value)}</strong> será
               empenhado do saldo do seu contrato. Esta ação seleciona esta proposta e recusa as demais.
             </p>
             {error && <p className="text-sm text-signal-red-600 bg-signal-red-600/5 px-3 py-2 rounded-lg">{error}</p>}
@@ -234,12 +234,12 @@ export default function BudgetApprovalModal({
             exit={{ opacity: 0 }}
             className="space-y-4 py-2"
           >
-            <h3 className="text-lg font-display font-semibold text-navy-950">
+            <h3 className="text-lg font-display font-semibold text-fog-100">
               {rejectOnly && budget.status === 'aprovado' ? 'Confirmar reprovação e estorno' : 'Reprovar orçamento'}
             </h3>
             {rejectOnly && budget.status === 'aprovado' && (
               <p className="text-sm text-steel-600">
-                O valor empenhado de <strong className="font-mono text-navy-950">{formatCurrency(budget.total_value)}</strong>{' '}
+                O valor empenhado de <strong className="font-mono text-fog-100">{formatCurrency(budget.total_value)}</strong>{' '}
                 será devolvido ao saldo do contrato.
               </p>
             )}

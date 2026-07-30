@@ -327,7 +327,7 @@ export default function BudgetsPage() {
 
       <div className="card p-4 flex gap-3">
         <div className="relative flex-1">
-          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-steel-500" />
           <input value={search} onChange={(e) => setSearch(e.target.value)} className="form-input pl-9" placeholder="Buscar por OS ou credenciado..." />
         </div>
         <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="form-select w-52">
@@ -340,38 +340,38 @@ export default function BudgetsPage() {
         {loading ? (
           <div className="flex items-center justify-center py-16"><Loader2 size={24} className="animate-spin text-brass-500" /></div>
         ) : (
-          <table className="w-full text-sm">
+          <table className="w-full text-sm table-divider">
             <thead>
-              <tr className="bg-gray-50 border-b border-gray-100">
-                <th className="text-left px-5 py-3 text-xs font-semibold text-gray-500 uppercase">OS</th>
-                <th className="text-left px-5 py-3 text-xs font-semibold text-gray-500 uppercase">Credenciado</th>
-                <th className="text-left px-5 py-3 text-xs font-semibold text-gray-500 uppercase">Status</th>
-                <th className="text-left px-5 py-3 text-xs font-semibold text-gray-500 uppercase">Data</th>
-                <th className="text-right px-5 py-3 text-xs font-semibold text-gray-500 uppercase">Peças</th>
-                <th className="text-right px-5 py-3 text-xs font-semibold text-gray-500 uppercase">Serviços</th>
-                <th className="text-right px-5 py-3 text-xs font-semibold text-gray-500 uppercase">M.O.</th>
-                <th className="text-right px-5 py-3 text-xs font-semibold text-gray-500 uppercase">Total</th>
+              <tr className="bg-navy-800/50 border-b border-steel-600/20">
+                <th className="text-left px-5 py-3 text-xs font-semibold text-steel-400 uppercase">OS</th>
+                <th className="text-left px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Credenciado</th>
+                <th className="text-left px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Status</th>
+                <th className="text-left px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Data</th>
+                <th className="text-right px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Peças</th>
+                <th className="text-right px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Serviços</th>
+                <th className="text-right px-5 py-3 text-xs font-semibold text-steel-400 uppercase">M.O.</th>
+                <th className="text-right px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Total</th>
                 <th className="px-5 py-3" />
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-50">
+            <tbody>
               {filtered.length === 0 ? (
-                <tr><td colSpan={9} className="px-5 py-10 text-center text-gray-400">Nenhum orçamento encontrado.</td></tr>
+                <tr><td colSpan={9} className="px-5 py-10 text-center text-steel-500">Nenhum orçamento encontrado.</td></tr>
               ) : (
                 filtered.map((b) => (
                   <tr key={b.id} className="table-row-hover">
-                    <td className="px-5 py-3 font-mono text-xs text-blue-700 font-semibold">{b.service_orders?.os_number ?? '-'}</td>
-                    <td className="px-5 py-3 text-gray-700">{b.credenciados?.razao_social ?? '-'}</td>
+                    <td className="px-5 py-3 font-mono text-xs text-cyan-300 font-semibold">{b.service_orders?.os_number ?? '-'}</td>
+                    <td className="px-5 py-3 text-fog-200">{b.credenciados?.razao_social ?? '-'}</td>
                     <td className="px-5 py-3">
                       <span className={`badge ${BUDGET_STATUS_COLORS[b.status]}`}>{BUDGET_STATUS_LABELS[b.status]}</span>
                     </td>
-                    <td className="px-5 py-3 text-gray-600 text-xs">{formatDate(b.submitted_at)}</td>
-                    <td className="px-5 py-3 text-right text-gray-700">{formatCurrency(b.total_parts)}</td>
-                    <td className="px-5 py-3 text-right text-gray-700">{formatCurrency(b.total_services)}</td>
-                    <td className="px-5 py-3 text-right text-gray-700">{formatCurrency(b.total_labor)}</td>
-                    <td className="px-5 py-3 text-right font-bold text-gray-900">{formatCurrency(b.total_value)}</td>
+                    <td className="px-5 py-3 text-steel-400 text-xs">{formatDate(b.submitted_at)}</td>
+                    <td className="px-5 py-3 text-right text-fog-200">{formatCurrency(b.total_parts)}</td>
+                    <td className="px-5 py-3 text-right text-fog-200">{formatCurrency(b.total_services)}</td>
+                    <td className="px-5 py-3 text-right text-fog-200">{formatCurrency(b.total_labor)}</td>
+                    <td className="px-5 py-3 text-right font-bold text-fog-100">{formatCurrency(b.total_value)}</td>
                     <td className="px-5 py-3">
-                      <button onClick={() => openDetail(b)} className="text-xs px-2 py-1 rounded border border-gray-200 text-gray-600 hover:border-blue-300 hover:text-blue-600 transition-colors">Ver</button>
+                      <button onClick={() => openDetail(b)} className="text-xs px-2 py-1 rounded border border-steel-600/25 text-steel-400 hover:border-brass-500/40 hover:text-brass-500 transition-colors">Ver</button>
                     </td>
                   </tr>
                 ))
@@ -385,7 +385,7 @@ export default function BudgetsPage() {
       <Modal open={modalOpen} onClose={() => setModalOpen(false)} title="Novo Orçamento" size="xl">
         <div className="space-y-5">
           {isCredenciado && !profile?.credenciado_id && (
-            <div className="bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 text-sm text-amber-800">
+            <div className="bg-amber-500/10 border border-amber-500/25 rounded-lg px-3 py-2 text-sm text-amber-200">
               Seu usuário não está vinculado a um credenciado. Peça ao gestor para vincular seu perfil em Credenciados.
             </div>
           )}
@@ -405,7 +405,7 @@ export default function BudgetsPage() {
                 ))}
               </select>
               {serviceOrders.length === 0 && (
-                <p className="text-xs text-amber-700 mt-1.5 leading-relaxed">
+                <p className="text-xs text-amber-300 mt-1.5 leading-relaxed">
                   {isCredenciado
                     ? 'Nenhuma OS sua está em "Aguardando Orçamento". Acesse Solicitações ou peça ao gestor para atualizar o status da OS.'
                     : 'Nenhuma OS disponível. Crie uma OS e coloque-a em "Aguardando Orçamento" antes de registrar o orçamento.'}
@@ -418,7 +418,7 @@ export default function BudgetsPage() {
                 <input
                   readOnly
                   value={credenciados.find((c) => c.id === profile?.credenciado_id)?.razao_social ?? '—'}
-                  className="form-input bg-gray-50"
+                  className="form-input bg-navy-800/50"
                 />
               ) : (
                 <select
@@ -435,12 +435,12 @@ export default function BudgetsPage() {
 
           <div>
             <div className="flex items-center justify-between mb-3">
-              <p className="text-sm font-semibold text-gray-700">Itens do Orçamento</p>
+              <p className="text-sm font-semibold text-fog-200">Itens do Orçamento</p>
               <button onClick={addItem} className="btn-secondary text-xs py-1.5">+ Adicionar Item</button>
             </div>
             <div className="space-y-2">
               {items.map((item, idx) => (
-                <div key={idx} className="grid grid-cols-12 gap-2 items-center bg-gray-50 rounded-lg p-3">
+                <div key={idx} className="grid grid-cols-12 gap-2 items-center bg-navy-800/50 rounded-lg p-3">
                   <div className="col-span-2">
                     <select value={item.item_type} onChange={(e) => updateItem(idx, 'item_type', e.target.value)} className="form-select text-xs py-2">
                       <option value="peca">Peça</option>
@@ -469,7 +469,7 @@ export default function BudgetsPage() {
             </div>
           </div>
 
-          <div className="bg-blue-50 rounded-xl p-4 grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
+          <div className="bg-chart-5/10 rounded-xl p-4 grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
             {[
               { label: 'Peças', value: totalParts },
               { label: 'Serviços', value: totalServices },
@@ -477,8 +477,8 @@ export default function BudgetsPage() {
               { label: 'Total', value: grandTotal },
             ].map((s) => (
               <div key={s.label}>
-                <p className="text-xs text-blue-600 mb-0.5">{s.label}</p>
-                <p className={`font-bold ${s.label === 'Total' ? 'text-blue-800 text-base' : 'text-blue-700'}`}>{formatCurrency(s.value)}</p>
+                <p className="text-xs text-brass-500 mb-0.5">{s.label}</p>
+                <p className={`font-bold ${s.label === 'Total' ? 'text-cyan-200 text-base' : 'text-cyan-300'}`}>{formatCurrency(s.value)}</p>
               </div>
             ))}
           </div>
@@ -488,7 +488,7 @@ export default function BudgetsPage() {
             <textarea value={form.notes} onChange={(e) => setForm((p) => ({ ...p, notes: e.target.value }))} className="form-input min-h-[70px] resize-none" />
           </div>
 
-          {error && <p className="text-red-600 text-sm bg-red-50 px-3 py-2 rounded-lg">{error}</p>}
+          {error && <p className="form-error">{error}</p>}
           <div className="flex justify-end gap-3 pt-2">
             <button onClick={() => setModalOpen(false)} className="btn-secondary">Cancelar</button>
             <button onClick={handleSave} disabled={saving} className="btn-primary">
@@ -504,40 +504,40 @@ export default function BudgetsPage() {
           <div className="space-y-4">
             <div className="flex items-center gap-2">
               <span className={`badge ${BUDGET_STATUS_COLORS[selectedBudget.status]}`}>{BUDGET_STATUS_LABELS[selectedBudget.status]}</span>
-              <span className="text-sm text-gray-500">OS: <span className="font-mono font-semibold text-blue-700">{selectedBudget.service_orders?.os_number}</span></span>
+              <span className="text-sm text-steel-400">OS: <span className="font-mono font-semibold text-cyan-300">{selectedBudget.service_orders?.os_number}</span></span>
             </div>
 
             <div className="grid grid-cols-2 gap-3 text-sm">
-              <div className="bg-gray-50 rounded-lg p-3">
-                <p className="text-gray-500 text-xs mb-1">Credenciado</p>
+              <div className="bg-navy-800/50 rounded-lg p-3">
+                <p className="text-steel-400 text-xs mb-1">Credenciado</p>
                 <p className="font-medium">{selectedBudget.credenciados?.razao_social}</p>
               </div>
-              <div className="bg-gray-50 rounded-lg p-3">
-                <p className="text-gray-500 text-xs mb-1">Data de Envio</p>
+              <div className="bg-navy-800/50 rounded-lg p-3">
+                <p className="text-steel-400 text-xs mb-1">Data de Envio</p>
                 <p className="font-medium">{formatDate(selectedBudget.submitted_at)}</p>
               </div>
             </div>
 
             {budgetItems.length > 0 && (
               <div>
-                <p className="text-xs font-semibold text-gray-500 uppercase mb-2">Itens</p>
+                <p className="text-xs font-semibold text-steel-400 uppercase mb-2">Itens</p>
                 <table className="w-full text-xs">
                   <thead>
-                    <tr className="bg-gray-50 border-b border-gray-100">
-                      <th className="text-left px-3 py-2 font-semibold text-gray-500">Tipo</th>
-                      <th className="text-left px-3 py-2 font-semibold text-gray-500">Descrição</th>
-                      <th className="text-right px-3 py-2 font-semibold text-gray-500">Qtd</th>
-                      <th className="text-right px-3 py-2 font-semibold text-gray-500">Unit.</th>
-                      <th className="text-right px-3 py-2 font-semibold text-gray-500">Total</th>
+                    <tr className="bg-navy-800/50 border-b border-steel-600/20">
+                      <th className="text-left px-3 py-2 font-semibold text-steel-400">Tipo</th>
+                      <th className="text-left px-3 py-2 font-semibold text-steel-400">Descrição</th>
+                      <th className="text-right px-3 py-2 font-semibold text-steel-400">Qtd</th>
+                      <th className="text-right px-3 py-2 font-semibold text-steel-400">Unit.</th>
+                      <th className="text-right px-3 py-2 font-semibold text-steel-400">Total</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-gray-50">
+                  <tbody>
                     {budgetItems.map((item) => (
                       <tr key={item.id}>
-                        <td className="px-3 py-2 text-gray-600">{ITEM_TYPE_LABELS[item.item_type]}</td>
-                        <td className="px-3 py-2 text-gray-800">{item.description}</td>
-                        <td className="px-3 py-2 text-right text-gray-600">{item.quantity}</td>
-                        <td className="px-3 py-2 text-right text-gray-600">{formatCurrency(item.unit_price)}</td>
+                        <td className="px-3 py-2 text-steel-400">{ITEM_TYPE_LABELS[item.item_type]}</td>
+                        <td className="px-3 py-2 text-fog-200">{item.description}</td>
+                        <td className="px-3 py-2 text-right text-steel-400">{item.quantity}</td>
+                        <td className="px-3 py-2 text-right text-steel-400">{formatCurrency(item.unit_price)}</td>
                         <td className="px-3 py-2 text-right font-semibold">{formatCurrency(item.total_price)}</td>
                       </tr>
                     ))}
@@ -546,7 +546,7 @@ export default function BudgetsPage() {
               </div>
             )}
 
-            <div className="bg-blue-50 rounded-xl p-4 grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
+            <div className="bg-chart-5/10 rounded-xl p-4 grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
               {[
                 { label: 'Peças', value: selectedBudget.total_parts },
                 { label: 'Serviços', value: selectedBudget.total_services },
@@ -554,21 +554,21 @@ export default function BudgetsPage() {
                 { label: 'Total', value: selectedBudget.total_value },
               ].map((s) => (
                 <div key={s.label}>
-                  <p className="text-xs text-blue-600 mb-0.5">{s.label}</p>
-                  <p className={`font-bold ${s.label === 'Total' ? 'text-blue-800 text-base' : 'text-blue-700'}`}>{formatCurrency(s.value)}</p>
+                  <p className="text-xs text-brass-500 mb-0.5">{s.label}</p>
+                  <p className={`font-bold ${s.label === 'Total' ? 'text-cyan-200 text-base' : 'text-cyan-300'}`}>{formatCurrency(s.value)}</p>
                 </div>
               ))}
             </div>
 
             {selectedBudget.rejection_reason && (
-              <div className="bg-red-50 rounded-lg p-3">
+              <div className="bg-signal-red-600/10 rounded-lg p-3">
                 <p className="text-xs font-semibold text-red-600 mb-1">Motivo da Reprovação</p>
-                <p className="text-sm text-red-700">{selectedBudget.rejection_reason}</p>
+                <p className="text-sm text-red-400">{selectedBudget.rejection_reason}</p>
               </div>
             )}
 
             {isGestor && selectedBudget.status === 'pendente' && (
-              <p className="text-sm text-amber-700 bg-amber-50 rounded-lg px-3 py-2">
+              <p className="text-sm text-amber-300 bg-amber-500/10 rounded-lg px-3 py-2">
                 Proposta pendente — aguardando o cliente escolher. Após a escolha, você libera a execução com prazo.
               </p>
             )}

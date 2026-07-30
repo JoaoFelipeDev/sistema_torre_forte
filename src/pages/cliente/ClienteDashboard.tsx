@@ -122,7 +122,7 @@ export default function ClienteDashboard() {
           <div key={i} className="panel p-4 flex items-center gap-3">
             <div className={`w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 ${s.color}`}>{s.icon}</div>
             <div>
-              <p className="text-2xl font-mono font-bold text-navy-950">{s.value}</p>
+              <p className="text-2xl font-mono font-bold text-fog-100">{s.value}</p>
               <p className="text-xs text-steel-600">{s.label}</p>
             </div>
           </div>
@@ -136,7 +136,7 @@ export default function ClienteDashboard() {
               <div className="px-5 py-4 border-b border-steel-600/10 flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <Car size={16} className="text-brass-500" />
-                  <h3 className="text-sm font-display font-semibold text-navy-950">Frota de Veículos</h3>
+                  <h3 className="text-sm font-display font-semibold text-fog-100">Frota de Veículos</h3>
                 </div>
                 <span className="text-xs text-steel-600">{vehicles.length} total</span>
               </div>
@@ -144,7 +144,7 @@ export default function ClienteDashboard() {
                 {vehicles.slice(0, 6).map((v) => (
                   <div key={v.id} className="px-5 py-3 flex items-center justify-between">
                     <div>
-                      <p className="font-mono font-semibold text-navy-950 text-sm">{v.plate}</p>
+                      <p className="font-mono font-semibold text-fog-100 text-sm">{v.plate}</p>
                       <p className="text-xs text-steel-600">{v.brand} {v.model} · {v.year}</p>
                     </div>
                     <span className={`badge ${v.status === 'ativo' ? 'bg-signal-green-600/10 text-signal-green-600' : 'bg-steel-600/10 text-steel-600'}`}>
@@ -160,14 +160,14 @@ export default function ClienteDashboard() {
               <div className="px-5 py-4 border-b border-steel-600/10 flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <Anchor size={16} className="text-steel-600" />
-                  <h3 className="text-sm font-display font-semibold text-navy-950">Embarcações</h3>
+                  <h3 className="text-sm font-display font-semibold text-fog-100">Embarcações</h3>
                 </div>
               </div>
               <div className="divide-y divide-steel-600/5">
                 {vessels.slice(0, 6).map((v) => (
                   <div key={v.id} className="px-5 py-3 flex items-center justify-between">
                     <div>
-                      <p className="font-semibold text-navy-950 text-sm">{v.name}</p>
+                      <p className="font-semibold text-fog-100 text-sm">{v.name}</p>
                       <p className="text-xs text-steel-600">{v.vessel_type} · {v.hour_meter}h</p>
                     </div>
                   </div>
@@ -180,13 +180,13 @@ export default function ClienteDashboard() {
 
       <div className="panel overflow-hidden">
         <div className="px-5 py-4 border-b border-steel-600/10 flex items-center justify-between">
-          <h3 className="text-sm font-display font-semibold text-navy-950">Ordens de Serviço</h3>
+          <h3 className="text-sm font-display font-semibold text-fog-100">Ordens de Serviço</h3>
           <span className="text-xs text-steel-600">{orders.length} total</span>
         </div>
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="w-full text-sm table-divider">
             <thead>
-              <tr className="bg-fog-100 border-b border-steel-600/10">
+              <tr className="bg-navy-800 border-b border-steel-600/10">
                 <th className="text-left px-5 py-3 text-xs font-semibold text-steel-600 uppercase">OS</th>
                 <th className="text-left px-5 py-3 text-xs font-semibold text-steel-600 uppercase">Serviço</th>
                 <th className="text-left px-5 py-3 text-xs font-semibold text-steel-600 uppercase">Status</th>
@@ -194,19 +194,19 @@ export default function ClienteDashboard() {
                 <th className="text-right px-5 py-3 text-xs font-semibold text-steel-600 uppercase">Valor</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-steel-600/5">
+            <tbody>
               {orders.length === 0 ? (
                 <tr><td colSpan={5} className="px-5 py-10 text-center text-steel-600">Nenhuma ordem de serviço. Abra a primeira solicitação.</td></tr>
               ) : (
                 orders.slice(0, 10).map((o) => (
                   <tr key={o.id} className="table-row-hover">
                     <td className="px-5 py-3 font-mono text-xs text-brass-500 font-semibold">{o.os_number}</td>
-                    <td className="px-5 py-3 font-medium text-navy-950 max-w-xs truncate">{o.title}</td>
+                    <td className="px-5 py-3 font-medium text-fog-100 max-w-xs truncate">{o.title}</td>
                     <td className="px-5 py-3">
                       <span className={`badge ${OS_STATUS_COLORS[o.status]}`}>{OS_STATUS_LABELS[o.status]}</span>
                     </td>
                     <td className="px-5 py-3 text-steel-600 text-xs">{formatDate(o.opened_at)}</td>
-                    <td className="px-5 py-3 text-right font-mono font-medium text-navy-950">
+                    <td className="px-5 py-3 text-right font-mono font-medium text-fog-100">
                       {(o.approved_value ?? 0) > 0 ? formatCurrency(o.approved_value) : '-'}
                     </td>
                   </tr>

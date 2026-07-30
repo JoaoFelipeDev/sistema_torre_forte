@@ -363,8 +363,8 @@ export default function ServiceOrdersPage() {
     <div className="p-6 space-y-5">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">{isCliente ? 'Meus Chamados' : 'Ordens de Serviço'}</h1>
-          <p className="text-gray-500 text-sm mt-0.5">
+          <h1 className="text-2xl font-bold text-fog-100">{isCliente ? 'Meus Chamados' : 'Ordens de Serviço'}</h1>
+          <p className="text-steel-400 text-sm mt-0.5">
             {isCliente ? 'Abra chamados e acompanhe o andamento das manutenções' : 'Gestão das ordens de manutenção'}
           </p>
         </div>
@@ -382,7 +382,7 @@ export default function ServiceOrdersPage() {
 
       <div className="card p-4 flex gap-3">
         <div className="relative flex-1">
-          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-steel-500" />
           <input value={search} onChange={(e) => setSearch(e.target.value)} className="form-input pl-9" placeholder="Buscar por OS, título ou cliente..." />
         </div>
         <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="form-select w-52">
@@ -393,47 +393,47 @@ export default function ServiceOrdersPage() {
 
       <div className="card overflow-hidden">
         {loading ? (
-          <div className="flex items-center justify-center py-16"><Loader2 size={24} className="animate-spin text-blue-600" /></div>
+          <div className="flex items-center justify-center py-16"><Loader2 size={24} className="animate-spin text-brass-500" /></div>
         ) : (
-          <table className="w-full text-sm">
+          <table className="w-full text-sm table-divider">
             <thead>
-              <tr className="bg-gray-50 border-b border-gray-100">
-                <th className="text-left px-5 py-3 text-xs font-semibold text-gray-500 uppercase">OS</th>
-                <th className="text-left px-5 py-3 text-xs font-semibold text-gray-500 uppercase">Título</th>
-                <th className="text-left px-5 py-3 text-xs font-semibold text-gray-500 uppercase">Cliente</th>
-                <th className="text-left px-5 py-3 text-xs font-semibold text-gray-500 uppercase">Tipo</th>
-                <th className="text-left px-5 py-3 text-xs font-semibold text-gray-500 uppercase">Status</th>
-                <th className="text-left px-5 py-3 text-xs font-semibold text-gray-500 uppercase">Abertura</th>
-                <th className="text-right px-5 py-3 text-xs font-semibold text-gray-500 uppercase">Valor</th>
+              <tr className="bg-navy-800/50 border-b border-steel-600/20">
+                <th className="text-left px-5 py-3 text-xs font-semibold text-steel-400 uppercase">OS</th>
+                <th className="text-left px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Título</th>
+                <th className="text-left px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Cliente</th>
+                <th className="text-left px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Tipo</th>
+                <th className="text-left px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Status</th>
+                <th className="text-left px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Abertura</th>
+                <th className="text-right px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Valor</th>
                 <th className="px-5 py-3" />
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-50">
+            <tbody>
               {filtered.length === 0 ? (
-                <tr><td colSpan={8} className="px-5 py-10 text-center text-gray-400">{search || statusFilter ? 'Nenhuma OS encontrada.' : 'Nenhuma ordem de serviço cadastrada.'}</td></tr>
+                <tr><td colSpan={8} className="px-5 py-10 text-center text-steel-500">{search || statusFilter ? 'Nenhuma OS encontrada.' : 'Nenhuma ordem de serviço cadastrada.'}</td></tr>
               ) : (
                 filtered.map((o) => (
                   <tr key={o.id} className="table-row-hover">
-                    <td className="px-5 py-3 font-mono text-xs text-blue-700 font-semibold">{o.os_number}</td>
-                    <td className="px-5 py-3 font-medium text-gray-900 max-w-xs truncate">{o.title}</td>
-                    <td className="px-5 py-3 text-gray-600">{o.clients?.razao_social ?? '-'}</td>
+                    <td className="px-5 py-3 font-mono text-xs text-cyan-300 font-semibold">{o.os_number}</td>
+                    <td className="px-5 py-3 font-medium text-fog-100 max-w-xs truncate">{o.title}</td>
+                    <td className="px-5 py-3 text-steel-400">{o.clients?.razao_social ?? '-'}</td>
                     <td className="px-5 py-3">
-                      <span className={`badge ${o.maintenance_type === 'preventiva' ? 'bg-blue-50 text-blue-700' : 'bg-amber-50 text-amber-700'}`}>
+                      <span className={`badge ${o.maintenance_type === 'preventiva' ? 'bg-chart-5/10 text-cyan-300' : 'bg-amber-500/10 text-amber-300'}`}>
                         {o.maintenance_type === 'preventiva' ? 'Preventiva' : 'Corretiva'}
                       </span>
                     </td>
                     <td className="px-5 py-3">
-                      <span className={`badge ${OS_STATUS_COLORS[o.status] ?? 'bg-gray-100 text-gray-600'}`}>{OS_STATUS_LABELS[o.status]}</span>
+                      <span className={`badge ${OS_STATUS_COLORS[o.status] ?? 'bg-navy-800 text-steel-400'}`}>{OS_STATUS_LABELS[o.status]}</span>
                     </td>
-                    <td className="px-5 py-3 text-gray-600 text-xs">{formatDate(o.opened_at)}</td>
-                    <td className="px-5 py-3 text-right font-medium text-gray-800">
+                    <td className="px-5 py-3 text-steel-400 text-xs">{formatDate(o.opened_at)}</td>
+                    <td className="px-5 py-3 text-right font-medium text-fog-200">
                       {o.approved_value > 0 ? formatCurrency(o.approved_value) : '-'}
                     </td>
                     <td className="px-5 py-3">
                       <div className="flex items-center justify-end gap-1">
-                        <button onClick={() => openDetail(o)} className="p-1.5 rounded hover:bg-gray-100 text-gray-500 hover:text-blue-600 transition-colors text-xs font-medium px-2">Ver</button>
+                        <button onClick={() => openDetail(o)} className="p-1.5 rounded hover:bg-navy-800 text-steel-400 hover:text-brass-500 transition-colors text-xs font-medium px-2">Ver</button>
                         {isGestor && (
-                          <button onClick={() => openEdit(o)} className="p-1.5 rounded hover:bg-gray-100 text-gray-500 hover:text-blue-600 transition-colors"><Edit2 size={15} /></button>
+                          <button onClick={() => openEdit(o)} className="p-1.5 rounded hover:bg-navy-800 text-steel-400 hover:text-brass-500 transition-colors"><Edit2 size={15} /></button>
                         )}
                       </div>
                     </td>
@@ -456,7 +456,7 @@ export default function ServiceOrdersPage() {
             {isCliente ? (
               <div className="sm:col-span-2">
                 <label className="form-label">Cliente</label>
-                <input readOnly value={clientName ?? '—'} className="form-input bg-gray-50" />
+                <input readOnly value={clientName ?? '—'} className="form-input bg-navy-800/50" />
               </div>
             ) : (
               <div>
@@ -548,11 +548,11 @@ export default function ServiceOrdersPage() {
             )}
           </div>
           {isCliente && (
-            <p className="text-xs text-steel-600 bg-fog-100 rounded-lg px-3 py-2">
+            <p className="text-xs text-steel-600 bg-navy-800 rounded-lg px-3 py-2">
               Após abrir o chamado, o gestor será notificado e encaminhará a solicitação ao credenciado responsável.
             </p>
           )}
-          {error && <p className="text-red-600 text-sm bg-red-50 px-3 py-2 rounded-lg">{error}</p>}
+          {error && <p className="form-error">{error}</p>}
           <div className="flex justify-end gap-3 pt-2">
             <button onClick={() => setModalOpen(false)} className="btn-secondary">Cancelar</button>
             <button onClick={handleSave} disabled={saving} className="btn-primary">
@@ -568,81 +568,81 @@ export default function ServiceOrdersPage() {
           <div className="space-y-4">
             <div className="flex items-center gap-2 flex-wrap">
               <span className={`badge ${OS_STATUS_COLORS[selectedOS.status]}`}>{OS_STATUS_LABELS[selectedOS.status]}</span>
-              <span className={`badge ${selectedOS.maintenance_type === 'preventiva' ? 'bg-blue-50 text-blue-700' : 'bg-amber-50 text-amber-700'}`}>{selectedOS.maintenance_type === 'preventiva' ? 'Preventiva' : 'Corretiva'}</span>
-              <span className={`badge ${selectedOS.priority === 'urgente' ? 'bg-red-50 text-red-700' : selectedOS.priority === 'alta' ? 'bg-orange-50 text-orange-700' : 'bg-gray-100 text-gray-600'}`}>Prioridade: {selectedOS.priority}</span>
+              <span className={`badge ${selectedOS.maintenance_type === 'preventiva' ? 'bg-chart-5/10 text-cyan-300' : 'bg-amber-500/10 text-amber-300'}`}>{selectedOS.maintenance_type === 'preventiva' ? 'Preventiva' : 'Corretiva'}</span>
+              <span className={`badge ${selectedOS.priority === 'urgente' ? 'bg-signal-red-600/10 text-red-400' : selectedOS.priority === 'alta' ? 'bg-orange-500/15 text-orange-400' : 'bg-navy-800 text-steel-400'}`}>Prioridade: {selectedOS.priority}</span>
             </div>
 
-            <h3 className="text-lg font-semibold text-gray-900">{selectedOS.title}</h3>
+            <h3 className="text-lg font-semibold text-fog-100">{selectedOS.title}</h3>
 
             <div className="grid grid-cols-2 gap-3 text-sm">
-              <div className="bg-gray-50 rounded-lg p-3">
-                <p className="text-gray-500 text-xs mb-1">Cliente</p>
-                <p className="font-medium text-gray-900">{selectedOS.clients?.razao_social ?? '-'}</p>
+              <div className="bg-navy-800/50 rounded-lg p-3">
+                <p className="text-steel-400 text-xs mb-1">Cliente</p>
+                <p className="font-medium text-fog-100">{selectedOS.clients?.razao_social ?? '-'}</p>
               </div>
-              <div className="bg-gray-50 rounded-lg p-3">
-                <p className="text-gray-500 text-xs mb-1">Credenciado</p>
-                <p className="font-medium text-gray-900">{selectedOS.credenciados?.razao_social ?? 'Não atribuído'}</p>
+              <div className="bg-navy-800/50 rounded-lg p-3">
+                <p className="text-steel-400 text-xs mb-1">Credenciado</p>
+                <p className="font-medium text-fog-100">{selectedOS.credenciados?.razao_social ?? 'Não atribuído'}</p>
               </div>
-              <div className="bg-gray-50 rounded-lg p-3">
-                <p className="text-gray-500 text-xs mb-1">Ativo</p>
-                <p className="font-medium text-gray-900">
+              <div className="bg-navy-800/50 rounded-lg p-3">
+                <p className="text-steel-400 text-xs mb-1">Ativo</p>
+                <p className="font-medium text-fog-100">
                   {selectedOS.asset_type === 'veiculo'
                     ? (selectedOS.vehicles ? `${selectedOS.vehicles.plate} - ${selectedOS.vehicles.brand} ${selectedOS.vehicles.model}` : '-')
                     : (selectedOS.vessels?.name ?? '-')}
                 </p>
               </div>
-              <div className="bg-gray-50 rounded-lg p-3">
-                <p className="text-gray-500 text-xs mb-1">Valor Aprovado</p>
-                <p className="font-bold text-emerald-600">{selectedOS.approved_value > 0 ? formatCurrency(selectedOS.approved_value) : '-'}</p>
+              <div className="bg-navy-800/50 rounded-lg p-3">
+                <p className="text-steel-400 text-xs mb-1">Valor Aprovado</p>
+                <p className="font-bold text-emerald-400">{selectedOS.approved_value > 0 ? formatCurrency(selectedOS.approved_value) : '-'}</p>
               </div>
-              <div className="bg-gray-50 rounded-lg p-3">
-                <p className="text-gray-500 text-xs mb-1">Abertura</p>
-                <p className="font-medium text-gray-900">{formatDate(selectedOS.opened_at)}</p>
+              <div className="bg-navy-800/50 rounded-lg p-3">
+                <p className="text-steel-400 text-xs mb-1">Abertura</p>
+                <p className="font-medium text-fog-100">{formatDate(selectedOS.opened_at)}</p>
               </div>
-              <div className="bg-gray-50 rounded-lg p-3">
-                <p className="text-gray-500 text-xs mb-1">Conclusão</p>
-                <p className="font-medium text-gray-900">{formatDate(selectedOS.finished_at) ?? '-'}</p>
+              <div className="bg-navy-800/50 rounded-lg p-3">
+                <p className="text-steel-400 text-xs mb-1">Conclusão</p>
+                <p className="font-medium text-fog-100">{formatDate(selectedOS.finished_at) ?? '-'}</p>
               </div>
             </div>
 
             {selectedOS.description && (
               <div>
-                <p className="text-xs font-semibold text-gray-500 uppercase mb-1">Descrição</p>
-                <p className="text-sm text-gray-700 bg-gray-50 rounded-lg p-3">{selectedOS.description}</p>
+                <p className="text-xs font-semibold text-steel-400 uppercase mb-1">Descrição</p>
+                <p className="text-sm text-fog-200 bg-navy-800/50 rounded-lg p-3">{selectedOS.description}</p>
               </div>
             )}
 
             {selectedOS.diagnosis && (
               <div>
-                <p className="text-xs font-semibold text-gray-500 uppercase mb-1">Diagnóstico</p>
-                <p className="text-sm text-gray-700 bg-gray-50 rounded-lg p-3">{selectedOS.diagnosis}</p>
+                <p className="text-xs font-semibold text-steel-400 uppercase mb-1">Diagnóstico</p>
+                <p className="text-sm text-fog-200 bg-navy-800/50 rounded-lg p-3">{selectedOS.diagnosis}</p>
               </div>
             )}
 
             {isGestor && (
               <>
-                <div className="border-t border-gray-100 pt-4">
-                  <p className="text-xs font-semibold text-gray-500 uppercase mb-2 flex items-center gap-1">
+                <div className="border-t border-steel-600/20 pt-4">
+                  <p className="text-xs font-semibold text-steel-400 uppercase mb-2 flex items-center gap-1">
                     <MapPin size={14} /> Credenciados próximos ao cliente
                   </p>
                   {clientLocation?.city && (
-                    <p className="text-xs text-gray-500 mb-2">
+                    <p className="text-xs text-steel-400 mb-2">
                       Referência: {clientLocation.city}{clientLocation.state ? `/${clientLocation.state}` : ''}
                       {clientLocation.latitude == null && ' (cadastre lat/lng do cliente no mapa para distância exata)'}
                     </p>
                   )}
-                  <div className="max-h-48 overflow-y-auto border border-gray-200 rounded-lg p-3 space-y-2 mb-3">
+                  <div className="max-h-48 overflow-y-auto border border-steel-600/25 rounded-lg p-3 space-y-2 mb-3">
                     {sortedCredenciados.map((c) => (
                       <label key={c.id} className="flex items-center gap-2 text-sm cursor-pointer">
                         <input
                           type="checkbox"
                           checked={forwardCredenciadoIds.includes(c.id)}
                           onChange={() => toggleForwardCredenciado(c.id)}
-                          className="rounded border-gray-300"
+                          className="rounded border-steel-600/30"
                         />
                         <span className="flex-1">{c.razao_social}</span>
                         {(c.city || c.distanceKm != null) && (
-                          <span className="text-xs text-gray-400 whitespace-nowrap">
+                          <span className="text-xs text-steel-500 whitespace-nowrap">
                             {[c.city, c.state].filter(Boolean).join('/')}
                             {c.distanceKm != null && ` · ${formatDistanceKm(c.distanceKm)}`}
                           </span>
@@ -663,14 +663,14 @@ export default function ServiceOrdersPage() {
                     {forwarding ? <Loader2 size={15} className="animate-spin" /> : <Send size={15} />}
                     Direcionar cotação ({forwardCredenciadoIds.length})
                   </button>
-                  <p className="text-xs text-gray-400 mt-1.5">
+                  <p className="text-xs text-steel-500 mt-1.5">
                     Fluxo 1: selecione credenciados próximos que possam atender. Eles enviam propostas; o cliente escolhe.
                   </p>
                 </div>
 
                 {selectedOS.status === 'aguardando_liberacao' && (
-                  <div className="border-t border-gray-100 pt-4 space-y-3 bg-amber-50/50 rounded-xl p-4">
-                    <p className="text-xs font-semibold text-amber-800 uppercase">Fluxo 3 — Liberar execução</p>
+                  <div className="border-t border-steel-600/20 pt-4 space-y-3 bg-amber-500/10 rounded-xl p-4">
+                    <p className="text-xs font-semibold text-amber-200 uppercase">Fluxo 3 — Liberar execução</p>
                     <p className="text-sm text-amber-900">
                       O cliente escolheu a proposta de <strong>{selectedOS.credenciados?.razao_social ?? 'credenciado'}</strong>
                       {selectedOS.approved_value > 0 && <> ({formatCurrency(selectedOS.approved_value)})</>}.
@@ -709,7 +709,7 @@ export default function ServiceOrdersPage() {
                 )}
 
                 <div>
-                  <p className="text-xs font-semibold text-gray-500 uppercase mb-2">Atualizar Status</p>
+                  <p className="text-xs font-semibold text-steel-400 uppercase mb-2">Atualizar Status</p>
                   <div className="flex flex-wrap gap-2">
                     {(['em_analise', 'aguardando_diagnostico', 'aguardando_orcamento', 'aguardando_aprovacao', 'aguardando_liberacao', 'aprovada', 'em_execucao', 'finalizada', 'faturada', 'paga', 'cancelada'] as const).map((s) => (
                       <button
@@ -717,7 +717,7 @@ export default function ServiceOrdersPage() {
                         type="button"
                         onClick={() => updateStatus(selectedOS.id, s)}
                         disabled={selectedOS.status === s}
-                        className={`text-xs px-3 py-1.5 rounded-lg border font-medium transition-colors ${selectedOS.status === s ? 'bg-blue-600 text-white border-blue-600' : 'border-gray-200 text-gray-600 hover:border-blue-300 hover:text-blue-600'}`}
+                        className={`text-xs px-3 py-1.5 rounded-lg border font-medium transition-colors ${selectedOS.status === s ? 'bg-brass-500 text-white border-brass-500' : 'border-steel-600/25 text-steel-400 hover:border-brass-500/40 hover:text-brass-500'}`}
                       >
                         {OS_STATUS_LABELS[s]}
                       </button>

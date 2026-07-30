@@ -7,6 +7,8 @@ import ExportModal from '../../components/ExportModal';
 import { formatCurrency, formatDatetime } from '../../lib/utils';
 import type { ExportColumn, ExportSummaryItem } from '../../lib/export';
 import { notifyClientUsers } from '../../lib/notifications';
+import { useConfirm } from '../../components/ConfirmDialog';
+import { toast, getDeleteErrorMessage } from '../../lib/toast';
 
 type AssetType = 'veiculo' | 'embarcacao';
 
@@ -63,6 +65,7 @@ const EMPTY_FORM: Partial<FuelSupply> = {
 };
 
 export default function FuelSuppliesPage() {
+  const { confirm } = useConfirm();
   const [activeTab, setActiveTab] = useState<AssetType>('veiculo');
   const [supplies, setSupplies] = useState<FuelSupply[]>([]);
   const [vehicles, setVehicles] = useState<VehicleWithClient[]>([]);
@@ -216,8 +219,19 @@ export default function FuelSuppliesPage() {
   }
 
   async function handleDelete(id: string) {
-    if (!confirm('Excluir este registro de abastecimento?')) return;
-    await supabase.from('fuel_supplies').delete().eq('id', id);
+    const ok = await confirm({
+      title: 'Excluir abastecimento',
+      description: 'Deseja excluir este registro de abastecimento?',
+      confirmLabel: 'Excluir',
+      destructive: true,
+    });
+    if (!ok) return;
+    const { error } = await supabase.from('fuel_supplies').delete().eq('id', id);
+    if (error) {
+      toast.error(getDeleteErrorMessage(error, 'abastecimento'));
+      return;
+    }
+    toast.success('Abastecimento excluído.');
     loadData();
   }
 
@@ -348,8 +362,8 @@ export default function FuelSuppliesPage() {
       {/* Header */}
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Abastecimentos</h1>
-          <p className="text-gray-500 text-sm mt-0.5">Controle de combustível e consumo por equipamento</p>
+          <h1 className="text-2xl font-bold text-fog-100">Abastecimentos</h1>
+          <p className="text-steel-400 text-sm mt-0.5">Controle de combustível e consumo por equipamento</p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
           <select value={exportEquipment} onChange={(e) => setExportEquipment(e.target.value)} className="form-select w-auto text-sm">
@@ -365,13 +379,13 @@ export default function FuelSuppliesPage() {
       <div className="card p-1.5 inline-flex gap-1">
         <button
           onClick={() => setActiveTab('veiculo')}
-          className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors ${activeTab === 'veiculo' ? 'bg-blue-600 text-white' : 'text-gray-600 hover:bg-gray-100'}`}
+          className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors ${activeTab === 'veiculo' ? 'bg-brass-500 text-white' : 'text-steel-400 hover:bg-navy-800'}`}
         >
           <Car size={16} /> Veículos
         </button>
         <button
           onClick={() => setActiveTab('embarcacao')}
-          className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors ${activeTab === 'embarcacao' ? 'bg-cyan-600 text-white' : 'text-gray-600 hover:bg-gray-100'}`}
+          className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors ${activeTab === 'embarcacao' ? 'bg-cyan-600 text-white' : 'text-steel-400 hover:bg-navy-800'}`}
         >
           <Anchor size={16} /> Embarcações
         </button>
@@ -380,65 +394,65 @@ export default function FuelSuppliesPage() {
       {/* Summary cards */}
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
         <div className="card p-4">
-          <p className="text-xs text-gray-500 mb-1">Registros</p>
-          <p className="text-2xl font-bold text-gray-900">{consumptionStats.count}</p>
+          <p className="text-xs text-steel-400 mb-1">Registros</p>
+          <p className="text-2xl font-bold text-fog-100">{consumptionStats.count}</p>
         </div>
         <div className="card p-4">
-          <p className="text-xs text-gray-500 mb-1">Total Litros</p>
-          <p className="text-2xl font-bold text-blue-600">{consumptionStats.totalLiters.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</p>
+          <p className="text-xs text-steel-400 mb-1">Total Litros</p>
+          <p className="text-2xl font-bold text-brass-500">{consumptionStats.totalLiters.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</p>
         </div>
         <div className="card p-4">
-          <p className="text-xs text-gray-500 mb-1">Custo Total</p>
-          <p className="text-2xl font-bold text-gray-900">{formatCurrency(consumptionStats.totalCost)}</p>
+          <p className="text-xs text-steel-400 mb-1">Custo Total</p>
+          <p className="text-2xl font-bold text-fog-100">{formatCurrency(consumptionStats.totalCost)}</p>
         </div>
         <div className="card p-4">
-          <p className="text-xs text-gray-500 mb-1">Preço Médio/L</p>
-          <p className="text-2xl font-bold text-amber-600">{consumptionStats.avgPrice > 0 ? formatCurrency(consumptionStats.avgPrice) : '-'}</p>
+          <p className="text-xs text-steel-400 mb-1">Preço Médio/L</p>
+          <p className="text-2xl font-bold text-amber-400">{consumptionStats.avgPrice > 0 ? formatCurrency(consumptionStats.avgPrice) : '-'}</p>
         </div>
         <div className="card p-4 border-l-4 border-emerald-400">
           <div className="flex items-center gap-1 mb-1">
-            <TrendingDown size={12} className="text-emerald-600" />
-            <p className="text-xs text-gray-500">Consumo Médio ({consumptionStats.unit})</p>
+            <TrendingDown size={12} className="text-emerald-400" />
+            <p className="text-xs text-steel-400">Consumo Médio ({consumptionStats.unit})</p>
           </div>
-          <p className="text-2xl font-bold text-emerald-600">
+          <p className="text-2xl font-bold text-emerald-400">
             {consumptionStats.avgConsumption > 0
               ? consumptionStats.avgConsumption.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
               : '-'}
           </p>
-          <p className="text-xs text-gray-400 mt-0.5">calculado pelo horímetro</p>
+          <p className="text-xs text-steel-500 mt-0.5">calculado pelo horímetro</p>
         </div>
       </div>
 
       {/* Per-equipment consumption breakdown */}
       {consumptionStats.equipmentRows.some((r) => r.avgConsumption > 0) && (
         <div className="card p-4">
-          <h3 className="text-sm font-semibold text-gray-700 mb-3 flex items-center gap-2">
-            <TrendingDown size={16} className="text-emerald-600" />
+          <h3 className="text-sm font-semibold text-fog-200 mb-3 flex items-center gap-2">
+            <TrendingDown size={16} className="text-emerald-400" />
             Consumo Médio por Equipamento ({consumptionStats.unit})
           </h3>
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="w-full text-sm table-divider">
               <thead>
-                <tr className="border-b border-gray-100">
-                  <th className="text-left py-2 text-xs text-gray-500 font-semibold uppercase">Equipamento</th>
-                  <th className="text-right py-2 text-xs text-gray-500 font-semibold uppercase">Litros</th>
-                  <th className="text-right py-2 text-xs text-gray-500 font-semibold uppercase">Custo</th>
-                  <th className="text-right py-2 text-xs text-gray-500 font-semibold uppercase">Consumo Médio</th>
+                <tr className="border-b border-steel-600/20">
+                  <th className="text-left py-2 text-xs text-steel-400 font-semibold uppercase">Equipamento</th>
+                  <th className="text-right py-2 text-xs text-steel-400 font-semibold uppercase">Litros</th>
+                  <th className="text-right py-2 text-xs text-steel-400 font-semibold uppercase">Custo</th>
+                  <th className="text-right py-2 text-xs text-steel-400 font-semibold uppercase">Consumo Médio</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-50">
+              <tbody>
                 {consumptionStats.equipmentRows.map((r, i) => (
                   <tr key={i}>
-                    <td className="py-2 text-gray-800 font-medium">{r.name}</td>
-                    <td className="py-2 text-right text-gray-600">{r.liters.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</td>
-                    <td className="py-2 text-right text-gray-600">{formatCurrency(r.cost)}</td>
+                    <td className="py-2 text-fog-200 font-medium">{r.name}</td>
+                    <td className="py-2 text-right text-steel-400">{r.liters.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</td>
+                    <td className="py-2 text-right text-steel-400">{formatCurrency(r.cost)}</td>
                     <td className="py-2 text-right">
                       {r.avgConsumption > 0 ? (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-emerald-50 text-emerald-700 rounded-md font-semibold text-xs">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-emerald-500/15 text-emerald-400 rounded-md font-semibold text-xs">
                           {r.avgConsumption.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} {r.unit}
                         </span>
                       ) : (
-                        <span className="text-gray-400 text-xs">dados insuficientes</span>
+                        <span className="text-steel-500 text-xs">dados insuficientes</span>
                       )}
                     </td>
                   </tr>
@@ -452,7 +466,7 @@ export default function FuelSuppliesPage() {
       {/* Search */}
       <div className="card p-4">
         <div className="relative">
-          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-steel-500" />
           <input value={search} onChange={(e) => setSearch(e.target.value)} className="form-input pl-9" placeholder="Buscar por equipamento, motorista ou posto..." />
         </div>
       </div>
@@ -460,54 +474,54 @@ export default function FuelSuppliesPage() {
       {/* Table */}
       <div className="card overflow-hidden">
         {loading ? (
-          <div className="flex items-center justify-center py-16"><Loader2 size={24} className="animate-spin text-blue-600" /></div>
+          <div className="flex items-center justify-center py-16"><Loader2 size={24} className="animate-spin text-brass-500" /></div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="w-full text-sm table-divider">
               <thead>
-                <tr className="bg-gray-50 border-b border-gray-100">
-                  <th className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase">Data/Hora</th>
-                  <th className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase">Equipamento</th>
-                  <th className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase">Combustível</th>
-                  <th className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase">Motorista</th>
-                  <th className="text-right px-4 py-3 text-xs font-semibold text-gray-500 uppercase">Litros</th>
-                  <th className="text-right px-4 py-3 text-xs font-semibold text-gray-500 uppercase">Custo Total</th>
-                  <th className="text-right px-4 py-3 text-xs font-semibold text-gray-500 uppercase">{activeTab === 'veiculo' ? 'Km/L' : 'L/H'}</th>
-                  <th className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase">Posto</th>
+                <tr className="bg-navy-800/50 border-b border-steel-600/20">
+                  <th className="text-left px-4 py-3 text-xs font-semibold text-steel-400 uppercase">Data/Hora</th>
+                  <th className="text-left px-4 py-3 text-xs font-semibold text-steel-400 uppercase">Equipamento</th>
+                  <th className="text-left px-4 py-3 text-xs font-semibold text-steel-400 uppercase">Combustível</th>
+                  <th className="text-left px-4 py-3 text-xs font-semibold text-steel-400 uppercase">Motorista</th>
+                  <th className="text-right px-4 py-3 text-xs font-semibold text-steel-400 uppercase">Litros</th>
+                  <th className="text-right px-4 py-3 text-xs font-semibold text-steel-400 uppercase">Custo Total</th>
+                  <th className="text-right px-4 py-3 text-xs font-semibold text-steel-400 uppercase">{activeTab === 'veiculo' ? 'Km/L' : 'L/H'}</th>
+                  <th className="text-left px-4 py-3 text-xs font-semibold text-steel-400 uppercase">Posto</th>
                   <th className="px-4 py-3" />
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-50">
+              <tbody>
                 {filtered.length === 0 ? (
-                  <tr><td colSpan={9} className="px-4 py-10 text-center text-gray-400">{search ? 'Nenhum registro encontrado.' : 'Nenhum abastecimento registrado.'}</td></tr>
+                  <tr><td colSpan={9} className="px-4 py-10 text-center text-steel-500">{search ? 'Nenhum registro encontrado.' : 'Nenhum abastecimento registrado.'}</td></tr>
                 ) : (
                   filtered.map((s) => (
                     <tr key={s.id} className="table-row-hover">
-                      <td className="px-4 py-3 text-gray-600 whitespace-nowrap">{formatDatetime(s.supply_date)}</td>
+                      <td className="px-4 py-3 text-steel-400 whitespace-nowrap">{formatDatetime(s.supply_date)}</td>
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-2">
-                          <div className={`w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 ${s.asset_type === 'veiculo' ? 'bg-blue-50' : 'bg-cyan-50'}`}>
-                            {s.asset_type === 'veiculo' ? <Car size={14} className="text-blue-600" /> : <Anchor size={14} className="text-cyan-600" />}
+                          <div className={`w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 ${s.asset_type === 'veiculo' ? 'bg-chart-5/10' : 'bg-cyan-500/15'}`}>
+                            {s.asset_type === 'veiculo' ? <Car size={14} className="text-brass-500" /> : <Anchor size={14} className="text-cyan-400" />}
                           </div>
-                          <span className="font-medium text-gray-900">{s.equipment_name ?? '-'}</span>
+                          <span className="font-medium text-fog-100">{s.equipment_name ?? '-'}</span>
                         </div>
                       </td>
-                      <td className="px-4 py-3 text-gray-600 capitalize">{s.fuel_type}</td>
-                      <td className="px-4 py-3 text-gray-600">{s.driver_name ?? '-'}</td>
-                      <td className="px-4 py-3 text-right text-gray-800 font-medium">{s.liters.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</td>
-                      <td className="px-4 py-3 text-right font-semibold text-gray-900">{formatCurrency(s.total_cost)}</td>
+                      <td className="px-4 py-3 text-steel-400 capitalize">{s.fuel_type}</td>
+                      <td className="px-4 py-3 text-steel-400">{s.driver_name ?? '-'}</td>
+                      <td className="px-4 py-3 text-right text-fog-200 font-medium">{s.liters.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</td>
+                      <td className="px-4 py-3 text-right font-semibold text-fog-100">{formatCurrency(s.total_cost)}</td>
                       <td className="px-4 py-3 text-right">
                         {(s.fuel_consumption ?? 0) > 0 ? (
-                          <span className="text-emerald-700 font-semibold">
+                          <span className="text-emerald-400 font-semibold">
                             {s.fuel_consumption!.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                           </span>
-                        ) : <span className="text-gray-300">-</span>}
+                        ) : <span className="text-steel-600">-</span>}
                       </td>
-                      <td className="px-4 py-3 text-gray-600 max-w-[120px] truncate">{s.fuel_station ?? '-'}</td>
+                      <td className="px-4 py-3 text-steel-400 max-w-[120px] truncate">{s.fuel_station ?? '-'}</td>
                       <td className="px-4 py-3">
                         <div className="flex items-center justify-end gap-1">
-                          <button onClick={() => openEdit(s)} className="p-1.5 rounded hover:bg-gray-100 text-gray-500 hover:text-blue-600 transition-colors"><Edit2 size={15} /></button>
-                          <button onClick={() => handleDelete(s.id)} className="p-1.5 rounded hover:bg-gray-100 text-gray-500 hover:text-red-600 transition-colors"><Trash2 size={15} /></button>
+                          <button onClick={() => openEdit(s)} className="p-1.5 rounded hover:bg-navy-800 text-steel-400 hover:text-brass-500 transition-colors"><Edit2 size={15} /></button>
+                          <button onClick={() => handleDelete(s.id)} className="p-1.5 rounded hover:bg-navy-800 text-steel-400 hover:text-red-600 transition-colors"><Trash2 size={15} /></button>
                         </div>
                       </td>
                     </tr>
@@ -522,16 +536,16 @@ export default function FuelSuppliesPage() {
       {/* Create/Edit Modal */}
       <Modal open={modalOpen} onClose={() => setModalOpen(false)} title={editing ? 'Editar Abastecimento' : 'Novo Abastecimento'} size="xl">
         <div className="space-y-4">
-          <div className="flex gap-2 p-1.5 bg-gray-100 rounded-lg w-fit">
+          <div className="flex gap-2 p-1.5 bg-navy-800 rounded-lg w-fit">
             <button
               onClick={() => handleAssetTypeChange('veiculo')}
-              className={`flex items-center gap-2 px-4 py-1.5 rounded-md text-sm font-medium transition-colors ${form.asset_type === 'veiculo' ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-500'}`}
+              className={`flex items-center gap-2 px-4 py-1.5 rounded-md text-sm font-medium transition-colors ${form.asset_type === 'veiculo' ? 'bg-navy-900 text-brass-500 shadow-sm' : 'text-steel-400'}`}
             >
               <Car size={15} /> Veículo
             </button>
             <button
               onClick={() => handleAssetTypeChange('embarcacao')}
-              className={`flex items-center gap-2 px-4 py-1.5 rounded-md text-sm font-medium transition-colors ${form.asset_type === 'embarcacao' ? 'bg-white text-cyan-600 shadow-sm' : 'text-gray-500'}`}
+              className={`flex items-center gap-2 px-4 py-1.5 rounded-md text-sm font-medium transition-colors ${form.asset_type === 'embarcacao' ? 'bg-navy-900 text-cyan-400 shadow-sm' : 'text-steel-400'}`}
             >
               <Anchor size={15} /> Embarcação
             </button>
@@ -596,7 +610,7 @@ export default function FuelSuppliesPage() {
                 {form.asset_type === 'veiculo' ? 'Hodômetro (km) *' : 'Horímetro (h) *'}
               </label>
               <input type="number" step="0.01" value={form.odometer_reading ?? 0} onChange={f('odometer_reading')} className="form-input" min="0" />
-              <p className="text-xs text-gray-400 mt-1">Necessário para calcular consumo médio automaticamente</p>
+              <p className="text-xs text-steel-500 mt-1">Necessário para calcular consumo médio automaticamente</p>
             </div>
             {form.asset_type === 'veiculo' && (
               <div>
@@ -647,12 +661,12 @@ export default function FuelSuppliesPage() {
                 Consumo Manual ({form.asset_type === 'veiculo' ? 'km/l' : 'l/h'})
               </label>
               <input type="number" step="0.01" value={form.fuel_consumption ?? 0} onChange={f('fuel_consumption')} className="form-input" min="0" />
-              <p className="text-xs text-gray-400 mt-1">Deixe 0 para calcular automaticamente</p>
+              <p className="text-xs text-steel-500 mt-1">Deixe 0 para calcular automaticamente</p>
             </div>
             <div className="flex items-end pb-2">
               <label className="flex items-center gap-2 cursor-pointer">
-                <input type="checkbox" checked={form.full_tank ?? false} onChange={f('full_tank')} className="w-4 h-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500" />
-                <span className="text-sm text-gray-700">Tanque Cheio</span>
+                <input type="checkbox" checked={form.full_tank ?? false} onChange={f('full_tank')} className="w-4 h-4 rounded border-steel-600/30 text-brass-500 focus:ring-blue-500" />
+                <span className="text-sm text-fog-200">Tanque Cheio</span>
               </label>
             </div>
 
@@ -662,12 +676,12 @@ export default function FuelSuppliesPage() {
             </div>
           </div>
 
-          <div className="flex items-center justify-between bg-blue-50 px-4 py-3 rounded-lg">
-            <span className="text-sm text-gray-600 flex items-center gap-2"><Fuel size={16} className="text-blue-600" /> Custo Total Calculado</span>
-            <span className="text-lg font-bold text-blue-700">{formatCurrency((form.liters ?? 0) * (form.price_per_liter ?? 0))}</span>
+          <div className="flex items-center justify-between bg-chart-5/10 px-4 py-3 rounded-lg">
+            <span className="text-sm text-steel-400 flex items-center gap-2"><Fuel size={16} className="text-brass-500" /> Custo Total Calculado</span>
+            <span className="text-lg font-bold text-cyan-300">{formatCurrency((form.liters ?? 0) * (form.price_per_liter ?? 0))}</span>
           </div>
 
-          {error && <p className="text-red-600 text-sm bg-red-50 px-3 py-2 rounded-lg">{error}</p>}
+          {error && <p className="form-error">{error}</p>}
           <div className="flex justify-end gap-3 pt-2">
             <button onClick={() => setModalOpen(false)} className="btn-secondary">Cancelar</button>
             <button onClick={handleSave} disabled={saving} className="btn-primary">

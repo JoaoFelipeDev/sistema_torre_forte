@@ -157,7 +157,7 @@ export default function ClienteBudgetsPage() {
   if (!profile?.client_id) {
     return (
       <div className="p-6">
-        <div className="card p-8 text-center text-gray-500">
+        <div className="card p-8 text-center text-steel-400">
           Seu usuário não está vinculado a um cliente.
         </div>
       </div>
@@ -183,11 +183,11 @@ export default function ClienteBudgetsPage() {
       ) : (
         <>
           <section className="space-y-4">
-            <h2 className="text-sm font-semibold text-gray-500 uppercase">
+            <h2 className="text-sm font-semibold text-steel-400 uppercase">
               Aguardando sua escolha ({pendingGroups.length})
             </h2>
             {pendingGroups.length === 0 ? (
-              <div className="card p-8 text-center text-gray-400 text-sm">Nenhuma proposta pendente.</div>
+              <div className="card p-8 text-center text-steel-500 text-sm">Nenhuma proposta pendente.</div>
             ) : (
               pendingGroups.map((group) => {
                 const isOpen = expandedOs === group.osId;
@@ -196,24 +196,24 @@ export default function ClienteBudgetsPage() {
                   <div key={group.osId} className="card overflow-hidden">
                     <button
                       type="button"
-                      className="w-full px-5 py-4 flex items-center justify-between hover:bg-gray-50 text-left"
+                      className="w-full px-5 py-4 flex items-center justify-between hover:bg-navy-800/50 text-left"
                       onClick={() => setExpandedOs(isOpen ? null : group.osId)}
                     >
                       <div>
                         <div className="flex items-center gap-2">
-                          <span className="font-mono text-sm font-bold text-blue-700">{group.osNumber}</span>
-                          <span className="badge bg-amber-50 text-amber-700">{group.budgets.length} proposta(s)</span>
+                          <span className="font-mono text-sm font-bold text-cyan-300">{group.osNumber}</span>
+                          <span className="badge bg-amber-500/10 text-amber-300">{group.budgets.length} proposta(s)</span>
                         </div>
-                        <p className="font-medium text-gray-900 mt-0.5">{group.title}</p>
-                        <p className="text-xs text-gray-500">Menor valor: <strong className="text-emerald-700">{formatCurrency(lowest)}</strong></p>
+                        <p className="font-medium text-fog-100 mt-0.5">{group.title}</p>
+                        <p className="text-xs text-steel-400">Menor valor: <strong className="text-emerald-400">{formatCurrency(lowest)}</strong></p>
                       </div>
                       {isOpen ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
                     </button>
                     {isOpen && (
                       <div className="border-t px-5 py-4 overflow-x-auto">
-                        <table className="w-full text-sm">
+                        <table className="w-full text-sm table-divider">
                           <thead>
-                            <tr className="text-xs text-gray-500 uppercase">
+                            <tr className="text-xs text-steel-400 uppercase">
                               <th className="text-left py-2">Credenciado</th>
                               <th className="text-right py-2">Total</th>
                               <th className="text-left py-2">Enviado</th>
@@ -222,13 +222,13 @@ export default function ClienteBudgetsPage() {
                           </thead>
                           <tbody className="divide-y">
                             {group.budgets.map((b, idx) => (
-                              <tr key={b.id} className={idx === 0 && group.budgets.length > 1 ? 'bg-emerald-50/50' : ''}>
+                              <tr key={b.id} className={idx === 0 && group.budgets.length > 1 ? 'bg-emerald-500/10' : ''}>
                                 <td className="py-3">
-                                  {idx === 0 && group.budgets.length > 1 && <Award size={14} className="inline text-emerald-600 mr-1" />}
+                                  {idx === 0 && group.budgets.length > 1 && <Award size={14} className="inline text-emerald-400 mr-1" />}
                                   {b.credenciados?.razao_social}
                                 </td>
                                 <td className="py-3 text-right font-bold">{formatCurrency(b.total_value)}</td>
-                                <td className="py-3 text-xs text-gray-500">{formatDate(b.submitted_at)}</td>
+                                <td className="py-3 text-xs text-steel-400">{formatDate(b.submitted_at)}</td>
                                 <td className="py-3 text-right whitespace-nowrap">
                                   <button type="button" onClick={() => openDetail(b)} className="text-xs px-2 py-1 border rounded mr-2">Ver</button>
                                   <button type="button" onClick={() => openChoose(b)} className="text-xs px-2 py-1 rounded bg-emerald-600 text-white">Escolher</button>
@@ -247,13 +247,13 @@ export default function ClienteBudgetsPage() {
 
           {otherBudgets.length > 0 && (
             <section className="space-y-3">
-              <h2 className="text-sm font-semibold text-gray-500 uppercase">Histórico</h2>
+              <h2 className="text-sm font-semibold text-steel-400 uppercase">Histórico</h2>
               <div className="card overflow-hidden">
-                <table className="w-full text-sm">
+                <table className="w-full text-sm table-divider">
                   <tbody className="divide-y">
                     {otherBudgets.map((b) => (
                       <tr key={b.id}>
-                        <td className="px-5 py-3 font-mono text-blue-700">{b.service_orders?.os_number}</td>
+                        <td className="px-5 py-3 font-mono text-cyan-300">{b.service_orders?.os_number}</td>
                         <td className="px-5 py-3">{b.credenciados?.razao_social}</td>
                         <td className="px-5 py-3"><span className={`badge ${BUDGET_STATUS_COLORS[b.status]}`}>{BUDGET_STATUS_LABELS[b.status]}</span></td>
                         <td className="px-5 py-3 text-right font-semibold">{formatCurrency(b.total_value)}</td>

@@ -65,7 +65,7 @@ function BalanceGauge2D({ pctCommitted, size = 160, label = 'Consumo' }: Balance
           stroke="currentColor"
           strokeWidth="2"
           strokeLinecap="round"
-          className="text-navy-950"
+          className="text-fog-100"
         />
         {[0, 25, 50, 75, 100].map((tick) => {
           const a = -135 + (tick / 100) * 270;
@@ -79,7 +79,7 @@ function BalanceGauge2D({ pctCommitted, size = 160, label = 'Consumo' }: Balance
         })}
       </svg>
       <p className="text-xs text-steel-600 uppercase tracking-wider font-display mt-1">{label}</p>
-      <p className={`text-2xl font-mono font-bold ${isAlert ? 'text-signal-red-600' : 'text-navy-950'}`}>
+      <p className={`text-2xl font-mono font-bold ${isAlert ? 'text-signal-red-600' : 'text-fog-100'}`}>
         {clamped.toFixed(1)}%
       </p>
     </div>

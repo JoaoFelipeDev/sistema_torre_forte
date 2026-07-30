@@ -52,9 +52,9 @@ export default function AuditPage() {
   );
 
   const ACTION_COLORS: Record<string, string> = {
-    INSERT: 'bg-emerald-50 text-emerald-700',
-    UPDATE: 'bg-blue-50 text-blue-700',
-    DELETE: 'bg-red-50 text-red-700',
+    INSERT: 'bg-emerald-500/15 text-emerald-400',
+    UPDATE: 'bg-chart-5/10 text-cyan-300',
+    DELETE: 'bg-signal-red-600/10 text-red-400',
     APPROVE: 'bg-green-100 text-green-800',
     REJECT: 'bg-red-100 text-red-800',
   };
@@ -81,63 +81,63 @@ export default function AuditPage() {
     <div className="p-6 space-y-5">
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 bg-slate-100 rounded-xl flex items-center justify-center">
-            <ShieldCheck size={20} className="text-slate-600" />
+          <div className="w-10 h-10 bg-navy-800 rounded-xl flex items-center justify-center">
+            <ShieldCheck size={20} className="text-steel-400" />
           </div>
           <div>
-            <h1 className="text-2xl font-bold text-gray-900">Auditoria</h1>
-            <p className="text-gray-500 text-sm mt-0.5">Registro de todas as ações realizadas no sistema</p>
+            <h1 className="text-2xl font-bold text-fog-100">Auditoria</h1>
+            <p className="text-steel-400 text-sm mt-0.5">Registro de todas as ações realizadas no sistema</p>
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <span className="text-xs text-gray-400">{total} registros no total</span>
+          <span className="text-xs text-steel-500">{total} registros no total</span>
           <button onClick={() => setExportOpen(true)} className="btn-secondary"><Download size={16} /> Exportar</button>
         </div>
       </div>
 
       <div className="card p-4">
         <div className="relative">
-          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-steel-500" />
           <input value={search} onChange={(e) => setSearch(e.target.value)} className="form-input pl-9" placeholder="Filtrar por ação, tabela ou perfil..." />
         </div>
       </div>
 
       <div className="card overflow-hidden">
         {loading ? (
-          <div className="flex items-center justify-center py-16"><Loader2 size={24} className="animate-spin text-blue-600" /></div>
+          <div className="flex items-center justify-center py-16"><Loader2 size={24} className="animate-spin text-brass-500" /></div>
         ) : (
           <>
-            <table className="w-full text-sm">
+            <table className="w-full text-sm table-divider">
               <thead>
-                <tr className="bg-gray-50 border-b border-gray-100">
-                  <th className="text-left px-5 py-3 text-xs font-semibold text-gray-500 uppercase">Data/Hora</th>
-                  <th className="text-left px-5 py-3 text-xs font-semibold text-gray-500 uppercase">Ação</th>
-                  <th className="text-left px-5 py-3 text-xs font-semibold text-gray-500 uppercase">Tabela</th>
-                  <th className="text-left px-5 py-3 text-xs font-semibold text-gray-500 uppercase">Perfil</th>
-                  <th className="text-left px-5 py-3 text-xs font-semibold text-gray-500 uppercase">Registro</th>
+                <tr className="bg-navy-800/50 border-b border-steel-600/20">
+                  <th className="text-left px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Data/Hora</th>
+                  <th className="text-left px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Ação</th>
+                  <th className="text-left px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Tabela</th>
+                  <th className="text-left px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Perfil</th>
+                  <th className="text-left px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Registro</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-50">
+              <tbody>
                 {filtered.length === 0 ? (
-                  <tr><td colSpan={5} className="px-5 py-10 text-center text-gray-400">Nenhum log de auditoria encontrado.</td></tr>
+                  <tr><td colSpan={5} className="px-5 py-10 text-center text-steel-500">Nenhum log de auditoria encontrado.</td></tr>
                 ) : (
                   filtered.map((log) => (
                     <tr key={log.id} className="table-row-hover">
-                      <td className="px-5 py-3 text-xs text-gray-500 font-mono">{formatDatetime(log.created_at ?? '')}</td>
+                      <td className="px-5 py-3 text-xs text-steel-400 font-mono">{formatDatetime(log.created_at ?? '')}</td>
                       <td className="px-5 py-3">
-                        <span className={`badge ${ACTION_COLORS[log.action] ?? 'bg-gray-100 text-gray-600'}`}>{log.action}</span>
+                        <span className={`badge ${ACTION_COLORS[log.action] ?? 'bg-navy-800 text-steel-400'}`}>{log.action}</span>
                       </td>
-                      <td className="px-5 py-3 text-gray-700 font-mono text-xs">{log.table_name}</td>
-                      <td className="px-5 py-3 text-gray-600 capitalize">{log.user_role ?? '-'}</td>
-                      <td className="px-5 py-3 text-gray-500 font-mono text-xs truncate max-w-xs">{log.record_id ?? '-'}</td>
+                      <td className="px-5 py-3 text-fog-200 font-mono text-xs">{log.table_name}</td>
+                      <td className="px-5 py-3 text-steel-400 capitalize">{log.user_role ?? '-'}</td>
+                      <td className="px-5 py-3 text-steel-400 font-mono text-xs truncate max-w-xs">{log.record_id ?? '-'}</td>
                     </tr>
                   ))
                 )}
               </tbody>
             </table>
             {totalPages > 1 && (
-              <div className="px-5 py-3 border-t border-gray-100 flex items-center justify-between">
-                <span className="text-xs text-gray-500">Página {page + 1} de {totalPages}</span>
+              <div className="px-5 py-3 border-t border-steel-600/20 flex items-center justify-between">
+                <span className="text-xs text-steel-400">Página {page + 1} de {totalPages}</span>
                 <div className="flex gap-2">
                   <button disabled={page === 0} onClick={() => setPage(p => p - 1)} className="btn-secondary text-xs px-3 py-1.5 disabled:opacity-40">Anterior</button>
                   <button disabled={page >= totalPages - 1} onClick={() => setPage(p => p + 1)} className="btn-secondary text-xs px-3 py-1.5 disabled:opacity-40">Próxima</button>

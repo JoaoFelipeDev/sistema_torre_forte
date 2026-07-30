@@ -104,12 +104,12 @@ export default function LoginPage({ onBack }: LoginPageProps) {
         </p>
       </div>
 
-      <div className="flex-1 lg:max-w-md flex items-center justify-center p-6 lg:p-12 bg-fog-100">
+      <div className="flex-1 lg:max-w-md flex items-center justify-center p-6 lg:p-12 bg-navy-800">
         <div className="w-full max-w-sm">
           {onBack && (
             <button
               onClick={onBack}
-              className="inline-flex items-center gap-1.5 text-sm text-steel-600 hover:text-navy-950 font-medium transition-colors mb-6"
+              className="inline-flex items-center gap-1.5 text-sm text-steel-600 hover:text-fog-100 font-medium transition-colors mb-6"
             >
               <ArrowLeft size={15} /> Voltar ao site
             </button>
@@ -118,12 +118,12 @@ export default function LoginPage({ onBack }: LoginPageProps) {
             <div className="w-9 h-9 bg-brass-500/20 border border-brass-500/40 rounded-xl flex items-center justify-center">
               <Wrench size={18} className="text-brass-500" />
             </div>
-            <span className="text-navy-950 font-display font-bold text-lg">Torre Forte</span>
+            <span className="text-fog-100 font-display font-bold text-lg">Torre Forte</span>
           </div>
 
           <div className="panel p-8 shadow-lg">
             <div className="mb-6">
-              <h2 className="text-2xl font-display font-bold text-navy-950">
+              <h2 className="text-2xl font-display font-bold text-fog-100">
                 {mode === 'login' ? 'Entrar' : 'Criar conta'}
               </h2>
               <p className="text-steel-600 text-sm mt-1">

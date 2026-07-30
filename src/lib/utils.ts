@@ -43,7 +43,7 @@ export const OS_STATUS_COLORS: Record<string, string> = {
   aguardando_diagnostico: 'bg-steel-600/10 text-steel-600',
   aguardando_orcamento: 'bg-steel-600/10 text-steel-600',
   aguardando_aprovacao: 'bg-brass-500/10 text-brass-500',
-  aguardando_liberacao: 'bg-amber-500/10 text-amber-700',
+  aguardando_liberacao: 'bg-amber-500/15 text-amber-400',
   aprovada: 'bg-signal-green-600/10 text-signal-green-600',
   em_execucao: 'bg-brass-500/10 text-brass-500',
   finalizada: 'bg-signal-green-600/10 text-signal-green-600',
@@ -76,11 +76,11 @@ export const ASSET_STATUS_LABELS: Record<string, string> = {
 };
 
 export const ASSET_STATUS_COLORS: Record<string, string> = {
-  ativo: 'bg-emerald-50 text-emerald-700',
-  inativo: 'bg-gray-100 text-gray-600',
-  em_manutencao: 'bg-orange-50 text-orange-700',
-  bloqueado: 'bg-red-50 text-red-700',
-  vendido: 'bg-slate-100 text-slate-600',
+  ativo: 'bg-emerald-500/15 text-emerald-400',
+  inativo: 'bg-navy-800 text-steel-400',
+  em_manutencao: 'bg-orange-500/15 text-orange-400',
+  bloqueado: 'bg-signal-red-600/15 text-red-400',
+  vendido: 'bg-steel-600/15 text-steel-400',
 };
 
 export const CONTRACT_STATUS_LABELS: Record<string, string> = {

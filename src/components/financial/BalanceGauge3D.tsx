@@ -35,7 +35,7 @@ function GaugeArc({ pct }: { pct: number }) {
   return (
     <mesh rotation={[0, 0, Math.PI]}>
       <torusGeometry args={[0.9, 0.06, 8, 48, Math.PI * 1.5]} />
-      <meshStandardMaterial color={isAlert ? '#C23B3B' : '#C08A3E'} metalness={0.6} roughness={0.3} />
+      <meshStandardMaterial color={isAlert ? '#e64343' : '#d9ec39'} metalness={0.6} roughness={0.3} />
     </mesh>
   );
 }
@@ -63,7 +63,7 @@ export default function BalanceGauge3D({ pctCommitted, size = 160, label = 'Cons
         </mesh>
       </Canvas>
       <p className="text-xs text-steel-600 uppercase tracking-wider font-display">{label}</p>
-      <p className={`text-2xl font-mono font-bold ${isAlert ? 'text-signal-red-600' : 'text-navy-950'}`}>
+      <p className={`text-2xl font-mono font-bold ${isAlert ? 'text-signal-red-600' : 'text-brass-500'}`}>
         {clamped.toFixed(1)}%
       </p>
     </div>

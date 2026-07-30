@@ -8,6 +8,8 @@ import ContractDetailModal from '../../components/contracts/ContractDetailModal'
 import ExportModal from '../../components/ExportModal';
 import type { ExportColumn, ExportSummaryItem } from '../../lib/export';
 import { CONTRACT_STATUS_LABELS, formatCurrency, formatDate } from '../../lib/utils';
+import { useConfirm } from '../../components/ConfirmDialog';
+import { toast, getContractDeleteErrorMessage } from '../../lib/toast';
 
 interface ContractWithClient extends Contract {
   clients: Client;
@@ -15,6 +17,7 @@ interface ContractWithClient extends Contract {
 
 export default function ContractsPage() {
   const { profile } = useAuth();
+  const { confirm } = useConfirm();
   const canEdit = profile?.role === 'gestor';
   const [contracts, setContracts] = useState<ContractWithClient[]>([]);
   const [clients, setClients] = useState<ClientSummary[]>([]);
@@ -115,8 +118,19 @@ export default function ContractsPage() {
   }
 
   async function handleDelete(id: string) {
-    if (!confirm('Excluir este contrato?')) return;
-    await supabase.from('contracts').delete().eq('id', id);
+    const ok = await confirm({
+      title: 'Excluir contrato',
+      description: 'Esta ação não pode ser desfeita. Contratos com ordens de serviço ou movimentações financeiras não podem ser excluídos.',
+      confirmLabel: 'Excluir',
+      destructive: true,
+    });
+    if (!ok) return;
+    const { error } = await supabase.from('contracts').delete().eq('id', id);
+    if (error) {
+      toast.error(getContractDeleteErrorMessage(error));
+      return;
+    }
+    toast.success('Contrato excluído.');
     loadData();
   }
 
@@ -163,8 +177,8 @@ export default function ContractsPage() {
     <div className="p-6 space-y-5">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Contratos</h1>
-          <p className="text-gray-500 text-sm mt-0.5">Controle financeiro contratual</p>
+          <h1 className="text-2xl font-bold text-fog-100">Contratos</h1>
+          <p className="text-steel-400 text-sm mt-0.5">Controle financeiro contratual</p>
         </div>
         <div className="flex items-center gap-2">
           <button onClick={() => setExportOpen(true)} className="btn-secondary"><Download size={16} /> Exportar</button>
@@ -178,7 +192,7 @@ export default function ContractsPage() {
 
       <div className="card p-4">
         <div className="relative">
-          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-steel-500" />
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -191,10 +205,10 @@ export default function ContractsPage() {
       <div className="space-y-3">
         {loading ? (
           <div className="card flex items-center justify-center py-16">
-            <Loader2 size={24} className="animate-spin text-blue-600" />
+            <Loader2 size={24} className="animate-spin text-brass-500" />
           </div>
         ) : filtered.length === 0 ? (
-          <div className="card py-12 text-center text-gray-400 text-sm">
+          <div className="card py-12 text-center text-steel-500 text-sm">
             {search ? 'Nenhum contrato encontrado para sua busca.' : 'Nenhum contrato cadastrado ainda.'}
           </div>
         ) : (
@@ -212,12 +226,12 @@ export default function ContractsPage() {
             return (
               <div
                 key={c.id}
-                className={`card p-5 cursor-pointer hover:shadow-md transition-shadow ${execOverflow ? 'ring-2 ring-red-400' : ''}`}
+                className={`card p-5 cursor-pointer hover:shadow-md transition-shadow ${execOverflow ? 'ring-2 ring-signal-red-600/50' : ''}`}
                 onClick={() => openDetail(c)}
               >
                 {/* Overflow alert */}
                 {execOverflow && (
-                  <div className="flex items-center gap-2 bg-red-50 border border-red-200 rounded-lg px-3 py-2 mb-4">
+                  <div className="flex items-center gap-2 fin-tile fin-tile-danger rounded-lg px-3 py-2 mb-4">
                     <ShieldAlert size={14} className="text-red-500 flex-shrink-0" />
                     <p className="text-xs font-semibold text-red-600">Executado ultrapassa o empenhado</p>
                   </div>
@@ -227,14 +241,14 @@ export default function ContractsPage() {
                 <div className="flex items-start justify-between mb-4">
                   <div>
                     <div className="flex items-center gap-2 mb-0.5">
-                      <span className="font-mono text-sm text-blue-700 font-semibold">{c.contract_number}</span>
+                      <span className="font-mono text-sm text-cyan-300 font-semibold">{c.contract_number}</span>
                       {isAlert && !execOverflow && <AlertCircle size={14} className="text-amber-500" />}
-                      <span className={`badge ${c.status === 'ativo' ? 'bg-emerald-50 text-emerald-700' : 'bg-gray-100 text-gray-600'}`}>
+                      <span className={`badge ${c.status === 'ativo' ? 'bg-emerald-500/15 text-emerald-400' : 'bg-navy-800 text-steel-400'}`}>
                         {CONTRACT_STATUS_LABELS[c.status]}
                       </span>
                     </div>
-                    <p className="text-gray-900 font-medium">{c.clients?.razao_social}</p>
-                    <p className="text-gray-500 text-xs mt-0.5">
+                    <p className="text-fog-100 font-medium">{c.clients?.razao_social}</p>
+                    <p className="text-steel-400 text-xs mt-0.5">
                       {formatDate(c.start_date)} — {formatDate(c.end_date)}
                       {c.cost_center && ` · CC: ${c.cost_center}`}
                     </p>
@@ -243,15 +257,15 @@ export default function ContractsPage() {
                     <button
                       data-testid="open-contract-detail"
                       onClick={() => openDetail(c)}
-                      className="p-1.5 rounded hover:bg-gray-100 text-gray-500 hover:text-blue-600 transition-colors"
+                      className="p-1.5 rounded hover:bg-navy-800 text-steel-400 hover:text-brass-500 transition-colors"
                       title="Abrir contrato"
                     >
                       <ExternalLink size={15} />
                     </button>
                     {canEdit && (
                       <>
-                        <button onClick={() => openEdit(c)} className="p-1.5 rounded hover:bg-gray-100 text-gray-500 hover:text-blue-600 transition-colors"><Edit2 size={15} /></button>
-                        <button onClick={() => handleDelete(c.id)} className="p-1.5 rounded hover:bg-gray-100 text-gray-500 hover:text-red-600 transition-colors"><Trash2 size={15} /></button>
+                        <button onClick={() => openEdit(c)} className="p-1.5 rounded hover:bg-navy-800 text-steel-400 hover:text-brass-500 transition-colors"><Edit2 size={15} /></button>
+                        <button onClick={() => handleDelete(c.id)} className="p-1.5 rounded hover:bg-navy-800 text-steel-400 hover:text-red-600 transition-colors"><Trash2 size={15} /></button>
                       </>
                     )}
                   </div>
@@ -259,50 +273,48 @@ export default function ContractsPage() {
 
                 {/* Flow: Contratado → Empenhado → Executado */}
                 <div className="grid grid-cols-3 gap-2 mb-3">
-                  <div className="bg-slate-50 border border-slate-100 rounded-xl p-3">
-                    <p className="text-[10px] uppercase tracking-wide text-slate-500 font-semibold mb-0.5">Contratado</p>
-                    <p className="text-sm font-bold text-slate-800">{formatCurrency(c.total_value)}</p>
+                  <div className="fin-tile">
+                    <p className="fin-tile-label">Contratado</p>
+                    <p className="fin-tile-value">{formatCurrency(c.total_value)}</p>
                   </div>
-                  <div className="relative bg-amber-50 border border-amber-100 rounded-xl p-3">
-                    <span className="absolute -left-2 top-1/2 -translate-y-1/2 bg-white border border-gray-200 rounded-full w-4 h-4 flex items-center justify-center">
-                      <ArrowRight size={8} className="text-gray-400" />
+                  <div className="relative fin-tile fin-tile-amber">
+                    <span className="absolute -left-2 top-1/2 -translate-y-1/2 bg-navy-900 border border-steel-600/25 rounded-full w-4 h-4 flex items-center justify-center">
+                      <ArrowRight size={8} className="text-steel-500" />
                     </span>
-                    <p className="text-[10px] uppercase tracking-wide text-amber-600 font-semibold mb-0.5">Empenhado</p>
-                    <p className="text-sm font-bold text-amber-700">{formatCurrency(c.committed_value)}</p>
+                    <p className="fin-tile-label">Empenhado</p>
+                    <p className="fin-tile-value">{formatCurrency(c.committed_value)}</p>
                   </div>
-                  <div className={`relative rounded-xl p-3 border ${execOverflow ? 'bg-red-50 border-red-200' : 'bg-blue-50 border-blue-100'}`}>
-                    <span className="absolute -left-2 top-1/2 -translate-y-1/2 bg-white border border-gray-200 rounded-full w-4 h-4 flex items-center justify-center">
-                      <ArrowRight size={8} className="text-gray-400" />
+                  <div className={`relative fin-tile ${execOverflow ? 'fin-tile-danger' : 'fin-tile-info'}`}>
+                    <span className="absolute -left-2 top-1/2 -translate-y-1/2 bg-navy-900 border border-steel-600/25 rounded-full w-4 h-4 flex items-center justify-center">
+                      <ArrowRight size={8} className="text-steel-500" />
                     </span>
-                    <p className={`text-[10px] uppercase tracking-wide font-semibold mb-0.5 ${execOverflow ? 'text-red-600' : 'text-blue-600'}`}>Executado</p>
-                    <p className={`text-sm font-bold ${execOverflow ? 'text-red-700' : 'text-blue-700'}`}>{formatCurrency(c.executed_value)}</p>
+                    <p className="fin-tile-label">Executado</p>
+                    <p className="fin-tile-value">{formatCurrency(c.executed_value)}</p>
                   </div>
                 </div>
 
-                {/* Saldos */}
                 <div className="grid grid-cols-2 gap-2 mb-3">
-                  <div className={`rounded-xl p-3 border ${saldoContrato < 0 ? 'bg-red-50 border-red-200' : 'bg-gray-50 border-gray-100'}`}>
-                    <p className="text-[10px] text-gray-500 font-semibold">Saldo do Contrato</p>
-                    <p className="text-[10px] text-gray-400">Contratado − Empenhado</p>
-                    <p className={`text-sm font-bold mt-0.5 ${saldoContrato < 0 ? 'text-red-600' : 'text-gray-800'}`}>{formatCurrency(saldoContrato)}</p>
+                  <div className={`fin-tile ${saldoContrato < 0 ? 'fin-tile-danger' : ''}`}>
+                    <p className="fin-tile-label">Saldo do Contrato</p>
+                    <p className="text-[10px] text-steel-500">Contratado − Empenhado</p>
+                    <p className={`fin-tile-value mt-0.5 ${saldoContrato < 0 ? 'text-red-400' : ''}`}>{formatCurrency(saldoContrato)}</p>
                   </div>
-                  <div className={`rounded-xl p-3 border ${saldoExecucao < 0 ? 'bg-red-50 border-red-200' : 'bg-emerald-50 border-emerald-100'}`}>
-                    <p className="text-[10px] text-gray-500 font-semibold">Saldo p/ Execução</p>
-                    <p className="text-[10px] text-gray-400">Empenhado − Executado</p>
-                    <p className={`text-sm font-bold mt-0.5 ${saldoExecucao < 0 ? 'text-red-600' : 'text-emerald-700'}`}>{formatCurrency(saldoExecucao)}</p>
+                  <div className={`fin-tile ${saldoExecucao < 0 ? 'fin-tile-danger' : 'fin-tile-success'}`}>
+                    <p className="fin-tile-label">Saldo p/ Execução</p>
+                    <p className="text-[10px] text-steel-500">Empenhado − Executado</p>
+                    <p className="fin-tile-value mt-0.5">{formatCurrency(saldoExecucao)}</p>
                   </div>
                 </div>
 
-                {/* Optional invoiced/paid */}
                 {(c.invoiced_value > 0 || c.paid_value > 0) && (
                   <div className="grid grid-cols-2 gap-2 mb-3">
-                    <div className="bg-teal-50 border border-teal-100 rounded-xl p-3">
-                      <p className="text-[10px] text-teal-600 font-semibold">Faturado</p>
-                      <p className="text-sm font-bold text-teal-700">{formatCurrency(c.invoiced_value)}</p>
+                    <div className="fin-tile fin-tile-info">
+                      <p className="fin-tile-label">Faturado</p>
+                      <p className="fin-tile-value">{formatCurrency(c.invoiced_value)}</p>
                     </div>
-                    <div className="bg-green-50 border border-green-100 rounded-xl p-3">
-                      <p className="text-[10px] text-green-600 font-semibold">Pago</p>
-                      <p className="text-sm font-bold text-green-700">{formatCurrency(c.paid_value)}</p>
+                    <div className="fin-tile fin-tile-success">
+                      <p className="fin-tile-label">Pago</p>
+                      <p className="fin-tile-value">{formatCurrency(c.paid_value)}</p>
                     </div>
                   </div>
                 )}
@@ -310,21 +322,21 @@ export default function ContractsPage() {
                 {/* Progress bars */}
                 <div className="space-y-2">
                   <div>
-                    <div className="flex justify-between text-[10px] text-gray-500 mb-1">
+                    <div className="flex justify-between text-[10px] text-steel-400 mb-1">
                       <span>Empenho sobre contrato</span>
                       <span className={pctEmpenhado > 85 ? 'text-red-500 font-semibold' : ''}>{pctEmpenhado.toFixed(1)}%</span>
                     </div>
-                    <div className="w-full bg-gray-100 rounded-full h-1.5">
-                      <div className={`h-1.5 rounded-full transition-all ${pctEmpenhado > 85 ? 'bg-red-500' : pctEmpenhado > 70 ? 'bg-amber-500' : 'bg-amber-400'}`} style={{ width: `${pctEmpenhado}%` }} />
+                    <div className="w-full bg-navy-800 rounded-full h-1.5">
+                      <div className={`h-1.5 rounded-full transition-all ${pctEmpenhado > 85 ? 'bg-signal-red-600' : pctEmpenhado > 70 ? 'bg-amber-500' : 'bg-brass-500'}`} style={{ width: `${pctEmpenhado}%` }} />
                     </div>
                   </div>
                   <div>
-                    <div className="flex justify-between text-[10px] text-gray-500 mb-1">
+                    <div className="flex justify-between text-[10px] text-steel-400 mb-1">
                       <span>Execução sobre empenho</span>
                       <span className={execOverflow ? 'text-red-500 font-semibold' : ''}>{Math.min(100, pctExecutado).toFixed(1)}%</span>
                     </div>
-                    <div className="w-full bg-gray-100 rounded-full h-1.5">
-                      <div className={`h-1.5 rounded-full transition-all ${execOverflow ? 'bg-red-500' : pctExecutado > 85 ? 'bg-amber-400' : 'bg-blue-500'}`} style={{ width: `${Math.min(100, pctExecutado)}%` }} />
+                    <div className="w-full bg-navy-800 rounded-full h-1.5">
+                      <div className={`h-1.5 rounded-full transition-all ${execOverflow ? 'bg-signal-red-600' : pctExecutado > 85 ? 'bg-amber-400' : 'bg-cyan-500'}`} style={{ width: `${Math.min(100, pctExecutado)}%` }} />
                     </div>
                   </div>
                 </div>
@@ -388,7 +400,7 @@ export default function ContractsPage() {
               <textarea value={form.notes} onChange={f('notes')} className="form-input min-h-[80px] resize-none" />
             </div>
           </div>
-          {error && <p className="text-red-600 text-sm bg-red-50 px-3 py-2 rounded-lg">{error}</p>}
+          {error && <p className="form-error">{error}</p>}
           <div className="flex justify-end gap-3 pt-2">
             <button onClick={() => setModalOpen(false)} className="btn-secondary">Cancelar</button>
             <button onClick={handleSave} disabled={saving} className="btn-primary">

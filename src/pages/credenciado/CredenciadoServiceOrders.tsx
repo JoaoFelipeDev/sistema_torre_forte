@@ -206,7 +206,7 @@ export default function CredenciadoServiceOrders() {
   if (!profile?.credenciado_id) {
     return (
       <div className="flex items-center justify-center h-full p-12">
-        <p className="text-gray-500 text-sm">Conta não vinculada a um credenciado. Contate o gestor.</p>
+        <p className="text-steel-400 text-sm">Conta não vinculada a um credenciado. Contate o gestor.</p>
       </div>
     );
   }
@@ -216,11 +216,11 @@ export default function CredenciadoServiceOrders() {
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 bg-amber-100 rounded-xl flex items-center justify-center">
-            <ClipboardList size={20} className="text-amber-600" />
+            <ClipboardList size={20} className="text-amber-400" />
           </div>
           <div>
-            <h1 className="text-2xl font-bold text-gray-900">Minhas Solicitações</h1>
-            <p className="text-gray-500 text-sm mt-0.5">Cotações abertas e ordens atribuídas a você</p>
+            <h1 className="text-2xl font-bold text-fog-100">Minhas Solicitações</h1>
+            <p className="text-steel-400 text-sm mt-0.5">Cotações abertas e ordens atribuídas a você</p>
           </div>
         </div>
         <button onClick={loadData} className="btn-secondary gap-1.5">
@@ -235,12 +235,12 @@ export default function CredenciadoServiceOrders() {
             onClick={() => setFilterStatus(g.key)}
             className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
               filterStatus === g.key
-                ? 'bg-blue-600 text-white'
-                : 'bg-white border border-gray-200 text-gray-600 hover:bg-gray-50'
+                ? 'bg-brass-500 text-white'
+                : 'bg-navy-900 border border-steel-600/25 text-steel-400 hover:bg-navy-800/50'
             }`}
           >
             {g.label}
-            <span className={`ml-1.5 px-1.5 py-0.5 rounded-full text-xs ${filterStatus === g.key ? 'bg-blue-500 text-white' : 'bg-gray-100 text-gray-500'}`}>
+            <span className={`ml-1.5 px-1.5 py-0.5 rounded-full text-xs ${filterStatus === g.key ? 'bg-brass-500 text-navy-950' : 'bg-navy-800 text-steel-400'}`}>
               {g.count}
             </span>
           </button>
@@ -249,12 +249,12 @@ export default function CredenciadoServiceOrders() {
 
       {loading ? (
         <div className="flex items-center justify-center py-16">
-          <div className="w-8 h-8 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />
+          <div className="w-8 h-8 border-2 border-brass-500 border-t-transparent rounded-full animate-spin" />
         </div>
       ) : filtered.length === 0 ? (
         <div className="card p-12 text-center">
-          <ClipboardList size={32} className="text-gray-300 mx-auto mb-3" />
-          <p className="text-gray-400 text-sm">Nenhuma solicitação encontrada.</p>
+          <ClipboardList size={32} className="text-steel-600 mx-auto mb-3" />
+          <p className="text-steel-500 text-sm">Nenhuma solicitação encontrada.</p>
         </div>
       ) : (
         <div className="space-y-3">
@@ -270,20 +270,20 @@ export default function CredenciadoServiceOrders() {
             return (
               <div key={os.id} className="card overflow-hidden">
                 <div
-                  className="px-5 py-4 flex items-center justify-between cursor-pointer hover:bg-gray-50 transition-colors"
+                  className="px-5 py-4 flex items-center justify-between cursor-pointer hover:bg-navy-800/50 transition-colors"
                   onClick={() => setExpandedId(isExpanded ? null : os.id)}
                 >
                   <div className="flex items-center gap-4 min-w-0">
                     <div className="min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-mono text-sm font-bold text-blue-700">{os.os_number}</span>
+                        <span className="font-mono text-sm font-bold text-cyan-300">{os.os_number}</span>
                         <span className={`badge ${OS_STATUS_COLORS[os.status]}`}>{OS_STATUS_LABELS[os.status]}</span>
                         {os.priority === 'alta' && (
-                          <span className="badge bg-red-50 text-red-600">Alta Prioridade</span>
+                          <span className="badge bg-signal-red-600/10 text-red-600">Alta Prioridade</span>
                         )}
                       </div>
-                      <p className="font-medium text-gray-900 mt-0.5 truncate">{os.title}</p>
-                      <p className="text-xs text-gray-500 mt-0.5">
+                      <p className="font-medium text-fog-100 mt-0.5 truncate">{os.title}</p>
+                      <p className="text-xs text-steel-400 mt-0.5">
                         {os.clients?.razao_social ?? 'Cliente'} ·{' '}
                         {os.asset_type === 'veiculo'
                           ? `${os.vehicles?.plate} — ${os.vehicles?.brand} ${os.vehicles?.model}`
@@ -294,53 +294,53 @@ export default function CredenciadoServiceOrders() {
                   </div>
                   <div className="flex items-center gap-3 flex-shrink-0 ml-4">
                     {os.approved_value > 0 && (
-                      <span className="text-sm font-bold text-emerald-700">{formatCurrency(os.approved_value)}</span>
+                      <span className="text-sm font-bold text-emerald-400">{formatCurrency(os.approved_value)}</span>
                     )}
-                    {isExpanded ? <ChevronUp size={16} className="text-gray-400" /> : <ChevronDown size={16} className="text-gray-400" />}
+                    {isExpanded ? <ChevronUp size={16} className="text-steel-500" /> : <ChevronDown size={16} className="text-steel-500" />}
                   </div>
                 </div>
 
                 {isExpanded && (
-                  <div className="border-t border-gray-100 px-5 py-4 space-y-4">
+                  <div className="border-t border-steel-600/20 px-5 py-4 space-y-4">
                     <div className="grid grid-cols-2 lg:grid-cols-3 gap-4 text-sm">
                       <div>
-                        <p className="text-xs text-gray-400 uppercase font-semibold mb-1">Tipo de Manutenção</p>
-                        <p className="text-gray-700 capitalize">{os.maintenance_type}</p>
+                        <p className="text-xs text-steel-500 uppercase font-semibold mb-1">Tipo de Manutenção</p>
+                        <p className="text-fog-200 capitalize">{os.maintenance_type}</p>
                       </div>
                       <div>
-                        <p className="text-xs text-gray-400 uppercase font-semibold mb-1">Abertura</p>
-                        <p className="text-gray-700">{formatDatetime(os.opened_at)}</p>
+                        <p className="text-xs text-steel-500 uppercase font-semibold mb-1">Abertura</p>
+                        <p className="text-fog-200">{formatDatetime(os.opened_at)}</p>
                       </div>
                       {os.approved_at && (
                         <div>
-                          <p className="text-xs text-gray-400 uppercase font-semibold mb-1">Aprovação</p>
-                          <p className="text-gray-700">{formatDatetime(os.approved_at)}</p>
+                          <p className="text-xs text-steel-500 uppercase font-semibold mb-1">Aprovação</p>
+                          <p className="text-fog-200">{formatDatetime(os.approved_at)}</p>
                         </div>
                       )}
                       {os.approved_value > 0 && (
                         <div>
-                          <p className="text-xs text-gray-400 uppercase font-semibold mb-1">Valor Aprovado</p>
-                          <p className="text-emerald-700 font-bold">{formatCurrency(os.approved_value)}</p>
+                          <p className="text-xs text-steel-500 uppercase font-semibold mb-1">Valor Aprovado</p>
+                          <p className="text-emerald-400 font-bold">{formatCurrency(os.approved_value)}</p>
                         </div>
                       )}
                       {os.execution_deadline && (
                         <div>
-                          <p className="text-xs text-gray-400 uppercase font-semibold mb-1">Prazo de Execução</p>
-                          <p className="text-amber-700 font-semibold">{formatDatetime(os.execution_deadline)}</p>
+                          <p className="text-xs text-steel-500 uppercase font-semibold mb-1">Prazo de Execução</p>
+                          <p className="text-amber-300 font-semibold">{formatDatetime(os.execution_deadline)}</p>
                         </div>
                       )}
                     </div>
 
                     {os.description && (
                       <div>
-                        <p className="text-xs text-gray-400 uppercase font-semibold mb-1">Descrição</p>
-                        <p className="text-sm text-gray-700 bg-gray-50 rounded-lg p-3">{os.description}</p>
+                        <p className="text-xs text-steel-500 uppercase font-semibold mb-1">Descrição</p>
+                        <p className="text-sm text-fog-200 bg-navy-800/50 rounded-lg p-3">{os.description}</p>
                       </div>
                     )}
                     {os.diagnosis && (
                       <div>
-                        <p className="text-xs text-gray-400 uppercase font-semibold mb-1">Diagnóstico</p>
-                        <p className="text-sm text-gray-700 bg-amber-50 rounded-lg p-3">{os.diagnosis}</p>
+                        <p className="text-xs text-steel-500 uppercase font-semibold mb-1">Diagnóstico</p>
+                        <p className="text-sm text-fog-200 bg-amber-500/10 rounded-lg p-3">{os.diagnosis}</p>
                       </div>
                     )}
 
@@ -354,7 +354,7 @@ export default function CredenciadoServiceOrders() {
                         </button>
                       )}
                       {awaitingRelease && (
-                        <div className="flex items-center gap-2 text-sm text-amber-700 bg-amber-50 rounded-lg px-3 py-2">
+                        <div className="flex items-center gap-2 text-sm text-amber-300 bg-amber-500/10 rounded-lg px-3 py-2">
                           <Clock size={14} />
                           Proposta escolhida — aguardando o gestor definir prazo e liberar execução
                         </div>
@@ -376,13 +376,13 @@ export default function CredenciadoServiceOrders() {
                         </button>
                       )}
                       {alreadySubmitted && (os.status === 'aguardando_orcamento' || os.status === 'aguardando_aprovacao') && (
-                        <div className="flex items-center gap-2 text-sm text-emerald-700 bg-emerald-50 rounded-lg px-3 py-2">
+                        <div className="flex items-center gap-2 text-sm text-emerald-400 bg-emerald-500/15 rounded-lg px-3 py-2">
                           <CheckCircle size={14} />
                           Proposta enviada — aguardando escolha do cliente
                         </div>
                       )}
                       {os.status === 'aguardando_aprovacao' && !alreadySubmitted && (
-                        <div className="flex items-center gap-2 text-sm text-gray-600 bg-gray-50 rounded-lg px-3 py-2">
+                        <div className="flex items-center gap-2 text-sm text-steel-400 bg-navy-800/50 rounded-lg px-3 py-2">
                           <Clock size={14} />
                           Cotação aberta — envie sua proposta para concorrer
                         </div>
@@ -399,28 +399,28 @@ export default function CredenciadoServiceOrders() {
       <Modal open={!!budgetModalOS} onClose={() => setBudgetModalOS(null)} title={`Proposta — ${budgetModalOS?.os_number}`} size="xl">
         <div className="space-y-5">
           {error && (
-            <div className="flex items-center gap-2 bg-red-50 border border-red-200 rounded-lg px-4 py-3 text-red-700 text-sm">
+            <div className="flex items-center gap-2 fin-tile fin-tile-danger rounded-lg px-4 py-3 text-red-400 text-sm">
               <AlertCircle size={16} className="flex-shrink-0" />
               {error}
             </div>
           )}
 
-          <div className="bg-blue-50 rounded-xl p-4 text-sm text-blue-800">
+          <div className="bg-chart-5/10 rounded-xl p-4 text-sm text-cyan-200">
             <p className="font-semibold">{budgetModalOS?.title}</p>
-            <p className="text-xs text-blue-600 mt-0.5">{budgetModalOS?.description}</p>
-            <p className="text-xs text-blue-600 mt-2">O cliente comparará sua proposta com as demais e escolherá a melhor.</p>
+            <p className="text-xs text-brass-500 mt-0.5">{budgetModalOS?.description}</p>
+            <p className="text-xs text-brass-500 mt-2">O cliente comparará sua proposta com as demais e escolherá a melhor.</p>
           </div>
 
           <div>
             <div className="flex items-center justify-between mb-3">
-              <h4 className="text-sm font-semibold text-gray-700">Itens da Proposta</h4>
+              <h4 className="text-sm font-semibold text-fog-200">Itens da Proposta</h4>
               <button onClick={addItem} className="btn-secondary text-xs gap-1.5 py-1.5">
                 <Plus size={13} /> Adicionar Item
               </button>
             </div>
             <div className="space-y-3">
               {budgetForm.items.map((item, idx) => (
-                <div key={idx} className="bg-gray-50 rounded-xl p-3 space-y-2">
+                <div key={idx} className="bg-navy-800/50 rounded-xl p-3 space-y-2">
                   <div className="grid grid-cols-2 gap-2">
                     <div>
                       <label className="form-label">Tipo</label>
@@ -467,13 +467,13 @@ export default function CredenciadoServiceOrders() {
                     </div>
                     <div>
                       <label className="form-label">Total</label>
-                      <div className="form-input bg-gray-100 text-gray-700 font-semibold">
+                      <div className="form-input bg-navy-800 text-fog-200 font-semibold">
                         {formatCurrency((parseFloat(item.quantity) || 0) * (parseFloat(item.unit_price) || 0))}
                       </div>
                     </div>
                   </div>
                   {budgetForm.items.length > 1 && (
-                    <button onClick={() => removeItem(idx)} className="text-xs text-red-500 hover:text-red-700">
+                    <button onClick={() => removeItem(idx)} className="text-xs text-red-500 hover:text-red-400">
                       Remover item
                     </button>
                   )}
@@ -482,13 +482,13 @@ export default function CredenciadoServiceOrders() {
             </div>
           </div>
 
-          <div className="bg-gray-50 rounded-xl p-4 space-y-2 text-sm">
-            {totalParts > 0 && <div className="flex justify-between"><span className="text-gray-500">Peças</span><span>{formatCurrency(totalParts)}</span></div>}
-            {totalServices > 0 && <div className="flex justify-between"><span className="text-gray-500">Serviços</span><span>{formatCurrency(totalServices)}</span></div>}
-            {totalLabor > 0 && <div className="flex justify-between"><span className="text-gray-500">Mão de Obra</span><span>{formatCurrency(totalLabor)}</span></div>}
-            <div className="flex justify-between font-bold text-base pt-2 border-t border-gray-200">
+          <div className="bg-navy-800/50 rounded-xl p-4 space-y-2 text-sm">
+            {totalParts > 0 && <div className="flex justify-between"><span className="text-steel-400">Peças</span><span>{formatCurrency(totalParts)}</span></div>}
+            {totalServices > 0 && <div className="flex justify-between"><span className="text-steel-400">Serviços</span><span>{formatCurrency(totalServices)}</span></div>}
+            {totalLabor > 0 && <div className="flex justify-between"><span className="text-steel-400">Mão de Obra</span><span>{formatCurrency(totalLabor)}</span></div>}
+            <div className="flex justify-between font-bold text-base pt-2 border-t border-steel-600/25">
               <span>Total Geral</span>
-              <span className="text-emerald-700">{formatCurrency(grandTotal)}</span>
+              <span className="text-emerald-400">{formatCurrency(grandTotal)}</span>
             </div>
           </div>
 
@@ -506,7 +506,7 @@ export default function CredenciadoServiceOrders() {
           <div className="flex justify-end gap-3 pt-2">
             <button onClick={() => setBudgetModalOS(null)} className="btn-secondary">Cancelar</button>
             <button onClick={handleSubmitBudget} disabled={saving} className="btn-primary gap-2">
-              {saving ? <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" /> : <CheckCircle size={16} />}
+              {saving ? <div className="w-4 h-4 border-2 border-brass-500 border-t-transparent rounded-full animate-spin" /> : <CheckCircle size={16} />}
               Enviar Proposta
             </button>
           </div>

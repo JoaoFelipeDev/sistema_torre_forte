@@ -6,6 +6,8 @@ import Modal from '../../components/Modal';
 import ExportModal from '../../components/ExportModal';
 import type { ExportColumn } from '../../lib/export';
 import { ASSET_STATUS_COLORS, ASSET_STATUS_LABELS } from '../../lib/utils';
+import { useConfirm } from '../../components/ConfirmDialog';
+import { toast, getDeleteErrorMessage } from '../../lib/toast';
 
 type VesselWithClient = Vessel & { clients?: ClientSummary };
 
@@ -20,10 +22,11 @@ const EMPTY: Partial<Vessel> = {
 };
 
 function SectionTitle({ children }: { children: React.ReactNode }) {
-  return <h3 className="text-sm font-semibold text-gray-900 border-b border-gray-100 pb-2 mb-3 col-span-2">{children}</h3>;
+  return <h3 className="text-sm font-semibold text-fog-100 border-b border-steel-600/20 pb-2 mb-3 col-span-2">{children}</h3>;
 }
 
 export default function VesselsPage() {
+  const { confirm } = useConfirm();
   const [vessels, setVessels] = useState<VesselWithClient[]>([]);
   const [clients, setClients] = useState<ClientSummary[]>([]);
   const [contracts, setContracts] = useState<Contract[]>([]);
@@ -128,8 +131,19 @@ export default function VesselsPage() {
   }
 
   async function handleDelete(id: string) {
-    if (!confirm('Excluir esta embarcação?')) return;
-    await supabase.from('vessels').delete().eq('id', id);
+    const ok = await confirm({
+      title: 'Excluir embarcação',
+      description: 'Deseja excluir esta embarcação?',
+      confirmLabel: 'Excluir',
+      destructive: true,
+    });
+    if (!ok) return;
+    const { error } = await supabase.from('vessels').delete().eq('id', id);
+    if (error) {
+      toast.error(getDeleteErrorMessage(error, 'embarcação'));
+      return;
+    }
+    toast.success('Embarcação excluída.');
     loadData();
   }
 
@@ -166,12 +180,22 @@ export default function VesselsPage() {
     status: ASSET_STATUS_LABELS[v.status] ?? v.status,
   }));
 
+  const exportColumnStyles = {
+    name: { wrap: true, width: '28%' },
+    type: { width: '8%' },
+    client: { wrap: true, width: '22%' },
+    length: { width: '10%', align: 'right' as const },
+    max_speed: { width: '10%', align: 'right' as const },
+    passengers: { width: '10%', align: 'right' as const },
+    status: { width: '12%' },
+  };
+
   return (
     <div className="p-6 space-y-5">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Embarcações</h1>
-          <p className="text-gray-500 text-sm mt-0.5">Frota náutica cadastrada — catálogo técnico ANEXO III</p>
+          <h1 className="text-2xl font-bold text-fog-100">Embarcações</h1>
+          <p className="text-steel-400 text-sm mt-0.5">Frota náutica cadastrada — catálogo técnico ANEXO III</p>
         </div>
         <div className="flex items-center gap-2">
           <button onClick={() => setExportOpen(true)} className="btn-secondary"><Download size={16} /> Exportar</button>
@@ -181,53 +205,62 @@ export default function VesselsPage() {
 
       <div className="card p-4">
         <div className="relative">
-          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-steel-500" />
           <input value={search} onChange={(e) => setSearch(e.target.value)} className="form-input pl-9" placeholder="Buscar por nome, tipo, inscrição ou cliente..." />
         </div>
       </div>
 
       <div className="card overflow-hidden">
         {loading ? (
-          <div className="flex items-center justify-center py-16"><Loader2 size={24} className="animate-spin text-blue-600" /></div>
+          <div className="flex items-center justify-center py-16"><Loader2 size={24} className="animate-spin text-brass-500" /></div>
         ) : (
-          <table className="w-full text-sm">
+          <table className="w-full text-sm table-fixed table-divider">
+            <colgroup>
+              <col className="w-[30%]" />
+              <col className="w-[10%]" />
+              <col className="w-[22%]" />
+              <col className="w-[10%]" />
+              <col className="w-[10%]" />
+              <col className="w-[10%]" />
+              <col className="w-[8%]" />
+            </colgroup>
             <thead>
-              <tr className="bg-gray-50 border-b border-gray-100">
-                <th className="text-left px-5 py-3 text-xs font-semibold text-gray-500 uppercase">Embarcação</th>
-                <th className="text-left px-5 py-3 text-xs font-semibold text-gray-500 uppercase">Tipo</th>
-                <th className="text-left px-5 py-3 text-xs font-semibold text-gray-500 uppercase">Cliente</th>
-                <th className="text-left px-5 py-3 text-xs font-semibold text-gray-500 uppercase">Comprimento</th>
-                <th className="text-left px-5 py-3 text-xs font-semibold text-gray-500 uppercase">Passageiros</th>
-                <th className="text-left px-5 py-3 text-xs font-semibold text-gray-500 uppercase">Status</th>
-                <th className="px-5 py-3" />
+              <tr className="bg-navy-800/50 border-b border-steel-600/20">
+                <th className="text-left px-3 py-3 text-xs font-semibold text-steel-400 uppercase">Embarcação</th>
+                <th className="text-left px-3 py-3 text-xs font-semibold text-steel-400 uppercase">Tipo</th>
+                <th className="text-left px-3 py-3 text-xs font-semibold text-steel-400 uppercase">Cliente</th>
+                <th className="text-left px-3 py-3 text-xs font-semibold text-steel-400 uppercase">Comprimento</th>
+                <th className="text-left px-3 py-3 text-xs font-semibold text-steel-400 uppercase">Passageiros</th>
+                <th className="text-left px-3 py-3 text-xs font-semibold text-steel-400 uppercase">Status</th>
+                <th className="px-3 py-3" />
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-50">
+            <tbody>
               {filtered.length === 0 ? (
-                <tr><td colSpan={7} className="px-5 py-10 text-center text-gray-400">{search ? 'Nenhuma embarcação encontrada.' : 'Nenhuma embarcação cadastrada.'}</td></tr>
+                <tr><td colSpan={7} className="px-3 py-10 text-center text-steel-500">{search ? 'Nenhuma embarcação encontrada.' : 'Nenhuma embarcação cadastrada.'}</td></tr>
               ) : (
                 filtered.map((v) => (
                   <tr key={v.id} className="table-row-hover">
-                    <td className="px-5 py-3">
-                      <div className="flex items-center gap-2">
-                        <div className="w-7 h-7 bg-cyan-50 rounded-lg flex items-center justify-center flex-shrink-0">
-                          <Anchor size={14} className="text-cyan-600" />
+                    <td className="px-3 py-3">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <div className="asset-icon w-6 h-6">
+                          <Anchor size={12} />
                         </div>
-                        <div>
-                          <p className="font-medium text-gray-900">{v.name}</p>
-                          {v.registration_number && <p className="text-xs text-gray-500">Insc: {v.registration_number}</p>}
+                        <div className="min-w-0">
+                          <p className="font-medium text-fog-100 truncate" title={v.name}>{v.name}</p>
+                          {v.registration_number && <p className="text-xs text-steel-400 truncate">Insc: {v.registration_number}</p>}
                         </div>
                       </div>
                     </td>
-                    <td className="px-5 py-3 text-gray-600 capitalize">{v.vessel_type?.replace(/_/g, ' ')}</td>
-                    <td className="px-5 py-3 text-gray-600">{v.clients?.razao_social ?? '-'}</td>
-                    <td className="px-5 py-3 text-gray-600">{v.length_total_m != null ? `${v.length_total_m} m` : '-'}</td>
-                    <td className="px-5 py-3 text-gray-600">{v.passenger_capacity ?? '-'}</td>
-                    <td className="px-5 py-3"><span className={`badge ${ASSET_STATUS_COLORS[v.status]}`}>{ASSET_STATUS_LABELS[v.status]}</span></td>
-                    <td className="px-5 py-3">
+                    <td className="px-3 py-3 text-steel-400 capitalize truncate">{v.vessel_type?.replace(/_/g, ' ')}</td>
+                    <td className="px-3 py-3 text-steel-400 truncate" title={v.clients?.razao_social ?? '-'}>{v.clients?.razao_social ?? '-'}</td>
+                    <td className="px-3 py-3 text-steel-400 whitespace-nowrap">{v.length_total_m != null ? `${v.length_total_m} m` : '-'}</td>
+                    <td className="px-3 py-3 text-steel-400">{v.passenger_capacity ?? '-'}</td>
+                    <td className="px-3 py-3"><span className={`badge ${ASSET_STATUS_COLORS[v.status]}`}>{ASSET_STATUS_LABELS[v.status]}</span></td>
+                    <td className="px-3 py-3">
                       <div className="flex items-center justify-end gap-1">
-                        <button onClick={() => openEdit(v)} className="p-1.5 rounded hover:bg-gray-100 text-gray-500 hover:text-blue-600 transition-colors"><Edit2 size={15} /></button>
-                        <button onClick={() => handleDelete(v.id)} className="p-1.5 rounded hover:bg-gray-100 text-gray-500 hover:text-red-600 transition-colors"><Trash2 size={15} /></button>
+                        <button onClick={() => openEdit(v)} className="p-1.5 rounded hover:bg-navy-800 text-steel-400 hover:text-brass-500 transition-colors"><Edit2 size={15} /></button>
+                        <button onClick={() => handleDelete(v.id)} className="p-1.5 rounded hover:bg-navy-800 text-steel-400 hover:text-red-600 transition-colors"><Trash2 size={15} /></button>
                       </div>
                     </td>
                   </tr>
@@ -403,7 +436,7 @@ export default function VesselsPage() {
               <textarea value={form.notes ?? ''} onChange={f('notes')} className="form-input min-h-[70px] resize-none" />
             </div>
           </div>
-          {error && <p className="text-red-600 text-sm bg-red-50 px-3 py-2 rounded-lg">{error}</p>}
+          {error && <p className="form-error">{error}</p>}
           <div className="flex justify-end gap-3 pt-2">
             <button onClick={() => setModalOpen(false)} className="btn-secondary">Cancelar</button>
             <button onClick={handleSave} disabled={saving} className="btn-primary">
@@ -422,6 +455,7 @@ export default function VesselsPage() {
         rows={exportRows}
         filters={search ? { Busca: search } : {}}
         filename="embarcacoes"
+        columnStyles={exportColumnStyles}
       />
     </div>
   );

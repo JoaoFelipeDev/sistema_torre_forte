@@ -9,6 +9,7 @@ import type { ExportColumn } from '../../lib/export';
 import {
   ASSET_STATUS_LABELS, CONTRACT_STATUS_LABELS, formatDate, OS_STATUS_LABELS,
 } from '../../lib/utils';
+import { toast } from '../../lib/toast';
 
 interface ReportConfig {
   id: string;
@@ -35,7 +36,7 @@ export default function ReportsPage() {
       id: 'clients',
       label: 'Clientes',
       description: 'Cadastro de clientes ativos e inativos',
-      icon: <Users size={22} className="text-blue-600" />,
+      icon: <Users size={22} className="text-brass-500" />,
       filename: 'clientes',
       title: 'Relatório de Clientes',
       load: async () => {
@@ -60,7 +61,7 @@ export default function ReportsPage() {
       id: 'credenciados',
       label: 'Credenciados',
       description: 'Rede de oficinas e prestadores',
-      icon: <Truck size={22} className="text-amber-600" />,
+      icon: <Truck size={22} className="text-amber-400" />,
       filename: 'credenciados',
       title: 'Relatório de Credenciados',
       load: async () => {
@@ -85,7 +86,7 @@ export default function ReportsPage() {
       id: 'contracts',
       label: 'Contratos',
       description: 'Valores contratados, empenhados e saldos',
-      icon: <FileText size={22} className="text-emerald-600" />,
+      icon: <FileText size={22} className="text-emerald-400" />,
       filename: 'contratos',
       title: 'Relatório de Contratos',
       load: async () => {
@@ -112,7 +113,7 @@ export default function ReportsPage() {
       id: 'vehicles',
       label: 'Veículos',
       description: 'Frota automotiva',
-      icon: <Car size={22} className="text-blue-600" />,
+      icon: <Car size={22} className="text-brass-500" />,
       filename: 'veiculos',
       title: 'Relatório de Veículos',
       load: async () => {
@@ -139,7 +140,7 @@ export default function ReportsPage() {
       id: 'vessels',
       label: 'Embarcações',
       description: 'Catálogo náutico técnico',
-      icon: <Anchor size={22} className="text-cyan-600" />,
+      icon: <Anchor size={22} className="text-cyan-400" />,
       filename: 'embarcacoes',
       title: 'Relatório de Embarcações',
       load: async () => {
@@ -166,7 +167,7 @@ export default function ReportsPage() {
       id: 'machines',
       label: 'Máquinas e Caminhões',
       description: 'Equipamentos pesados',
-      icon: <Truck size={22} className="text-amber-700" />,
+      icon: <Truck size={22} className="text-amber-300" />,
       filename: 'maquinas',
       title: 'Relatório de Máquinas e Caminhões',
       load: async () => {
@@ -247,7 +248,7 @@ export default function ReportsPage() {
       id: 'budgets',
       label: 'Orçamentos',
       description: 'Propostas e cotações',
-      icon: <DollarSign size={22} className="text-green-600" />,
+      icon: <DollarSign size={22} className="text-signal-green-600" />,
       filename: 'orcamentos',
       title: 'Relatório de Orçamentos',
       load: async () => {
@@ -297,7 +298,7 @@ export default function ReportsPage() {
       id: 'audit',
       label: 'Auditoria',
       description: 'Log de ações do sistema',
-      icon: <ShieldCheck size={22} className="text-gray-600" />,
+      icon: <ShieldCheck size={22} className="text-steel-400" />,
       filename: 'auditoria',
       title: 'Relatório de Auditoria',
       load: async () => {
@@ -327,7 +328,7 @@ export default function ReportsPage() {
       setExportData({ title: report.title, filename: report.filename, columns, rows });
       setExportOpen(true);
     } catch {
-      alert('Erro ao carregar dados do relatório.');
+      toast.error('Erro ao carregar dados do relatório.');
     }
     setLoadingId(null);
   }
@@ -335,8 +336,8 @@ export default function ReportsPage() {
   return (
     <div className="p-6 space-y-5">
       <div>
-        <h1 className="text-2xl font-bold text-gray-900">Relatórios</h1>
-        <p className="text-gray-500 text-sm mt-0.5">Central de exportação — PDF ou CSV</p>
+        <h1 className="text-2xl font-bold text-fog-100">Relatórios</h1>
+        <p className="text-steel-400 text-sm mt-0.5">Central de exportação — PDF ou CSV</p>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -346,15 +347,15 @@ export default function ReportsPage() {
             type="button"
             onClick={() => openReport(report)}
             disabled={loadingId === report.id}
-            className="card p-5 text-left hover:shadow-md transition-shadow hover:border-blue-200 disabled:opacity-60"
+            className="card p-5 text-left hover:shadow-md transition-shadow hover:border-cyan-500/25 disabled:opacity-60"
           >
             <div className="flex items-start gap-4">
-              <div className="w-11 h-11 rounded-xl bg-gray-50 flex items-center justify-center flex-shrink-0">
-                {loadingId === report.id ? <Loader2 size={22} className="animate-spin text-blue-600" /> : report.icon}
+              <div className="w-11 h-11 rounded-xl bg-navy-800/50 flex items-center justify-center flex-shrink-0">
+                {loadingId === report.id ? <Loader2 size={22} className="animate-spin text-brass-500" /> : report.icon}
               </div>
               <div>
-                <p className="font-semibold text-gray-900">{report.label}</p>
-                <p className="text-xs text-gray-500 mt-1">{report.description}</p>
+                <p className="font-semibold text-fog-100">{report.label}</p>
+                <p className="text-xs text-steel-400 mt-1">{report.description}</p>
               </div>
             </div>
           </button>

@@ -1,0 +1,76 @@
+import { ReactNode, useEffect, useRef } from 'react';
+import { animate } from 'animejs';
+import { useReducedMotion } from '../../hooks/useReducedMotion';
+
+interface KpiCardProps {
+  label: string;
+  value: number;
+  icon: ReactNode;
+  suffix?: string;
+  format?: 'number' | 'currency' | 'percent';
+  accent?: 'lime' | 'green' | 'purple' | 'steel';
+}
+
+const accentStyles = {
+  lime: 'text-brass-500 bg-brass-500/15 border-brass-500/25',
+  green: 'text-signal-green-600 bg-signal-green-600/15 border-signal-green-600/25',
+  purple: 'text-accent-purple bg-accent-purple/15 border-accent-purple/25',
+  steel: 'text-steel-400 bg-steel-600/15 border-steel-600/25',
+};
+
+function formatValue(value: number, format: KpiCardProps['format']): string {
+  if (format === 'currency') {
+    return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }).format(value);
+  }
+  if (format === 'percent') return `${value.toFixed(1)}%`;
+  return value.toLocaleString('pt-BR');
+}
+
+export default function KpiCard({
+  label,
+  value,
+  icon,
+  suffix,
+  format = 'number',
+  accent = 'lime',
+}: KpiCardProps) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const reduced = useReducedMotion();
+  const prev = useRef(value);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    if (reduced) {
+      el.textContent = formatValue(value, format);
+      prev.current = value;
+      return;
+    }
+    const obj = { val: prev.current };
+    animate(obj, {
+      val: value,
+      duration: 900,
+      ease: 'outExpo',
+      onUpdate: () => {
+        if (el) el.textContent = formatValue(obj.val, format);
+      },
+      onComplete: () => { prev.current = value; },
+    });
+  }, [value, format, reduced]);
+
+  return (
+    <div className="kpi-card group">
+      <div className="absolute inset-0 bg-gradient-to-br from-brass-500/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none" />
+      <div className={`w-10 h-10 rounded-xl border flex items-center justify-center flex-shrink-0 ${accentStyles[accent]}`}>
+        {icon}
+      </div>
+      <div className="mt-3">
+        <p className="text-[11px] uppercase tracking-wider text-steel-400 font-medium">{label}</p>
+        <p className="text-2xl font-mono font-bold text-fog-100 mt-1 tabular-nums">
+          <span ref={ref}>{formatValue(value, format)}</span>
+          {suffix && <span className="text-sm text-steel-400 font-sans ml-1">{suffix}</span>}
+        </p>
+      </div>
+    </div>
+  );
+}

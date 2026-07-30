@@ -1,35 +1,70 @@
 import { useEffect, useState, useMemo, useRef } from 'react';
 import {
-  Anchor, Car, CheckCircle, Clock, ClipboardList, DollarSign, FileText, TrendingUp, Users, X,
+  CheckCircle, ClipboardList, Clock, DollarSign, Radio, TrendingUp, Truck, X,
 } from 'lucide-react';
 import gsap from 'gsap';
+import { motion } from 'motion/react';
 import { supabase } from '../../lib/supabase';
-import { formatCurrency, OS_STATUS_COLORS, OS_STATUS_LABELS, CONTRACT_STATUS_LABELS } from '../../lib/utils';
+import {
+  formatCurrency, OS_STATUS_COLORS, OS_STATUS_LABELS, CONTRACT_STATUS_LABELS,
+} from '../../lib/utils';
 import { Client, Contract } from '../../types';
 import ContractFinancialPanel from '../../components/financial/ContractFinancialPanel';
 import FinancialWaterfall from '../../components/financial/FinancialWaterfall';
 import { aggregateContractFinancials } from '../../lib/finance';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
+import KpiCard from '../../components/dashboard/KpiCard';
+import DonutChart from '../../components/dashboard/DonutChart';
+import OsTrendChart, { TrendPoint } from '../../components/dashboard/OsTrendChart';
+import CredenciadoBarChart, { CredenciadoBar } from '../../components/dashboard/CredenciadoBarChart';
 
 interface ContractWithClient extends Contract {
   clients: Client;
 }
 
-interface RecentOS {
-  os_number: string;
-  title: string;
+interface OsRow {
   status: string;
   approved_value: number;
+  os_number: string;
+  title: string;
+  created_at: string;
+  opened_at?: string;
+  finished_at?: string;
+  credenciado_id?: string;
   clients?: { razao_social: string };
+  credenciados?: { razao_social: string };
 }
+
+const OPEN_STATUSES = ['aberta', 'em_analise', 'aguardando_diagnostico', 'aguardando_orcamento', 'aguardando_aprovacao', 'aguardando_liberacao', 'aprovada', 'em_execucao'];
+const DONE_STATUSES = ['finalizada', 'faturada', 'paga'];
+const INVOICED_STATUSES = ['faturada', 'paga'];
+
+const STATUS_CHART_COLORS: Record<string, string> = {
+  aberta: '#d9ec39',
+  em_analise: '#999fa7',
+  aguardando_diagnostico: '#727880',
+  aguardando_orcamento: '#5a6068',
+  aguardando_aprovacao: '#c5e030',
+  aguardando_liberacao: '#e8a838',
+  aprovada: '#7cb87a',
+  em_execucao: '#00b8e1',
+  finalizada: '#89b559',
+  faturada: '#9964e5',
+  paga: '#4c8141',
+  cancelada: '#e64343',
+  reprovada: '#c23b3b',
+};
+
+const MONTH_LABELS = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
 
 type ViewMode = 'global' | 'individual';
 
 export default function GestorDashboard() {
-  const [recentOS, setRecentOS] = useState<RecentOS[]>([]);
+  const [allOrders, setAllOrders] = useState<OsRow[]>([]);
+  const [recentOS, setRecentOS] = useState<OsRow[]>([]);
   const [contracts, setContracts] = useState<ContractWithClient[]>([]);
-  const [counts, setCounts] = useState({ clients: 0, vehicles: 0, vessels: 0, credenciados: 0 });
-  const [osCounts, setOsCounts] = useState({ aberta: 0, emExecucao: 0, finalizada: 0, cancelada: 0 });
+  const [fleetCounts, setFleetCounts] = useState({ vehicles: 0, vessels: 0, machines: 0, aircraft: 0 });
+  const [approvedBudgets, setApprovedBudgets] = useState(0);
   const [loading, setLoading] = useState(true);
   const [viewMode, setViewMode] = useState<ViewMode>('global');
   const [filterStatus, setFilterStatus] = useState('all');
@@ -44,37 +79,36 @@ export default function GestorDashboard() {
     if (reduced || loading || !kpiRef.current) return;
     gsap.fromTo(
       kpiRef.current.children,
-      { opacity: 0, y: 20 },
-      { opacity: 1, y: 0, duration: 0.55, stagger: 0.07, ease: 'power3.out' }
+      { opacity: 0, y: 24 },
+      { opacity: 1, y: 0, duration: 0.6, stagger: 0.08, ease: 'power3.out' },
     );
   }, [loading, reduced]);
 
   async function loadDashboard() {
     setLoading(true);
-    const [clients, contractsRes, vehicles, vessels, credenciados, orders] = await Promise.all([
-      supabase.from('clients').select('id').eq('status', 'ativo'),
+    const [contractsRes, vehicles, vessels, machines, aircraft, orders, budgets] = await Promise.all([
       supabase.from('contracts').select('*, clients(*)').order('created_at', { ascending: false }),
       supabase.from('vehicles').select('id'),
       supabase.from('vessels').select('id'),
-      supabase.from('credenciados').select('id').eq('status', 'ativo'),
-      supabase.from('service_orders').select('status, approved_value, os_number, title, clients(razao_social)').order('created_at', { ascending: false }),
+      supabase.from('machines').select('id'),
+      supabase.from('aircraft').select('id'),
+      supabase.from('service_orders').select(
+        'status, approved_value, os_number, title, created_at, opened_at, finished_at, credenciado_id, clients(razao_social), credenciados(razao_social)',
+      ).order('created_at', { ascending: false }),
+      supabase.from('budgets').select('id').eq('status', 'aprovado'),
     ]);
 
+    const os = (orders.data ?? []) as unknown as OsRow[];
+    setAllOrders(os);
+    setRecentOS(os.slice(0, 8));
     setContracts((contractsRes.data ?? []) as ContractWithClient[]);
-    setCounts({
-      clients: clients.data?.length ?? 0,
+    setFleetCounts({
       vehicles: vehicles.data?.length ?? 0,
       vessels: vessels.data?.length ?? 0,
-      credenciados: credenciados.data?.length ?? 0,
+      machines: machines.data?.length ?? 0,
+      aircraft: aircraft.data?.length ?? 0,
     });
-    const os = orders.data ?? [];
-    setOsCounts({
-      aberta: os.filter((o) => ['aberta','em_analise','aguardando_diagnostico','aguardando_orcamento','aguardando_aprovacao'].includes(o.status)).length,
-      emExecucao: os.filter((o) => ['aprovada','em_execucao'].includes(o.status)).length,
-      finalizada: os.filter((o) => ['finalizada','faturada','paga'].includes(o.status)).length,
-      cancelada: os.filter((o) => ['cancelada','reprovada'].includes(o.status)).length,
-    });
-    setRecentOS(os.slice(0, 8) as unknown as RecentOS[]);
+    setApprovedBudgets(budgets.data?.length ?? 0);
     setLoading(false);
   }
 
@@ -93,6 +127,114 @@ export default function GestorDashboard() {
     return true;
   }), [contracts, filterStatus, filterClient]);
 
+  const kpis = useMemo(() => {
+    const osAbertas = allOrders.filter((o) => OPEN_STATUSES.includes(o.status)).length;
+    const frotaTotal = fleetCounts.vehicles + fleetCounts.vessels + fleetCounts.machines + fleetCounts.aircraft;
+    const osFaturadas = allOrders.filter((o) => INVOICED_STATUSES.includes(o.status)).length;
+    const valorFaturado = allOrders
+      .filter((o) => INVOICED_STATUSES.includes(o.status))
+      .reduce((s, o) => s + (o.approved_value ?? 0), 0);
+
+    const finishedWithDates = allOrders.filter((o) => o.finished_at && (o.opened_at || o.created_at));
+    let kpi5Value = 0;
+    let kpi5Format: 'number' | 'percent' = 'percent';
+    let kpi5Label = 'Taxa de Conclusão';
+
+    if (finishedWithDates.length >= 3) {
+      const totalDays = finishedWithDates.reduce((s, o) => {
+        const start = new Date(o.opened_at ?? o.created_at).getTime();
+        const end = new Date(o.finished_at!).getTime();
+        return s + (end - start) / (1000 * 60 * 60 * 24);
+      }, 0);
+      kpi5Value = totalDays / finishedWithDates.length;
+      kpi5Format = 'number';
+      kpi5Label = 'Lead Time Médio (dias)';
+    } else {
+      kpi5Value = allOrders.length > 0
+        ? (allOrders.filter((o) => DONE_STATUSES.includes(o.status)).length / allOrders.length) * 100
+        : 0;
+    }
+
+    return {
+      osAbertas,
+      frotaTotal,
+      osFaturadas: osFaturadas || approvedBudgets,
+      valorFaturado: valorFaturado || globalFinancial.invoiced,
+      kpi5Value,
+      kpi5Format,
+      kpi5Label,
+    };
+  }, [allOrders, fleetCounts, approvedBudgets, globalFinancial.invoiced]);
+
+  const trendData = useMemo((): TrendPoint[] => {
+    const now = new Date();
+    const months: TrendPoint[] = [];
+    for (let i = 5; i >= 0; i--) {
+      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      const label = `${MONTH_LABELS[d.getMonth()]}/${String(d.getFullYear()).slice(2)}`;
+      const inMonth = allOrders.filter((o) => {
+        const cd = new Date(o.created_at);
+        return cd.getFullYear() === d.getFullYear() && cd.getMonth() === d.getMonth();
+      });
+      const concluidas = inMonth.filter((o) => DONE_STATUSES.includes(o.status)).length;
+      months.push({
+        month: label,
+        total: inMonth.length,
+        concluidas,
+        taxa: inMonth.length > 0 ? Math.round((concluidas / inMonth.length) * 100) : 0,
+      });
+    }
+    return months;
+  }, [allOrders]);
+
+  const osStatusDonut = useMemo(() => {
+    const groups: Record<string, number> = {};
+    allOrders.forEach((o) => { groups[o.status] = (groups[o.status] ?? 0) + 1; });
+    return Object.entries(groups)
+      .map(([status, value]) => ({
+        label: OS_STATUS_LABELS[status] ?? status,
+        value,
+        color: STATUS_CHART_COLORS[status] ?? '#727880',
+      }))
+      .sort((a, b) => b.value - a.value)
+      .slice(0, 6);
+  }, [allOrders]);
+
+  const fleetDonut = useMemo(() => [
+    { label: 'Veículos', value: fleetCounts.vehicles, color: '#d9ec39' },
+    { label: 'Embarcações', value: fleetCounts.vessels, color: '#00b8e1' },
+    { label: 'Máquinas', value: fleetCounts.machines, color: '#9964e5' },
+    { label: 'Aeronaves', value: fleetCounts.aircraft, color: '#89b559' },
+  ], [fleetCounts]);
+
+  const credenciadoBars = useMemo((): CredenciadoBar[] => {
+    const map = new Map<string, CredenciadoBar>();
+    allOrders.forEach((o) => {
+      const name = o.credenciados?.razao_social ?? 'Sem credenciado';
+      const cur = map.get(name) ?? { name, count: 0, value: 0 };
+      cur.count += 1;
+      cur.value += o.approved_value ?? 0;
+      map.set(name, cur);
+    });
+    return Array.from(map.values());
+  }, [allOrders]);
+
+  const topClients = useMemo(() => {
+    const map = new Map<string, { name: string; count: number; value: number }>();
+    allOrders.forEach((o) => {
+      const name = o.clients?.razao_social ?? '—';
+      const cur = map.get(name) ?? { name, count: 0, value: 0 };
+      cur.count += 1;
+      cur.value += o.approved_value ?? 0;
+      map.set(name, cur);
+    });
+    return Array.from(map.values()).sort((a, b) => b.value - a.value).slice(0, 5);
+  }, [allOrders]);
+
+  const panelMotion = reduced
+    ? {}
+    : { initial: { opacity: 0, y: 16 }, animate: { opacity: 1, y: 0 }, transition: { duration: 0.45 } };
+
   if (loading) {
     return (
       <div className="flex items-center justify-center h-full p-12">
@@ -102,167 +244,210 @@ export default function GestorDashboard() {
   }
 
   return (
-    <div className="p-6 space-y-6">
-      <div>
-        <h1 className="page-title">Dashboard</h1>
-        <p className="page-subtitle">Visão geral da operação em tempo real</p>
+    <div className="p-4 md:p-6 space-y-6 min-h-full bg-navy-950">
+      {/* Header Torre de Controle */}
+      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+        <div>
+          <div className="flex items-center gap-2 mb-1">
+            <Radio size={16} className="text-brass-500 animate-pulse" />
+            <span className="text-[11px] uppercase tracking-[0.2em] text-brass-500 font-medium">Torre de Controle</span>
+          </div>
+          <h1 className="page-title text-glow-lime">Dashboard Operacional</h1>
+          <p className="page-subtitle">Visão em tempo real da frota, OS e financeiro contratual</p>
+        </div>
+        <div className="flex gap-3 flex-wrap items-end">
+          <div className="min-w-[140px]">
+            <label className="text-[10px] uppercase tracking-wider text-steel-400 mb-1 block">Contrato</label>
+            <select value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)} className="form-select text-sm py-2">
+              <option value="all">Todos status</option>
+              {Object.entries(CONTRACT_STATUS_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            </select>
+          </div>
+          <div className="min-w-[160px]">
+            <label className="text-[10px] uppercase tracking-wider text-steel-400 mb-1 block">Cliente</label>
+            <select value={filterClient} onChange={(e) => setFilterClient(e.target.value)} className="form-select text-sm py-2">
+              <option value="all">Todos clientes</option>
+              {clientOptions.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+            </select>
+          </div>
+          {(filterStatus !== 'all' || filterClient !== 'all') && (
+            <button onClick={() => { setFilterStatus('all'); setFilterClient('all'); }} className="btn-secondary text-xs h-9 px-3 flex items-center gap-1">
+              <X size={13} /> Limpar
+            </button>
+          )}
+        </div>
       </div>
 
-      <div className="panel p-6 space-y-5">
-        <div className="flex items-center justify-between flex-wrap gap-3">
-          <h3 className="text-sm font-display font-semibold text-navy-950 flex items-center gap-2 uppercase tracking-wide">
-            <DollarSign size={16} className="text-brass-500" />
-            {viewMode === 'global' ? 'Resumo Financeiro' : 'Por Contrato'}
-          </h3>
-          <div className="flex items-center bg-fog-100 rounded-lg p-1 gap-1 border border-steel-600/10">
-            <button
-              onClick={() => { setViewMode('global'); setSelectedContract(null); }}
-              className={`px-3 py-1.5 rounded-md text-xs font-medium transition-all ${viewMode === 'global' ? 'bg-white text-brass-500 shadow-sm' : 'text-steel-600'}`}
-            >
-              Global
-            </button>
-            <button
-              onClick={() => setViewMode('individual')}
-              className={`px-3 py-1.5 rounded-md text-xs font-medium transition-all ${viewMode === 'individual' ? 'bg-white text-brass-500 shadow-sm' : 'text-steel-600'}`}
-            >
-              Por Contrato
-            </button>
+      {/* KPIs */}
+      <div ref={kpiRef} className="grid grid-cols-2 lg:grid-cols-5 gap-3 md:gap-4">
+        <KpiCard label="OS em Andamento" value={kpis.osAbertas} icon={<Clock size={18} />} accent="lime" />
+        <KpiCard label="Frota Total" value={kpis.frotaTotal} icon={<Truck size={18} />} accent="steel" />
+        <KpiCard label="OS Faturadas" value={kpis.osFaturadas} icon={<CheckCircle size={18} />} accent="green" />
+        <KpiCard label="Valor Faturado" value={kpis.valorFaturado} icon={<DollarSign size={18} />} format="currency" accent="purple" />
+        <KpiCard
+          label={kpis.kpi5Label}
+          value={kpis.kpi5Value}
+          icon={<TrendingUp size={18} />}
+          format={kpis.kpi5Format}
+          suffix={kpis.kpi5Format === 'number' ? 'dias' : undefined}
+          accent="lime"
+        />
+      </div>
+
+      {/* Charts grid */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
+        <motion.div {...panelMotion} className="xl:col-span-7 dashboard-panel">
+          <div className="flex items-center justify-between mb-4">
+            <h3 className="text-xs font-display font-semibold text-fog-100 uppercase tracking-wider">Evolução Mensal de OS</h3>
+            <div className="flex gap-3 text-[10px] text-steel-400">
+              <span className="flex items-center gap-1"><span className="w-3 h-0.5 bg-brass-500 inline-block" /> Concluídas</span>
+              <span className="flex items-center gap-1"><span className="w-3 h-0.5 bg-accent-purple inline-block border-dashed" /> Total</span>
+            </div>
           </div>
-        </div>
+          <OsTrendChart data={trendData} />
+        </motion.div>
 
-        {viewMode === 'global' && (
-          <FinancialWaterfall data={globalFinancial} />
-        )}
+        <motion.div {...panelMotion} transition={{ delay: 0.05 }} className="xl:col-span-5 dashboard-panel">
+          <h3 className="text-xs font-display font-semibold text-fog-100 uppercase tracking-wider mb-4">SLA / Conclusão no Prazo</h3>
+          <div className="flex items-center justify-around gap-4">
+            <DonutChart
+              data={osStatusDonut}
+              centerValue={`${allOrders.length > 0 ? Math.round((allOrders.filter((o) => DONE_STATUSES.includes(o.status)).length / allOrders.length) * 100) : 0}%`}
+              centerLabel="Concluídas"
+            />
+          </div>
+        </motion.div>
 
-        {viewMode === 'individual' && (
-          <div className="space-y-4">
-            <div className="flex gap-3 flex-wrap items-end">
-              <div className="flex-1 min-w-[150px]">
-                <label className="text-xs text-steel-600 mb-1 block">Status</label>
-                <select value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)} className="form-select text-sm">
-                  <option value="all">Todos</option>
-                  {Object.entries(CONTRACT_STATUS_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-                </select>
+        <motion.div {...panelMotion} transition={{ delay: 0.1 }} className="xl:col-span-4 dashboard-panel">
+          <h3 className="text-xs font-display font-semibold text-fog-100 uppercase tracking-wider mb-4">OS por Status</h3>
+          <DonutChart data={osStatusDonut} size={120} strokeWidth={18} />
+        </motion.div>
+
+        <motion.div {...panelMotion} transition={{ delay: 0.12 }} className="xl:col-span-4 dashboard-panel">
+          <h3 className="text-xs font-display font-semibold text-fog-100 uppercase tracking-wider mb-4">Mix de Frota</h3>
+          <DonutChart
+            data={fleetDonut}
+            size={120}
+            strokeWidth={18}
+            centerValue={String(kpis.frotaTotal)}
+            centerLabel="Ativos"
+          />
+        </motion.div>
+
+        <motion.div {...panelMotion} transition={{ delay: 0.14 }} className="xl:col-span-4 dashboard-panel">
+          <h3 className="text-xs font-display font-semibold text-fog-100 uppercase tracking-wider mb-4">Top Clientes</h3>
+          <div className="space-y-2">
+            {topClients.length === 0 ? (
+              <p className="text-steel-500 text-sm text-center py-6">Sem dados</p>
+            ) : topClients.map((c, i) => (
+              <div key={c.name} className="flex items-center gap-3 py-2 border-b border-steel-600/15 last:border-0">
+                <span className="w-6 h-6 rounded-lg bg-brass-500/15 text-brass-500 text-xs font-mono flex items-center justify-center">{i + 1}</span>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm text-fog-100 truncate">{c.name}</p>
+                  <p className="text-[10px] text-steel-400">{c.count} OS</p>
+                </div>
+                <span className="font-mono text-xs text-fog-200">{formatCurrency(c.value)}</span>
               </div>
-              <div className="flex-1 min-w-[180px]">
-                <label className="text-xs text-steel-600 mb-1 block">Cliente</label>
-                <select value={filterClient} onChange={(e) => setFilterClient(e.target.value)} className="form-select text-sm">
-                  <option value="all">Todos</option>
-                  {clientOptions.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
-                </select>
-              </div>
-              {(filterStatus !== 'all' || filterClient !== 'all') && (
-                <button onClick={() => { setFilterStatus('all'); setFilterClient('all'); }} className="btn-secondary text-xs h-9 px-3 flex items-center gap-1">
-                  <X size={13} /> Limpar
-                </button>
+            ))}
+          </div>
+        </motion.div>
+
+        <motion.div {...panelMotion} transition={{ delay: 0.16 }} className="xl:col-span-8 dashboard-panel">
+          <h3 className="text-xs font-display font-semibold text-fog-100 uppercase tracking-wider mb-4">Volume por Credenciado</h3>
+          <CredenciadoBarChart data={credenciadoBars} />
+        </motion.div>
+
+        <motion.div {...panelMotion} transition={{ delay: 0.18 }} className="xl:col-span-4 dashboard-panel space-y-4">
+          <div className="flex items-center justify-between">
+            <h3 className="text-xs font-display font-semibold text-fog-100 uppercase tracking-wider flex items-center gap-2">
+              <DollarSign size={14} className="text-brass-500" />
+              Funil Financeiro
+            </h3>
+            <div className="flex items-center bg-navy-800 rounded-lg p-0.5 gap-0.5 border border-steel-600/20">
+              <button
+                onClick={() => { setViewMode('global'); setSelectedContract(null); }}
+                className={`px-2 py-1 rounded text-[10px] font-medium transition-all ${viewMode === 'global' ? 'bg-brass-500 text-navy-950' : 'text-steel-400'}`}
+              >
+                Global
+              </button>
+              <button
+                onClick={() => setViewMode('individual')}
+                className={`px-2 py-1 rounded text-[10px] font-medium transition-all ${viewMode === 'individual' ? 'bg-brass-500 text-navy-950' : 'text-steel-400'}`}
+              >
+                Contrato
+              </button>
+            </div>
+          </div>
+
+          {viewMode === 'global' && <FinancialWaterfall data={globalFinancial} compact />}
+
+          {viewMode === 'individual' && (
+            <div className="space-y-3">
+              {selectedContract ? (
+                <>
+                  <button onClick={() => setSelectedContract(null)} className="text-xs text-brass-500 hover:underline">
+                    ← Voltar
+                  </button>
+                  <ContractFinancialPanel contract={selectedContract} />
+                </>
+              ) : (
+                <div className="space-y-2 max-h-64 overflow-y-auto">
+                  {filteredContracts.slice(0, 6).map((c) => (
+                    <button
+                      key={c.id}
+                      onClick={() => setSelectedContract(c)}
+                      className="w-full text-left p-3 rounded-lg bg-navy-800/60 border border-steel-600/20 hover:border-brass-500/30 transition-colors"
+                    >
+                      <span className="font-mono text-[10px] text-brass-500">{c.contract_number}</span>
+                      <p className="text-xs text-fog-100 truncate mt-0.5">{c.clients?.razao_social}</p>
+                    </button>
+                  ))}
+                </div>
               )}
             </div>
-
-            {selectedContract ? (
-              <div className="space-y-3">
-                <button onClick={() => setSelectedContract(null)} className="text-xs text-brass-500 hover:underline">
-                  ← Voltar à lista
-                </button>
-                <div className="flex items-center gap-2 mb-2">
-                  <span className="font-mono text-sm text-brass-500 font-semibold">{selectedContract.contract_number}</span>
-                  <span className="text-sm text-navy-950">{selectedContract.clients?.razao_social}</span>
-                </div>
-                <ContractFinancialPanel contract={selectedContract} />
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
-                {filteredContracts.length === 0 ? (
-                  <p className="text-steel-600 text-sm col-span-full py-8 text-center">Nenhum contrato encontrado.</p>
-                ) : filteredContracts.map((c) => (
-                  <button
-                    key={c.id}
-                    onClick={() => setSelectedContract(c)}
-                    className="panel p-4 text-left hover:border-brass-500/40 transition-colors"
-                  >
-                    <span className="font-mono text-xs text-brass-500 font-semibold">{c.contract_number}</span>
-                    <p className="font-medium text-navy-950 mt-1 truncate">{c.clients?.razao_social}</p>
-                    <p className="font-mono text-sm text-steel-600 mt-2">
-                      Saldo: {formatCurrency(c.available_balance ?? (c.total_value - c.committed_value))}
-                    </p>
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
+          )}
+        </motion.div>
       </div>
 
-      <div ref={kpiRef} className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        {[
-          { label: 'Clientes Ativos', value: counts.clients, icon: <Users size={20} />, color: 'text-brass-500 bg-brass-500/10' },
-          { label: 'Veículos', value: counts.vehicles, icon: <Car size={20} />, color: 'text-steel-600 bg-steel-600/10' },
-          { label: 'Embarcações', value: counts.vessels, icon: <Anchor size={20} />, color: 'text-steel-600 bg-steel-600/10' },
-          { label: 'Credenciados', value: counts.credenciados, icon: <TrendingUp size={20} />, color: 'text-signal-green-600 bg-signal-green-600/10' },
-        ].map((s, i) => (
-          <div key={i} className="panel p-4 flex items-center gap-3">
-            <div className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 ${s.color}`}>{s.icon}</div>
-            <div>
-              <p className="text-2xl font-mono font-bold text-navy-950">{s.value}</p>
-              <p className="text-xs text-steel-600">{s.label}</p>
-            </div>
-          </div>
-        ))}
-      </div>
-
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        {[
-          { label: 'OS Abertas', value: osCounts.aberta, icon: <Clock size={18} />, border: 'border-brass-500/20', text: 'text-brass-500' },
-          { label: 'Em Execução', value: osCounts.emExecucao, icon: <ClipboardList size={18} />, border: 'border-steel-600/20', text: 'text-steel-600' },
-          { label: 'Concluídas', value: osCounts.finalizada, icon: <CheckCircle size={18} />, border: 'border-signal-green-600/20', text: 'text-signal-green-600' },
-          { label: 'Canceladas', value: osCounts.cancelada, icon: <FileText size={18} />, border: 'border-signal-red-600/20', text: 'text-signal-red-600' },
-        ].map((s, i) => (
-          <div key={i} className={`panel p-4 border ${s.border}`}>
-            <div className={`w-8 h-8 rounded-lg flex items-center justify-center mb-2 ${s.text} bg-current/10`}>{s.icon}</div>
-            <p className="text-2xl font-mono font-bold text-navy-950">{s.value}</p>
-            <p className="text-xs text-steel-600 mt-0.5">{s.label}</p>
-          </div>
-        ))}
-      </div>
-
-      <div className="panel overflow-hidden">
-        <div className="px-5 py-4 border-b border-steel-600/10 flex items-center justify-between">
-          <h3 className="text-sm font-display font-semibold text-navy-950">Ordens de Serviço Recentes</h3>
+      {/* OS Recentes */}
+      <motion.div {...panelMotion} transition={{ delay: 0.2 }} className="dashboard-panel overflow-hidden p-0">
+        <div className="px-5 py-4 border-b border-steel-600/20 flex items-center gap-2">
+          <ClipboardList size={16} className="text-brass-500" />
+          <h3 className="text-xs font-display font-semibold text-fog-100 uppercase tracking-wider">Ordens de Serviço Recentes</h3>
         </div>
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="w-full text-sm table-divider">
             <thead>
-              <tr className="bg-fog-100 border-b border-steel-600/10">
-                <th className="text-left px-5 py-3 text-xs font-semibold text-steel-600 uppercase">OS</th>
-                <th className="text-left px-5 py-3 text-xs font-semibold text-steel-600 uppercase">Título</th>
-                <th className="text-left px-5 py-3 text-xs font-semibold text-steel-600 uppercase">Cliente</th>
-                <th className="text-left px-5 py-3 text-xs font-semibold text-steel-600 uppercase">Status</th>
-                <th className="text-right px-5 py-3 text-xs font-semibold text-steel-600 uppercase">Valor</th>
+              <tr className="bg-navy-800/50 border-b border-steel-600/15">
+                <th className="text-left px-5 py-3 text-[10px] font-semibold text-steel-400 uppercase tracking-wider">OS</th>
+                <th className="text-left px-5 py-3 text-[10px] font-semibold text-steel-400 uppercase tracking-wider">Título</th>
+                <th className="text-left px-5 py-3 text-[10px] font-semibold text-steel-400 uppercase tracking-wider">Cliente</th>
+                <th className="text-left px-5 py-3 text-[10px] font-semibold text-steel-400 uppercase tracking-wider">Status</th>
+                <th className="text-right px-5 py-3 text-[10px] font-semibold text-steel-400 uppercase tracking-wider">Valor</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-steel-600/5">
+            <tbody>
               {recentOS.length === 0 ? (
-                <tr><td colSpan={5} className="px-5 py-8 text-center text-steel-600 text-sm">Nenhuma ordem cadastrada</td></tr>
+                <tr><td colSpan={5} className="px-5 py-8 text-center text-steel-500 text-sm">Nenhuma ordem cadastrada</td></tr>
               ) : recentOS.map((os) => (
                 <tr key={os.os_number} className="table-row-hover">
                   <td className="px-5 py-3 font-mono text-xs text-brass-500">{os.os_number}</td>
-                  <td className="px-5 py-3 font-medium text-navy-950 max-w-xs truncate">{os.title}</td>
-                  <td className="px-5 py-3 text-steel-600 max-w-xs truncate">
-                    {(os.clients as unknown as { razao_social: string })?.razao_social ?? '-'}
-                  </td>
+                  <td className="px-5 py-3 font-medium text-fog-100 max-w-xs truncate">{os.title}</td>
+                  <td className="px-5 py-3 text-steel-400 max-w-xs truncate">{os.clients?.razao_social ?? '—'}</td>
                   <td className="px-5 py-3">
-                    <span className={`badge ${OS_STATUS_COLORS[os.status] ?? 'bg-steel-600/10 text-steel-600'}`}>
+                    <span className={`badge ${OS_STATUS_COLORS[os.status] ?? 'bg-steel-600/10 text-steel-400'}`}>
                       {OS_STATUS_LABELS[os.status] ?? os.status}
                     </span>
                   </td>
-                  <td className="px-5 py-3 text-right font-mono font-medium text-navy-950">
-                    {os.approved_value > 0 ? formatCurrency(os.approved_value) : '-'}
+                  <td className="px-5 py-3 text-right font-mono font-medium text-fog-100">
+                    {os.approved_value > 0 ? formatCurrency(os.approved_value) : '—'}
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-      </div>
+      </motion.div>
     </div>
   );
 }

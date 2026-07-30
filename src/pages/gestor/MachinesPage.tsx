@@ -6,6 +6,8 @@ import Modal from '../../components/Modal';
 import ExportModal from '../../components/ExportModal';
 import type { ExportColumn } from '../../lib/export';
 import { ASSET_STATUS_COLORS, ASSET_STATUS_LABELS } from '../../lib/utils';
+import { useConfirm } from '../../components/ConfirmDialog';
+import { toast, getDeleteErrorMessage } from '../../lib/toast';
 import { useAuth } from '../../contexts/AuthContext';
 
 type MachineWithClient = Machine & { clients?: ClientSummary };
@@ -30,6 +32,7 @@ const MACHINE_TYPE_LABELS: Record<string, string> = {
 
 export default function MachinesPage() {
   const { profile } = useAuth();
+  const { confirm } = useConfirm();
   const canEdit = profile?.role === 'gestor';
   const [machines, setMachines] = useState<MachineWithClient[]>([]);
   const [clients, setClients] = useState<ClientSummary[]>([]);
@@ -123,8 +126,19 @@ export default function MachinesPage() {
   }
 
   async function handleDelete(id: string) {
-    if (!confirm('Excluir este equipamento?')) return;
-    await supabase.from('machines').delete().eq('id', id);
+    const ok = await confirm({
+      title: 'Excluir equipamento',
+      description: 'Deseja excluir este equipamento?',
+      confirmLabel: 'Excluir',
+      destructive: true,
+    });
+    if (!ok) return;
+    const { error } = await supabase.from('machines').delete().eq('id', id);
+    if (error) {
+      toast.error(getDeleteErrorMessage(error, 'equipamento'));
+      return;
+    }
+    toast.success('Equipamento excluído.');
     loadData();
   }
 
@@ -162,8 +176,8 @@ export default function MachinesPage() {
     <div className="p-6 space-y-5">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Máquinas e Caminhões</h1>
-          <p className="text-gray-500 text-sm mt-0.5">Equipamentos pesados e caminhões da frota</p>
+          <h1 className="text-2xl font-bold text-fog-100">Máquinas e Caminhões</h1>
+          <p className="text-steel-400 text-sm mt-0.5">Equipamentos pesados e caminhões da frota</p>
         </div>
         <div className="flex items-center gap-2">
           <button onClick={() => setExportOpen(true)} className="btn-secondary"><Download size={16} /> Exportar</button>
@@ -175,48 +189,48 @@ export default function MachinesPage() {
 
       <div className="card p-4">
         <div className="relative">
-          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-steel-500" />
           <input value={search} onChange={(e) => setSearch(e.target.value)} className="form-input pl-9" placeholder="Buscar por nome, placa ou cliente..." />
         </div>
       </div>
 
       <div className="card overflow-hidden">
         {loading ? (
-          <div className="flex items-center justify-center py-16"><Loader2 size={24} className="animate-spin text-blue-600" /></div>
+          <div className="flex items-center justify-center py-16"><Loader2 size={24} className="animate-spin text-brass-500" /></div>
         ) : (
-          <table className="w-full text-sm">
+          <table className="w-full text-sm table-divider">
             <thead>
-              <tr className="bg-gray-50 border-b border-gray-100">
-                <th className="text-left px-5 py-3 text-xs font-semibold text-gray-500 uppercase">Equipamento</th>
-                <th className="text-left px-5 py-3 text-xs font-semibold text-gray-500 uppercase">Tipo</th>
-                <th className="text-left px-5 py-3 text-xs font-semibold text-gray-500 uppercase">Placa</th>
-                <th className="text-left px-5 py-3 text-xs font-semibold text-gray-500 uppercase">Cliente</th>
-                <th className="text-left px-5 py-3 text-xs font-semibold text-gray-500 uppercase">Horas/KM</th>
-                <th className="text-left px-5 py-3 text-xs font-semibold text-gray-500 uppercase">Status</th>
+              <tr className="bg-navy-800/50 border-b border-steel-600/20">
+                <th className="text-left px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Equipamento</th>
+                <th className="text-left px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Tipo</th>
+                <th className="text-left px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Placa</th>
+                <th className="text-left px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Cliente</th>
+                <th className="text-left px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Horas/KM</th>
+                <th className="text-left px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Status</th>
                 <th className="px-5 py-3" />
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-50">
+            <tbody>
               {filtered.length === 0 ? (
-                <tr><td colSpan={7} className="px-5 py-10 text-center text-gray-400">{search ? 'Nenhum equipamento encontrado.' : 'Nenhum equipamento cadastrado.'}</td></tr>
+                <tr><td colSpan={7} className="px-5 py-10 text-center text-steel-500">{search ? 'Nenhum equipamento encontrado.' : 'Nenhum equipamento cadastrado.'}</td></tr>
               ) : (
                 filtered.map((m) => (
                   <tr key={m.id} className="table-row-hover">
                     <td className="px-5 py-3">
                       <div className="flex items-center gap-2">
-                        <div className="w-7 h-7 bg-amber-50 rounded-lg flex items-center justify-center flex-shrink-0">
-                          <Truck size={14} className="text-amber-700" />
+                        <div className="w-7 h-7 bg-amber-500/10 rounded-lg flex items-center justify-center flex-shrink-0">
+                          <Truck size={14} className="text-amber-300" />
                         </div>
                         <div>
-                          <p className="font-medium text-gray-900">{m.name}</p>
-                          {(m.brand || m.model) && <p className="text-xs text-gray-500">{m.brand} {m.model}</p>}
+                          <p className="font-medium text-fog-100">{m.name}</p>
+                          {(m.brand || m.model) && <p className="text-xs text-steel-400">{m.brand} {m.model}</p>}
                         </div>
                       </div>
                     </td>
-                    <td className="px-5 py-3 text-gray-600">{MACHINE_TYPE_LABELS[m.machine_type] ?? m.machine_type}</td>
-                    <td className="px-5 py-3 font-mono text-gray-600">{m.plate ?? '-'}</td>
-                    <td className="px-5 py-3 text-gray-600">{m.clients?.razao_social ?? '-'}</td>
-                    <td className="px-5 py-3 text-gray-600">
+                    <td className="px-5 py-3 text-steel-400">{MACHINE_TYPE_LABELS[m.machine_type] ?? m.machine_type}</td>
+                    <td className="px-5 py-3 font-mono text-steel-400">{m.plate ?? '-'}</td>
+                    <td className="px-5 py-3 text-steel-400">{m.clients?.razao_social ?? '-'}</td>
+                    <td className="px-5 py-3 text-steel-400">
                       {(m.current_hours ?? 0).toLocaleString('pt-BR')} h
                       {(m.current_km ?? 0) > 0 && ` · ${m.current_km?.toLocaleString('pt-BR')} km`}
                     </td>
@@ -224,8 +238,8 @@ export default function MachinesPage() {
                     <td className="px-5 py-3">
                       {canEdit && (
                         <div className="flex items-center justify-end gap-1">
-                          <button onClick={() => openEdit(m)} className="p-1.5 rounded hover:bg-gray-100 text-gray-500 hover:text-blue-600 transition-colors"><Edit2 size={15} /></button>
-                          <button onClick={() => handleDelete(m.id)} className="p-1.5 rounded hover:bg-gray-100 text-gray-500 hover:text-red-600 transition-colors"><Trash2 size={15} /></button>
+                          <button onClick={() => openEdit(m)} className="p-1.5 rounded hover:bg-navy-800 text-steel-400 hover:text-brass-500 transition-colors"><Edit2 size={15} /></button>
+                          <button onClick={() => handleDelete(m.id)} className="p-1.5 rounded hover:bg-navy-800 text-steel-400 hover:text-red-600 transition-colors"><Trash2 size={15} /></button>
                         </div>
                       )}
                     </td>
@@ -338,7 +352,7 @@ export default function MachinesPage() {
                 <textarea value={form.notes ?? ''} onChange={f('notes')} className="form-input min-h-[70px] resize-none" />
               </div>
             </div>
-            {error && <p className="text-red-600 text-sm bg-red-50 px-3 py-2 rounded-lg">{error}</p>}
+            {error && <p className="form-error">{error}</p>}
             <div className="flex justify-end gap-3 pt-2">
               <button onClick={() => setModalOpen(false)} className="btn-secondary">Cancelar</button>
               <button onClick={handleSave} disabled={saving} className="btn-primary">

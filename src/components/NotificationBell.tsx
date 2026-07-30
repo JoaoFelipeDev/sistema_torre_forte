@@ -17,9 +17,9 @@ const TYPE_COLORS: Record<string, string> = {
   orcamento_aprovado: 'bg-signal-green-600/10 text-signal-green-600',
   orcamento_reprovado: 'bg-signal-red-600/10 text-signal-red-600',
   orcamento_enviado: 'bg-brass-500/10 text-brass-500',
-  os_aberta: 'bg-orange-50 text-orange-700',
-  os_encaminhada: 'bg-cyan-50 text-cyan-700',
-  abastecimento: 'bg-blue-50 text-blue-700',
+  os_aberta: 'bg-orange-500/15 text-orange-400',
+  os_encaminhada: 'bg-cyan-500/15 text-cyan-700',
+  abastecimento: 'bg-chart-5/10 text-cyan-300',
   contrato_alerta: 'bg-signal-red-600/10 text-signal-red-600',
   os_atualizada: 'bg-steel-600/10 text-steel-600',
 };
@@ -73,7 +73,7 @@ export default function NotificationBell({ onNavigate }: NotificationBellProps) 
       <button
         type="button"
         onClick={() => { setOpen(!open); if (!open) load(); }}
-        className="relative p-2 rounded-lg text-steel-600 hover:text-navy-950 hover:bg-fog-100 transition-colors"
+        className="relative p-2 rounded-lg text-steel-600 hover:text-fog-100 hover:bg-navy-800 transition-colors"
         aria-label="Notificações"
       >
         <Bell size={20} />
@@ -85,9 +85,9 @@ export default function NotificationBell({ onNavigate }: NotificationBellProps) 
       </button>
 
       {open && (
-        <div className="absolute right-0 top-full mt-2 w-80 sm:w-96 bg-white border border-steel-600/15 rounded-xl shadow-lg z-50 overflow-hidden">
-          <div className="flex items-center justify-between px-4 py-3 border-b border-steel-600/10 bg-fog-100">
-            <p className="text-sm font-display font-semibold text-navy-950">Notificações</p>
+        <div className="absolute right-0 top-full mt-2 w-80 sm:w-96 bg-navy-900 border border-steel-600/15 rounded-xl shadow-lg z-50 overflow-hidden">
+          <div className="flex items-center justify-between px-4 py-3 border-b border-steel-600/10 bg-navy-800">
+            <p className="text-sm font-display font-semibold text-fog-100">Notificações</p>
             {unread > 0 && (
               <button type="button" onClick={handleMarkAll} className="text-xs text-brass-500 hover:text-brass-400 flex items-center gap-1">
                 <CheckCheck size={14} /> Marcar todas
@@ -103,15 +103,15 @@ export default function NotificationBell({ onNavigate }: NotificationBellProps) 
                   key={n.id}
                   type="button"
                   onClick={() => handleClick(n)}
-                  className={`w-full text-left px-4 py-3 border-b border-steel-600/5 hover:bg-fog-100 transition-colors ${!n.read_at ? 'bg-brass-500/5' : ''}`}
+                  className={`w-full text-left px-4 py-3 border-b border-steel-600/5 hover:bg-navy-800 transition-colors ${!n.read_at ? 'bg-brass-500/5' : ''}`}
                 >
                   <div className="flex items-start gap-2">
-                    <span className={`mt-0.5 shrink-0 text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded ${TYPE_COLORS[n.type] ?? 'bg-gray-100 text-gray-600'}`}>
+                    <span className={`mt-0.5 shrink-0 text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded ${TYPE_COLORS[n.type] ?? 'bg-navy-800 text-steel-400'}`}>
                       {n.type.replace(/_/g, ' ')}
                     </span>
                     {!n.read_at && <span className="w-2 h-2 rounded-full bg-brass-500 shrink-0 mt-1" />}
                   </div>
-                  <p className="text-sm font-medium text-navy-950 mt-1">{n.title}</p>
+                  <p className="text-sm font-medium text-fog-100 mt-1">{n.title}</p>
                   <p className="text-xs text-steel-600 mt-0.5 line-clamp-2">{n.message}</p>
                   <p className="text-[10px] text-steel-600 mt-1">{formatDatetime(n.created_at)}</p>
                 </button>

@@ -227,7 +227,7 @@ export default function MapPage() {
       {/* Header */}
       <div className="flex items-start justify-between flex-wrap gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Mapa de Credenciados e Postos</h1>
+          <h1 className="text-2xl font-bold text-fog-100">Mapa de Credenciados e Postos</h1>
           <p className="page-subtitle">{withCoords} de {totalItems} com coordenadas no mapa</p>
         </div>
         <button
@@ -244,67 +244,67 @@ export default function MapPage() {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <button
           onClick={() => setShowCredenciados((v) => !v)}
-          className={`card p-4 text-left border-l-4 transition-opacity ${showCredenciados ? 'border-blue-500' : 'border-gray-200 opacity-60'}`}
+          className={`card p-4 text-left border-l-4 transition-opacity ${showCredenciados ? 'border-blue-500' : 'border-steel-600/25 opacity-60'}`}
         >
           <div className="flex items-center justify-between mb-1">
             <div className="flex items-center gap-2">
-              <Truck size={14} className="text-blue-600" />
-              <p className="text-xs text-gray-500">Credenciados</p>
+              <Truck size={14} className="text-brass-500" />
+              <p className="text-xs text-steel-400">Credenciados</p>
             </div>
-            {showCredenciados ? <Eye size={13} className="text-gray-400" /> : <EyeOff size={13} className="text-gray-400" />}
+            {showCredenciados ? <Eye size={13} className="text-steel-500" /> : <EyeOff size={13} className="text-steel-500" />}
           </div>
-          <p className="text-2xl font-bold text-blue-600">{credenciadoCount}</p>
-          <p className="text-xs text-gray-400">no mapa</p>
+          <p className="text-2xl font-bold text-brass-500">{credenciadoCount}</p>
+          <p className="text-xs text-steel-500">no mapa</p>
         </button>
 
         <button
           onClick={() => setShowPostos((v) => !v)}
-          className={`card p-4 text-left border-l-4 transition-opacity ${showPostos ? 'border-amber-500' : 'border-gray-200 opacity-60'}`}
+          className={`card p-4 text-left border-l-4 transition-opacity ${showPostos ? 'border-amber-500' : 'border-steel-600/25 opacity-60'}`}
         >
           <div className="flex items-center justify-between mb-1">
             <div className="flex items-center gap-2">
-              <Fuel size={14} className="text-amber-600" />
-              <p className="text-xs text-gray-500">Postos</p>
+              <Fuel size={14} className="text-amber-400" />
+              <p className="text-xs text-steel-400">Postos</p>
             </div>
-            {showPostos ? <Eye size={13} className="text-gray-400" /> : <EyeOff size={13} className="text-gray-400" />}
+            {showPostos ? <Eye size={13} className="text-steel-500" /> : <EyeOff size={13} className="text-steel-500" />}
           </div>
-          <p className="text-2xl font-bold text-amber-600">{postoCount}</p>
-          <p className="text-xs text-gray-400">no mapa</p>
+          <p className="text-2xl font-bold text-amber-400">{postoCount}</p>
+          <p className="text-xs text-steel-500">no mapa</p>
         </button>
 
-        <div className="card p-4 border-l-4 border-gray-200">
+        <div className="card p-4 border-l-4 border-steel-600/25">
           <div className="flex items-center gap-2 mb-1">
-            <MapPin size={14} className="text-gray-500" />
-            <p className="text-xs text-gray-500">Localizados</p>
+            <MapPin size={14} className="text-steel-400" />
+            <p className="text-xs text-steel-400">Localizados</p>
           </div>
-          <p className="text-2xl font-bold text-gray-900">{entities.filter((e) => e.latitude && e.longitude).length}</p>
-          <p className="text-xs text-gray-400">de {totalItems} cadastrados</p>
+          <p className="text-2xl font-bold text-fog-100">{entities.filter((e) => e.latitude && e.longitude).length}</p>
+          <p className="text-xs text-steel-500">de {totalItems} cadastrados</p>
         </div>
 
-        <div className={`card p-4 border-l-4 ${geocoding ? 'border-blue-400 bg-blue-50' : pendingGeocode > 0 ? 'border-yellow-400 bg-yellow-50' : 'border-emerald-400 bg-emerald-50'}`}>
+        <div className={`card p-4 border-l-4 ${geocoding ? 'border-blue-400 bg-chart-5/10' : pendingGeocode > 0 ? 'border-yellow-400 bg-amber-500/10' : 'border-emerald-400 bg-emerald-500/15'}`}>
           <div className="flex items-center gap-2 mb-1">
             {geocoding
-              ? <Loader2 size={14} className="text-blue-600 animate-spin" />
+              ? <Loader2 size={14} className="text-brass-500 animate-spin" />
               : pendingGeocode > 0
               ? <AlertCircle size={14} className="text-yellow-600" />
-              : <MapPin size={14} className="text-emerald-600" />
+              : <MapPin size={14} className="text-emerald-400" />
             }
-            <p className="text-xs text-gray-500">Geocodificação</p>
+            <p className="text-xs text-steel-400">Geocodificação</p>
           </div>
           {geocoding ? (
             <>
-              <p className="text-sm font-semibold text-blue-700">Processando...</p>
-              <p className="text-xs text-gray-400">{geocodedCount} de {entities.filter((e) => !e.latitude || !e.longitude).length + geocodedCount}</p>
+              <p className="text-sm font-semibold text-cyan-300">Processando...</p>
+              <p className="text-xs text-steel-500">{geocodedCount} de {entities.filter((e) => !e.latitude || !e.longitude).length + geocodedCount}</p>
             </>
           ) : pendingGeocode > 0 ? (
             <>
               <p className="text-sm font-semibold text-yellow-700">{pendingGeocode} pendentes</p>
-              <p className="text-xs text-gray-400">sem endereço ou não localizado</p>
+              <p className="text-xs text-steel-500">sem endereço ou não localizado</p>
             </>
           ) : (
             <>
-              <p className="text-sm font-semibold text-emerald-700">Todos localizados</p>
-              <p className="text-xs text-gray-400">coordenadas salvas</p>
+              <p className="text-sm font-semibold text-emerald-400">Todos localizados</p>
+              <p className="text-xs text-steel-500">coordenadas salvas</p>
             </>
           )}
         </div>
@@ -312,38 +312,38 @@ export default function MapPage() {
 
       {/* Legend */}
       <div className="card px-4 py-3 flex items-center gap-6 flex-wrap">
-        <span className="text-xs font-semibold text-gray-500 uppercase">Legenda</span>
+        <span className="text-xs font-semibold text-steel-400 uppercase">Legenda</span>
         <div className="flex items-center gap-2">
           <svg width="18" height="22" viewBox="0 0 32 40" className="flex-shrink-0">
             <path d="M16 0C9.373 0 4 5.373 4 12c0 9 12 28 12 28S28 21 28 12C28 5.373 22.627 0 16 0z" fill="#2563eb" stroke="white" strokeWidth="2"/>
             <circle cx="16" cy="12" r="6" fill="white"/>
           </svg>
-          <span className="text-sm text-gray-700">Credenciado (ativo)</span>
+          <span className="text-sm text-fog-200">Credenciado (ativo)</span>
         </div>
         <div className="flex items-center gap-2">
           <svg width="18" height="22" viewBox="0 0 32 40" className="flex-shrink-0">
             <path d="M16 0C9.373 0 4 5.373 4 12c0 9 12 28 12 28S28 21 28 12C28 5.373 22.627 0 16 0z" fill="#d97706" stroke="white" strokeWidth="2"/>
             <circle cx="16" cy="12" r="6" fill="white"/>
           </svg>
-          <span className="text-sm text-gray-700">Posto de Combustível</span>
+          <span className="text-sm text-fog-200">Posto de Combustível</span>
         </div>
         <div className="flex items-center gap-2">
           <svg width="18" height="22" viewBox="0 0 32 40" className="flex-shrink-0">
             <path d="M16 0C9.373 0 4 5.373 4 12c0 9 12 28 12 28S28 21 28 12C28 5.373 22.627 0 16 0z" fill="#94a3b8" stroke="white" strokeWidth="2"/>
             <circle cx="16" cy="12" r="6" fill="white"/>
           </svg>
-          <span className="text-sm text-gray-700">Inativo</span>
+          <span className="text-sm text-fog-200">Inativo</span>
         </div>
-        <span className="text-xs text-gray-400 ml-auto">Clique nos marcadores para ver detalhes. Clique nos cards para mostrar/ocultar camadas.</span>
+        <span className="text-xs text-steel-500 ml-auto">Clique nos marcadores para ver detalhes. Clique nos cards para mostrar/ocultar camadas.</span>
       </div>
 
       {/* Map */}
       <div className="card overflow-hidden flex-1 min-h-[500px] relative">
         {loading && (
-          <div className="absolute inset-0 z-10 bg-white/80 flex items-center justify-center">
+          <div className="absolute inset-0 z-10 bg-navy-900/80 flex items-center justify-center">
             <div className="flex flex-col items-center gap-3">
-              <Loader2 size={28} className="animate-spin text-blue-600" />
-              <p className="text-gray-500 text-sm">Carregando dados...</p>
+              <Loader2 size={28} className="animate-spin text-brass-500" />
+              <p className="text-steel-400 text-sm">Carregando dados...</p>
             </div>
           </div>
         )}

@@ -5,12 +5,15 @@ import { Client } from '../../types';
 import Modal from '../../components/Modal';
 import ExportModal from '../../components/ExportModal';
 import type { ExportColumn } from '../../lib/export';
+import { useConfirm } from '../../components/ConfirmDialog';
+import { toast, getDeleteErrorMessage } from '../../lib/toast';
 
 const EMPTY_CLIENT: Omit<Client, 'id' | 'created_at'> = {
   razao_social: '', cnpj: '', email: '', phone: '', address: '', city: '', state: '', contact_name: '', status: 'ativo', notes: '',
 };
 
 export default function ClientsPage() {
+  const { confirm } = useConfirm();
   const [clients, setClients] = useState<Client[]>([]);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
@@ -52,8 +55,19 @@ export default function ClientsPage() {
   }
 
   async function handleDelete(id: string) {
-    if (!confirm('Deseja realmente excluir este cliente? Esta ação não pode ser desfeita.')) return;
-    await supabase.from('clients').delete().eq('id', id);
+    const ok = await confirm({
+      title: 'Excluir cliente',
+      description: 'Deseja realmente excluir este cliente? Esta ação não pode ser desfeita.',
+      confirmLabel: 'Excluir',
+      destructive: true,
+    });
+    if (!ok) return;
+    const { error } = await supabase.from('clients').delete().eq('id', id);
+    if (error) {
+      toast.error(getDeleteErrorMessage(error, 'cliente'));
+      return;
+    }
+    toast.success('Cliente excluído.');
     loadClients();
   }
 
@@ -92,8 +106,8 @@ export default function ClientsPage() {
     <div className="p-6 space-y-5">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Clientes</h1>
-          <p className="text-gray-500 text-sm mt-0.5">Empresas contratantes cadastradas</p>
+          <h1 className="text-2xl font-bold text-fog-100">Clientes</h1>
+          <p className="text-steel-400 text-sm mt-0.5">Empresas contratantes cadastradas</p>
         </div>
         <div className="flex items-center gap-2">
           <button onClick={() => setExportOpen(true)} className="btn-secondary"><Download size={16} /> Exportar</button>
@@ -105,7 +119,7 @@ export default function ClientsPage() {
 
       <div className="card p-4">
         <div className="relative">
-          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-steel-500" />
           <input
             type="text"
             placeholder="Buscar por razão social, CNPJ ou e-mail..."
@@ -119,43 +133,43 @@ export default function ClientsPage() {
       <div className="card overflow-hidden">
         {loading ? (
           <div className="flex items-center justify-center py-16">
-            <Loader2 size={24} className="animate-spin text-blue-600" />
+            <Loader2 size={24} className="animate-spin text-brass-500" />
           </div>
         ) : (
-          <table className="w-full text-sm">
+          <table className="w-full text-sm table-divider">
             <thead>
-              <tr className="bg-gray-50 border-b border-gray-100">
-                <th className="text-left px-5 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide">Razão Social</th>
-                <th className="text-left px-5 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide">CNPJ</th>
-                <th className="text-left px-5 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide">Contato</th>
-                <th className="text-left px-5 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide">Cidade/UF</th>
-                <th className="text-left px-5 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide">Status</th>
+              <tr className="bg-navy-800/50 border-b border-steel-600/20">
+                <th className="text-left px-5 py-3 text-xs font-semibold text-steel-400 uppercase tracking-wide">Razão Social</th>
+                <th className="text-left px-5 py-3 text-xs font-semibold text-steel-400 uppercase tracking-wide">CNPJ</th>
+                <th className="text-left px-5 py-3 text-xs font-semibold text-steel-400 uppercase tracking-wide">Contato</th>
+                <th className="text-left px-5 py-3 text-xs font-semibold text-steel-400 uppercase tracking-wide">Cidade/UF</th>
+                <th className="text-left px-5 py-3 text-xs font-semibold text-steel-400 uppercase tracking-wide">Status</th>
                 <th className="px-5 py-3" />
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-50">
+            <tbody>
               {filtered.length === 0 ? (
-                <tr><td colSpan={6} className="px-5 py-10 text-center text-gray-400">
+                <tr><td colSpan={6} className="px-5 py-10 text-center text-steel-500">
                   {search ? 'Nenhum cliente encontrado para sua busca.' : 'Nenhum cliente cadastrado ainda.'}
                 </td></tr>
               ) : (
                 filtered.map((c) => (
                   <tr key={c.id} className="table-row-hover">
-                    <td className="px-5 py-3 font-medium text-gray-900">{c.razao_social}</td>
-                    <td className="px-5 py-3 text-gray-600 font-mono text-xs">{c.cnpj || '-'}</td>
-                    <td className="px-5 py-3 text-gray-600">{c.contact_name || c.email || '-'}</td>
-                    <td className="px-5 py-3 text-gray-600">{c.city ? `${c.city}/${c.state}` : '-'}</td>
+                    <td className="px-5 py-3 font-medium text-fog-100">{c.razao_social}</td>
+                    <td className="px-5 py-3 text-steel-400 font-mono text-xs">{c.cnpj || '-'}</td>
+                    <td className="px-5 py-3 text-steel-400">{c.contact_name || c.email || '-'}</td>
+                    <td className="px-5 py-3 text-steel-400">{c.city ? `${c.city}/${c.state}` : '-'}</td>
                     <td className="px-5 py-3">
-                      <span className={`badge ${c.status === 'ativo' ? 'bg-emerald-50 text-emerald-700' : 'bg-gray-100 text-gray-600'}`}>
+                      <span className={`badge ${c.status === 'ativo' ? 'bg-emerald-500/15 text-emerald-400' : 'bg-navy-800 text-steel-400'}`}>
                         {c.status === 'ativo' ? 'Ativo' : 'Inativo'}
                       </span>
                     </td>
                     <td className="px-5 py-3">
                       <div className="flex items-center justify-end gap-1">
-                        <button onClick={() => openEdit(c)} className="p-1.5 rounded hover:bg-gray-100 text-gray-500 hover:text-blue-600 transition-colors">
+                        <button onClick={() => openEdit(c)} className="p-1.5 rounded hover:bg-navy-800 text-steel-400 hover:text-brass-500 transition-colors">
                           <Edit2 size={15} />
                         </button>
-                        <button onClick={() => handleDelete(c.id)} className="p-1.5 rounded hover:bg-gray-100 text-gray-500 hover:text-red-600 transition-colors">
+                        <button onClick={() => handleDelete(c.id)} className="p-1.5 rounded hover:bg-navy-800 text-steel-400 hover:text-red-600 transition-colors">
                           <Trash2 size={15} />
                         </button>
                       </div>
@@ -216,7 +230,7 @@ export default function ClientsPage() {
             </div>
           </div>
 
-          {error && <p className="text-red-600 text-sm bg-red-50 px-3 py-2 rounded-lg">{error}</p>}
+          {error && <p className="form-error">{error}</p>}
 
           <div className="flex justify-end gap-3 pt-2">
             <button onClick={() => setModalOpen(false)} className="btn-secondary">Cancelar</button>

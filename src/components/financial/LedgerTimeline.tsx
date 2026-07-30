@@ -61,7 +61,7 @@ export default function LedgerTimeline({ transactions, loading }: LedgerTimeline
 
   return (
     <div className="panel p-5" ref={containerRef}>
-      <h3 className="text-sm font-display font-semibold text-navy-950 mb-4 uppercase tracking-wide">
+      <h3 className="text-sm font-display font-semibold text-fog-100 mb-4 uppercase tracking-wide">
         Histórico de Movimentações
       </h3>
       <div className="space-y-2 max-h-96 overflow-y-auto">
@@ -71,7 +71,7 @@ export default function LedgerTimeline({ transactions, loading }: LedgerTimeline
             className={`ledger-item flex items-center justify-between gap-4 p-3 rounded-lg border ${FINANCIAL_TRANSACTION_COLORS[tx.transaction_type] ?? 'border-steel-600/20'}`}
           >
             <div className="min-w-0">
-              <p className="text-sm font-medium text-navy-950">
+              <p className="text-sm font-medium text-fog-100">
                 {FINANCIAL_TRANSACTION_LABELS[tx.transaction_type] ?? tx.transaction_type}
               </p>
               <p className="text-xs text-steel-600">{formatDatetime(tx.created_at)}</p>

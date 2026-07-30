@@ -10,14 +10,21 @@ export interface ExportSummaryItem {
   value: string;
 }
 
+export interface ExportColumnStyle {
+  wrap?: boolean;
+  width?: string;
+  align?: 'left' | 'right' | 'center';
+}
+
+export type ExportResult = { ok: true } | { ok: false; error: string };
+
 export function exportToCSV(
   filename: string,
   columns: ExportColumn[],
   rows: Record<string, unknown>[],
-): void {
+): ExportResult {
   if (rows.length === 0) {
-    alert('Nenhum registro para exportar.');
-    return;
+    return { ok: false, error: 'Nenhum registro para exportar.' };
   }
 
   const header = columns.map((c) => c.label).join(';');
@@ -52,6 +59,7 @@ export function exportToCSV(
   a.click();
   document.body.removeChild(a);
   setTimeout(() => URL.revokeObjectURL(url), 100);
+  return { ok: true };
 }
 
 export function exportToPDF(
@@ -61,27 +69,37 @@ export function exportToPDF(
   rows: Record<string, unknown>[],
   filters: Record<string, string>,
   summary: ExportSummaryItem[] = [],
-): void {
+  columnStyles: Record<string, ExportColumnStyle> = {},
+): ExportResult {
   if (rows.length === 0) {
-    alert('Nenhum registro para exportar.');
-    return;
+    return { ok: false, error: 'Nenhum registro para exportar.' };
   }
 
   const win = window.open('', '_blank', 'width=900,height=700');
   if (!win) {
-    alert('Pop-up bloqueado. Permita pop-ups no navegador para exportar o PDF.');
-    return;
+    return { ok: false, error: 'Pop-up bloqueado. Permita pop-ups no navegador para exportar o PDF.' };
   }
+
+  const landscape = columns.length >= 6;
 
   const filterHtml = Object.entries(filters)
     .map(([k, v]) => `<span style="font-weight:600">${k}:</span> ${v}`)
     .join(' &nbsp;|&nbsp; ');
+
+  const colgroupHtml = columns
+    .map((c) => {
+      const style = columnStyles[c.key];
+      const width = style?.width ? ` style="width:${style.width}"` : '';
+      return `<col${width} />`;
+    })
+    .join('');
 
   const rowsHtml = rows
     .map((row) => {
       const cells = columns
         .map((c) => {
           const val = row[c.key];
+          const style = columnStyles[c.key];
           let display: string;
           if (val === null || val === undefined) {
             display = '-';
@@ -92,8 +110,9 @@ export function exportToPDF(
           } else {
             display = String(val);
           }
-          const align = c.numeric || c.currency ? 'text-align:right;' : '';
-          return `<td style="padding:6px 10px;border:1px solid #e5e7eb;${align}">${display}</td>`;
+          const align = style?.align ?? (c.numeric || c.currency ? 'right' : 'left');
+          const wrap = style?.wrap ? 'word-wrap:break-word;white-space:normal;' : 'white-space:nowrap;';
+          return `<td style="padding:4px 6px;border:1px solid #e5e7eb;text-align:${align};${wrap}">${display}</td>`;
         })
         .join('');
       return `<tr>${cells}</tr>`;
@@ -110,6 +129,10 @@ export function exportToPDF(
           .join('')}</div>`
       : '';
 
+  const pageStyle = landscape
+    ? '@page { size: landscape; margin: 12mm; }'
+    : '@page { margin: 16mm; }';
+
   const html = `<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -118,20 +141,20 @@ export function exportToPDF(
 <title>${title}</title>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
-  body { font-family: 'Segoe UI', Arial, sans-serif; color: #1f2937; padding: 32px; }
-  .header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 24px; border-bottom: 2px solid #2563eb; padding-bottom: 16px; }
-  .header h1 { font-size: 22px; color: #1e3a5f; }
-  .header .meta { text-align: right; font-size: 12px; color: #6b7280; }
-  .filters { background: #f8fafc; border-radius: 8px; padding: 12px 16px; margin-bottom: 20px; font-size: 13px; color: #374151; }
-  table { width: 100%; border-collapse: collapse; font-size: 11px; }
-  thead th { background: #1e3a5f; color: white; padding: 8px 10px; text-align: left; border: 1px solid #1e3a5f; font-weight: 600; white-space: nowrap; }
+  ${pageStyle}
+  body { font-family: 'Segoe UI', Arial, sans-serif; color: #1f2937; padding: 24px; }
+  .header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 20px; border-bottom: 2px solid #2563eb; padding-bottom: 12px; }
+  .header h1 { font-size: 20px; color: #1e3a5f; }
+  .header .meta { text-align: right; font-size: 11px; color: #6b7280; }
+  .filters { background: #f8fafc; border-radius: 8px; padding: 10px 14px; margin-bottom: 16px; font-size: 12px; color: #374151; }
+  table { width: 100%; border-collapse: collapse; font-size: 10px; table-layout: fixed; }
+  thead th { background: #1e3a5f; color: white; padding: 6px 8px; text-align: left; border: 1px solid #1e3a5f; font-weight: 600; font-size: 10px; }
   tbody tr:nth-child(even) { background: #f9fafb; }
-  tbody td { white-space: nowrap; }
-  .summary { display: flex; gap: 24px; margin-top: 20px; padding: 16px; background: #eff6ff; border-radius: 8px; }
+  .summary { display: flex; gap: 24px; margin-top: 16px; padding: 14px; background: #eff6ff; border-radius: 8px; }
   .summary .item { text-align: center; }
-  .summary .label { font-size: 11px; color: #6b7280; text-transform: uppercase; letter-spacing: 0.5px; }
-  .summary .value { font-size: 18px; font-weight: 700; color: #1e3a5f; margin-top: 4px; }
-  .footer { margin-top: 32px; text-align: center; font-size: 10px; color: #9ca3af; }
+  .summary .label { font-size: 10px; color: #6b7280; text-transform: uppercase; letter-spacing: 0.5px; }
+  .summary .value { font-size: 16px; font-weight: 700; color: #1e3a5f; margin-top: 4px; }
+  .footer { margin-top: 24px; text-align: center; font-size: 9px; color: #9ca3af; }
   @media print { body { padding: 0; } .no-print { display: none; } }
 </style>
 </head>
@@ -139,7 +162,7 @@ export function exportToPDF(
   <div class="header">
     <div>
       <h1>${title}</h1>
-      <p style="font-size:13px;color:#6b7280;margin-top:4px;">${subtitle}</p>
+      <p style="font-size:12px;color:#6b7280;margin-top:4px;">${subtitle}</p>
     </div>
     <div class="meta">
       <p>Gerado em: ${new Date().toLocaleString('pt-BR')}</p>
@@ -148,6 +171,7 @@ export function exportToPDF(
   </div>
   ${filterHtml ? `<div class="filters">${filterHtml}</div>` : ''}
   <table>
+    <colgroup>${colgroupHtml}</colgroup>
     <thead>
       <tr>${columns.map((c) => `<th>${c.label}</th>`).join('')}</tr>
     </thead>
@@ -162,4 +186,5 @@ export function exportToPDF(
   win.document.open();
   win.document.write(html);
   win.document.close();
+  return { ok: true };
 }

@@ -144,27 +144,27 @@ export default function ContractDetailModal({
     >
       {/* Resumo financeiro */}
       <div className="grid grid-cols-3 gap-2 mb-4">
-        <div className="bg-slate-50 border border-slate-100 rounded-xl p-3 text-center">
-          <p className="text-[10px] uppercase text-slate-500 font-semibold">Contratado</p>
-          <p className="text-sm font-bold text-slate-800">{formatCurrency(display.total_value)}</p>
+        <div className="fin-tile text-center">
+          <p className="fin-tile-label">Contratado</p>
+          <p className="fin-tile-value">{formatCurrency(display.total_value)}</p>
         </div>
-        <div className="bg-amber-50 border border-amber-100 rounded-xl p-3 text-center">
-          <p className="text-[10px] uppercase text-amber-600 font-semibold">Empenhado</p>
-          <p className="text-sm font-bold text-amber-700">{formatCurrency(display.committed_value)}</p>
+        <div className="fin-tile fin-tile-amber text-center">
+          <p className="fin-tile-label">Empenhado</p>
+          <p className="fin-tile-value">{formatCurrency(display.committed_value)}</p>
         </div>
-        <div className="bg-gray-50 border border-gray-100 rounded-xl p-3 text-center">
-          <p className="text-[10px] uppercase text-gray-500 font-semibold">Saldo</p>
-          <p className={`text-sm font-bold ${saldoContrato < 0 ? 'text-red-600' : 'text-gray-800'}`}>{formatCurrency(saldoContrato)}</p>
+        <div className="fin-tile text-center">
+          <p className="fin-tile-label">Saldo</p>
+          <p className={`fin-tile-value ${saldoContrato < 0 ? 'text-red-400' : 'text-signal-green-600'}`}>{formatCurrency(saldoContrato)}</p>
         </div>
       </div>
 
       {/* Abas */}
-      <div className="flex border-b border-gray-200 mb-4">
+      <div className="flex border-b border-steel-600/25 mb-4">
         <button
           type="button"
           onClick={() => setTab('contrato')}
           className={`px-4 py-2 text-sm font-medium border-b-2 transition-colors ${
-            tab === 'contrato' ? 'border-blue-600 text-blue-600' : 'border-transparent text-gray-500 hover:text-gray-700'
+            tab === 'contrato' ? 'border-brass-500 text-brass-500' : 'border-transparent text-steel-400 hover:text-fog-200'
           }`}
         >
           Contrato
@@ -173,7 +173,7 @@ export default function ContractDetailModal({
           type="button"
           onClick={() => setTab('empenhos')}
           className={`px-4 py-2 text-sm font-medium border-b-2 transition-colors ${
-            tab === 'empenhos' ? 'border-blue-600 text-blue-600' : 'border-transparent text-gray-500 hover:text-gray-700'
+            tab === 'empenhos' ? 'border-brass-500 text-brass-500' : 'border-transparent text-steel-400 hover:text-fog-200'
           }`}
         >
           Empenhos
@@ -200,7 +200,7 @@ export default function ContractDetailModal({
                   {clients.map((c) => <option key={c.id} value={c.id}>{c.razao_social}</option>)}
                 </select>
               ) : (
-                <input value={display.clients?.razao_social ?? ''} className="form-input bg-gray-50" disabled />
+                <input value={display.clients?.razao_social ?? ''} className="form-input bg-navy-800/50" disabled />
               )}
             </div>
             <div>
@@ -229,7 +229,7 @@ export default function ContractDetailModal({
                   <option value="encerrado">Encerrado</option>
                 </select>
               ) : (
-                <input value={CONTRACT_STATUS_LABELS[display.status] ?? display.status} className="form-input bg-gray-50" disabled />
+                <input value={CONTRACT_STATUS_LABELS[display.status] ?? display.status} className="form-input bg-navy-800/50" disabled />
               )}
             </div>
             <div className="col-span-2">
@@ -250,12 +250,12 @@ export default function ContractDetailModal({
           </div>
 
           {!canEdit && (
-            <p className="text-xs text-gray-400">
+            <p className="text-xs text-steel-500">
               Vigência: {formatDate(display.start_date)} — {formatDate(display.end_date)}
             </p>
           )}
 
-          {error && <p className="text-red-600 text-sm bg-red-50 px-3 py-2 rounded-lg">{error}</p>}
+          {error && <p className="form-error">{error}</p>}
 
           {canEdit && (
             <div className="flex justify-end gap-3 pt-2">

@@ -37,7 +37,7 @@ export default function CredenciadoFinancial() {
   if (!profile?.credenciado_id) {
     return (
       <div className="flex items-center justify-center h-full p-12">
-        <p className="text-gray-500 text-sm">Conta não vinculada a um credenciado. Contate o gestor.</p>
+        <p className="text-steel-400 text-sm">Conta não vinculada a um credenciado. Contate o gestor.</p>
       </div>
     );
   }
@@ -63,27 +63,27 @@ export default function CredenciadoFinancial() {
     <div className="p-6 space-y-6">
       <div className="flex items-center gap-3">
         <div className="w-10 h-10 bg-emerald-100 rounded-xl flex items-center justify-center">
-          <DollarSign size={20} className="text-emerald-600" />
+          <DollarSign size={20} className="text-emerald-400" />
         </div>
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Financeiro</h1>
-          <p className="text-gray-500 text-sm mt-0.5">Resumo financeiro dos seus orçamentos</p>
+          <h1 className="text-2xl font-bold text-fog-100">Financeiro</h1>
+          <p className="text-steel-400 text-sm mt-0.5">Resumo financeiro dos seus orçamentos</p>
         </div>
       </div>
 
       {/* KPI cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {[
-          { label: 'Total Aprovado', value: formatCurrency(totalAprovado), color: 'text-emerald-700', bg: 'bg-emerald-50', icon: <CheckCircle size={18} className="text-emerald-600" /> },
-          { label: 'Aguardando Aprovação', value: formatCurrency(totalPendente), color: 'text-amber-700', bg: 'bg-amber-50', icon: <Clock size={18} className="text-amber-600" /> },
-          { label: 'Orçamentos Aprovados', value: aprovados.length.toString(), color: 'text-blue-700', bg: 'bg-blue-50', icon: <TrendingUp size={18} className="text-blue-600" /> },
-          { label: 'Reprovados', value: reprovados.length.toString(), color: 'text-red-700', bg: 'bg-red-50', icon: <XCircle size={18} className="text-red-500" /> },
+          { label: 'Total Aprovado', value: formatCurrency(totalAprovado), color: 'text-emerald-400', bg: 'bg-emerald-500/15', icon: <CheckCircle size={18} className="text-emerald-400" /> },
+          { label: 'Aguardando Aprovação', value: formatCurrency(totalPendente), color: 'text-amber-300', bg: 'bg-amber-500/10', icon: <Clock size={18} className="text-amber-400" /> },
+          { label: 'Orçamentos Aprovados', value: aprovados.length.toString(), color: 'text-cyan-300', bg: 'bg-chart-5/10', icon: <TrendingUp size={18} className="text-brass-500" /> },
+          { label: 'Reprovados', value: reprovados.length.toString(), color: 'text-red-400', bg: 'bg-signal-red-600/10', icon: <XCircle size={18} className="text-red-500" /> },
         ].map((s, i) => (
           <div key={i} className="card p-4 flex items-center gap-3">
             <div className={`w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 ${s.bg}`}>{s.icon}</div>
             <div>
               <p className={`font-bold text-lg ${s.color}`}>{s.value}</p>
-              <p className="text-xs text-gray-500">{s.label}</p>
+              <p className="text-xs text-steel-400">{s.label}</p>
             </div>
           </div>
         ))}
@@ -94,15 +94,15 @@ export default function CredenciadoFinancial() {
         {/* Breakdown */}
         <div className="card p-5">
           <div className="flex items-center gap-2 mb-5">
-            <BarChart3 size={16} className="text-blue-600" />
-            <h3 className="text-sm font-semibold text-gray-700">Composição dos Aprovados</h3>
+            <BarChart3 size={16} className="text-brass-500" />
+            <h3 className="text-sm font-semibold text-fog-200">Composição dos Aprovados</h3>
           </div>
           {aprovados.length === 0 ? (
-            <p className="text-gray-400 text-sm text-center py-6">Nenhum orçamento aprovado ainda.</p>
+            <p className="text-steel-500 text-sm text-center py-6">Nenhum orçamento aprovado ainda.</p>
           ) : (
             <div className="space-y-3">
               {[
-                { label: 'Peças', value: totalPecas, color: 'bg-blue-500' },
+                { label: 'Peças', value: totalPecas, color: 'bg-cyan-500' },
                 { label: 'Serviços', value: totalServicos, color: 'bg-amber-500' },
                 { label: 'Mão de Obra', value: totalMaoDeObra, color: 'bg-emerald-500' },
               ].map((row) => {
@@ -110,18 +110,18 @@ export default function CredenciadoFinancial() {
                 return (
                   <div key={row.label}>
                     <div className="flex justify-between text-sm mb-1">
-                      <span className="text-gray-600">{row.label}</span>
-                      <span className="font-medium text-gray-800">{formatCurrency(row.value)} <span className="text-gray-400 text-xs">({pct.toFixed(0)}%)</span></span>
+                      <span className="text-steel-400">{row.label}</span>
+                      <span className="font-medium text-fog-200">{formatCurrency(row.value)} <span className="text-steel-500 text-xs">({pct.toFixed(0)}%)</span></span>
                     </div>
-                    <div className="w-full bg-gray-100 rounded-full h-2">
+                    <div className="w-full bg-navy-800 rounded-full h-2">
                       <div className={`h-2 rounded-full ${row.color}`} style={{ width: `${pct}%` }} />
                     </div>
                   </div>
                 );
               })}
-              <div className="pt-3 border-t border-gray-100 flex justify-between font-semibold text-sm">
+              <div className="pt-3 border-t border-steel-600/20 flex justify-between font-semibold text-sm">
                 <span>Total Aprovado</span>
-                <span className="text-emerald-700">{formatCurrency(totalAprovado)}</span>
+                <span className="text-emerald-400">{formatCurrency(totalAprovado)}</span>
               </div>
             </div>
           )}
@@ -130,11 +130,11 @@ export default function CredenciadoFinancial() {
         {/* Monthly bar chart */}
         <div className="card p-5">
           <div className="flex items-center gap-2 mb-5">
-            <TrendingUp size={16} className="text-emerald-600" />
-            <h3 className="text-sm font-semibold text-gray-700">Aprovados por Mês (últimos 6)</h3>
+            <TrendingUp size={16} className="text-emerald-400" />
+            <h3 className="text-sm font-semibold text-fog-200">Aprovados por Mês (últimos 6)</h3>
           </div>
           {months.length === 0 ? (
-            <p className="text-gray-400 text-sm text-center py-6">Sem dados mensais ainda.</p>
+            <p className="text-steel-500 text-sm text-center py-6">Sem dados mensais ainda.</p>
           ) : (
             <div className="flex items-end gap-2 h-36">
               {months.map(([month, value]) => {
@@ -143,14 +143,14 @@ export default function CredenciadoFinancial() {
                 const monthName = new Date(parseInt(y), parseInt(m) - 1).toLocaleString('pt-BR', { month: 'short' });
                 return (
                   <div key={month} className="flex-1 flex flex-col items-center gap-1">
-                    <span className="text-xs text-gray-500">{formatCurrency(value).replace('R$\u00a0', '')}</span>
+                    <span className="text-xs text-steel-400">{formatCurrency(value).replace('R$\u00a0', '')}</span>
                     <div className="w-full bg-emerald-100 rounded-t-lg relative overflow-hidden" style={{ height: '80px' }}>
                       <div
                         className="absolute bottom-0 left-0 right-0 bg-emerald-500 rounded-t-lg transition-all"
                         style={{ height: `${heightPct}%` }}
                       />
                     </div>
-                    <span className="text-xs text-gray-500 capitalize">{monthName}</span>
+                    <span className="text-xs text-steel-400 capitalize">{monthName}</span>
                   </div>
                 );
               })}
@@ -161,57 +161,57 @@ export default function CredenciadoFinancial() {
 
       {/* Budget list */}
       <div className="card overflow-hidden">
-        <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
-          <h3 className="text-sm font-semibold text-gray-700">Histórico de Orçamentos</h3>
-          <span className="text-xs text-gray-400">{budgets.length} total</span>
+        <div className="px-5 py-4 border-b border-steel-600/20 flex items-center justify-between">
+          <h3 className="text-sm font-semibold text-fog-200">Histórico de Orçamentos</h3>
+          <span className="text-xs text-steel-500">{budgets.length} total</span>
         </div>
         {loading ? (
           <div className="flex items-center justify-center py-12">
-            <div className="w-7 h-7 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />
+            <div className="w-7 h-7 border-2 border-brass-500 border-t-transparent rounded-full animate-spin" />
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="w-full text-sm table-divider">
               <thead>
-                <tr className="bg-gray-50 border-b border-gray-100">
-                  <th className="text-left px-5 py-3 text-xs font-semibold text-gray-500 uppercase">OS</th>
-                  <th className="text-left px-5 py-3 text-xs font-semibold text-gray-500 uppercase">Serviço</th>
-                  <th className="text-left px-5 py-3 text-xs font-semibold text-gray-500 uppercase">Status</th>
-                  <th className="text-left px-5 py-3 text-xs font-semibold text-gray-500 uppercase">Data</th>
-                  <th className="text-right px-5 py-3 text-xs font-semibold text-gray-500 uppercase">Peças</th>
-                  <th className="text-right px-5 py-3 text-xs font-semibold text-gray-500 uppercase">Serviços</th>
-                  <th className="text-right px-5 py-3 text-xs font-semibold text-gray-500 uppercase">M.O.</th>
-                  <th className="text-right px-5 py-3 text-xs font-semibold text-gray-500 uppercase">Total</th>
+                <tr className="bg-navy-800/50 border-b border-steel-600/20">
+                  <th className="text-left px-5 py-3 text-xs font-semibold text-steel-400 uppercase">OS</th>
+                  <th className="text-left px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Serviço</th>
+                  <th className="text-left px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Status</th>
+                  <th className="text-left px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Data</th>
+                  <th className="text-right px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Peças</th>
+                  <th className="text-right px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Serviços</th>
+                  <th className="text-right px-5 py-3 text-xs font-semibold text-steel-400 uppercase">M.O.</th>
+                  <th className="text-right px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Total</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-50">
+              <tbody>
                 {budgets.length === 0 ? (
-                  <tr><td colSpan={8} className="px-5 py-10 text-center text-gray-400">Nenhum orçamento enviado ainda.</td></tr>
+                  <tr><td colSpan={8} className="px-5 py-10 text-center text-steel-500">Nenhum orçamento enviado ainda.</td></tr>
                 ) : (
                   budgets.map((b) => (
                     <tr key={b.id} className="table-row-hover">
-                      <td className="px-5 py-3 font-mono text-xs text-blue-700 font-semibold">{b.service_orders?.os_number ?? '-'}</td>
-                      <td className="px-5 py-3 text-gray-700 max-w-xs truncate">{b.service_orders?.title ?? '-'}</td>
+                      <td className="px-5 py-3 font-mono text-xs text-cyan-300 font-semibold">{b.service_orders?.os_number ?? '-'}</td>
+                      <td className="px-5 py-3 text-fog-200 max-w-xs truncate">{b.service_orders?.title ?? '-'}</td>
                       <td className="px-5 py-3">
                         <span className={`badge ${BUDGET_STATUS_COLORS[b.status]}`}>{BUDGET_STATUS_LABELS[b.status]}</span>
                       </td>
-                      <td className="px-5 py-3 text-gray-500 text-xs">{formatDate(b.submitted_at ?? b.created_at)}</td>
-                      <td className="px-5 py-3 text-right text-gray-600">{formatCurrency(b.total_parts ?? 0)}</td>
-                      <td className="px-5 py-3 text-right text-gray-600">{formatCurrency(b.total_services ?? 0)}</td>
-                      <td className="px-5 py-3 text-right text-gray-600">{formatCurrency(b.total_labor ?? 0)}</td>
-                      <td className="px-5 py-3 text-right font-bold text-gray-900">{formatCurrency(b.total_value ?? 0)}</td>
+                      <td className="px-5 py-3 text-steel-400 text-xs">{formatDate(b.submitted_at ?? b.created_at)}</td>
+                      <td className="px-5 py-3 text-right text-steel-400">{formatCurrency(b.total_parts ?? 0)}</td>
+                      <td className="px-5 py-3 text-right text-steel-400">{formatCurrency(b.total_services ?? 0)}</td>
+                      <td className="px-5 py-3 text-right text-steel-400">{formatCurrency(b.total_labor ?? 0)}</td>
+                      <td className="px-5 py-3 text-right font-bold text-fog-100">{formatCurrency(b.total_value ?? 0)}</td>
                     </tr>
                   ))
                 )}
               </tbody>
               {budgets.length > 0 && (
                 <tfoot>
-                  <tr className="bg-gray-50 border-t border-gray-200">
-                    <td colSpan={4} className="px-5 py-3 text-xs font-semibold text-gray-500 uppercase">Total Aprovado</td>
-                    <td className="px-5 py-3 text-right font-semibold text-gray-800">{formatCurrency(totalPecas)}</td>
-                    <td className="px-5 py-3 text-right font-semibold text-gray-800">{formatCurrency(totalServicos)}</td>
-                    <td className="px-5 py-3 text-right font-semibold text-gray-800">{formatCurrency(totalMaoDeObra)}</td>
-                    <td className="px-5 py-3 text-right font-bold text-emerald-700 text-base">{formatCurrency(totalAprovado)}</td>
+                  <tr className="bg-navy-800/50 border-t border-steel-600/25">
+                    <td colSpan={4} className="px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Total Aprovado</td>
+                    <td className="px-5 py-3 text-right font-semibold text-fog-200">{formatCurrency(totalPecas)}</td>
+                    <td className="px-5 py-3 text-right font-semibold text-fog-200">{formatCurrency(totalServicos)}</td>
+                    <td className="px-5 py-3 text-right font-semibold text-fog-200">{formatCurrency(totalMaoDeObra)}</td>
+                    <td className="px-5 py-3 text-right font-bold text-emerald-400 text-base">{formatCurrency(totalAprovado)}</td>
                   </tr>
                 </tfoot>
               )}

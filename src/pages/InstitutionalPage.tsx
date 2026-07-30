@@ -296,7 +296,7 @@ export default function InstitutionalPage({ onEnter }: InstitutionalPageProps) {
       </section>
 
       {/* ============ MÓDULOS ============ */}
-      <section id="modulos" className="bg-fog-100 text-navy-950 py-24">
+      <section id="modulos" className="bg-navy-800 text-fog-100 py-24">
         <div className="max-w-6xl mx-auto px-6">
           <div className="reveal max-w-2xl mb-14">
             <p className="text-brass-500 text-sm font-semibold uppercase tracking-widest mb-3">Plataforma integrada</p>
@@ -352,7 +352,7 @@ export default function InstitutionalPage({ onEnter }: InstitutionalPageProps) {
       </section>
 
       {/* ============ FINANCEIRO ============ */}
-      <section id="financeiro" className="bg-fog-100 text-navy-950 py-24">
+      <section id="financeiro" className="bg-navy-800 text-fog-100 py-24">
         <div className="max-w-6xl mx-auto px-6 grid lg:grid-cols-2 gap-14 items-center">
           <div className="reveal">
             <p className="text-brass-500 text-sm font-semibold uppercase tracking-widest mb-3">Controle financeiro contratual</p>
@@ -401,7 +401,7 @@ export default function InstitutionalPage({ onEnter }: InstitutionalPageProps) {
                 </span>
               </div>
             </div>
-            <div className="mt-6 flex items-center gap-2 text-xs text-steel-600 bg-fog-100 rounded-lg px-3 py-2.5">
+            <div className="mt-6 flex items-center gap-2 text-xs text-steel-600 bg-navy-800 rounded-lg px-3 py-2.5">
               <Gauge size={14} className="text-brass-500 shrink-0" />
               Seu dashboard atualizado no mesmo instante da aprovação.
             </div>
@@ -444,7 +444,7 @@ export default function InstitutionalPage({ onEnter }: InstitutionalPageProps) {
       </section>
 
       {/* ============ SEGURANÇA ============ */}
-      <section className="bg-fog-100 text-navy-950 py-24">
+      <section className="bg-navy-800 text-fog-100 py-24">
         <div className="max-w-6xl mx-auto px-6">
           <div className="reveal max-w-2xl mb-14">
             <p className="text-brass-500 text-sm font-semibold uppercase tracking-widest mb-3">Segurança e rastreabilidade</p>

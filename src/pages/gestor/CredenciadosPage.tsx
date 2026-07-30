@@ -6,6 +6,8 @@ import Modal from '../../components/Modal';
 import ExportModal from '../../components/ExportModal';
 import type { ExportColumn } from '../../lib/export';
 import { CREDENCIADO_TYPE_LABELS } from '../../lib/utils';
+import { useConfirm } from '../../components/ConfirmDialog';
+import { toast, getDeleteErrorMessage } from '../../lib/toast';
 
 const EMPTY: Partial<Credenciado> = {
   razao_social: '', cnpj: '', type: 'oficina_mecanica', email: '', phone: '', address: '',
@@ -13,6 +15,7 @@ const EMPTY: Partial<Credenciado> = {
 };
 
 export default function CredenciadosPage() {
+  const { confirm } = useConfirm();
   const [list, setList] = useState<Credenciado[]>([]);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
@@ -52,8 +55,19 @@ export default function CredenciadosPage() {
   }
 
   async function handleDelete(id: string) {
-    if (!confirm('Excluir este credenciado?')) return;
-    await supabase.from('credenciados').delete().eq('id', id);
+    const ok = await confirm({
+      title: 'Excluir credenciado',
+      description: 'Deseja excluir este credenciado?',
+      confirmLabel: 'Excluir',
+      destructive: true,
+    });
+    if (!ok) return;
+    const { error } = await supabase.from('credenciados').delete().eq('id', id);
+    if (error) {
+      toast.error(getDeleteErrorMessage(error, 'credenciado'));
+      return;
+    }
+    toast.success('Credenciado excluído.');
     load();
   }
 
@@ -86,18 +100,18 @@ export default function CredenciadosPage() {
   }));
 
   const TYPE_COLORS: Record<string, string> = {
-    oficina_mecanica: 'bg-blue-50 text-blue-700',
-    empresa_nautica: 'bg-cyan-50 text-cyan-700',
-    estaleiro: 'bg-slate-100 text-slate-700',
-    prestador: 'bg-amber-50 text-amber-700',
+    oficina_mecanica: 'bg-chart-5/10 text-cyan-300',
+    empresa_nautica: 'bg-cyan-500/15 text-cyan-700',
+    estaleiro: 'bg-navy-800 text-steel-400',
+    prestador: 'bg-amber-500/10 text-amber-300',
   };
 
   return (
     <div className="p-6 space-y-5">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Credenciados</h1>
-          <p className="text-gray-500 text-sm mt-0.5">Oficinas, estaleiros e prestadores de serviço</p>
+          <h1 className="text-2xl font-bold text-fog-100">Credenciados</h1>
+          <p className="text-steel-400 text-sm mt-0.5">Oficinas, estaleiros e prestadores de serviço</p>
         </div>
         <div className="flex items-center gap-2">
           <button onClick={() => setExportOpen(true)} className="btn-secondary"><Download size={16} /> Exportar</button>
@@ -107,49 +121,49 @@ export default function CredenciadosPage() {
 
       <div className="card p-4">
         <div className="relative">
-          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-steel-500" />
           <input value={search} onChange={(e) => setSearch(e.target.value)} className="form-input pl-9" placeholder="Buscar por razão social, CNPJ ou cidade..." />
         </div>
       </div>
 
       <div className="card overflow-hidden">
         {loading ? (
-          <div className="flex items-center justify-center py-16"><Loader2 size={24} className="animate-spin text-blue-600" /></div>
+          <div className="flex items-center justify-center py-16"><Loader2 size={24} className="animate-spin text-brass-500" /></div>
         ) : (
-          <table className="w-full text-sm">
+          <table className="w-full text-sm table-divider">
             <thead>
-              <tr className="bg-gray-50 border-b border-gray-100">
-                <th className="text-left px-5 py-3 text-xs font-semibold text-gray-500 uppercase">Razão Social</th>
-                <th className="text-left px-5 py-3 text-xs font-semibold text-gray-500 uppercase">Tipo</th>
-                <th className="text-left px-5 py-3 text-xs font-semibold text-gray-500 uppercase">CNPJ</th>
-                <th className="text-left px-5 py-3 text-xs font-semibold text-gray-500 uppercase">Contato</th>
-                <th className="text-left px-5 py-3 text-xs font-semibold text-gray-500 uppercase">Cidade/UF</th>
-                <th className="text-left px-5 py-3 text-xs font-semibold text-gray-500 uppercase">Status</th>
+              <tr className="bg-navy-800/50 border-b border-steel-600/20">
+                <th className="text-left px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Razão Social</th>
+                <th className="text-left px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Tipo</th>
+                <th className="text-left px-5 py-3 text-xs font-semibold text-steel-400 uppercase">CNPJ</th>
+                <th className="text-left px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Contato</th>
+                <th className="text-left px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Cidade/UF</th>
+                <th className="text-left px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Status</th>
                 <th className="px-5 py-3" />
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-50">
+            <tbody>
               {filtered.length === 0 ? (
-                <tr><td colSpan={7} className="px-5 py-10 text-center text-gray-400">{search ? 'Nenhum credenciado encontrado.' : 'Nenhum credenciado cadastrado.'}</td></tr>
+                <tr><td colSpan={7} className="px-5 py-10 text-center text-steel-500">{search ? 'Nenhum credenciado encontrado.' : 'Nenhum credenciado cadastrado.'}</td></tr>
               ) : (
                 filtered.map((c) => (
                   <tr key={c.id} className="table-row-hover">
-                    <td className="px-5 py-3 font-medium text-gray-900">{c.razao_social}</td>
+                    <td className="px-5 py-3 font-medium text-fog-100">{c.razao_social}</td>
                     <td className="px-5 py-3">
-                      <span className={`badge ${TYPE_COLORS[c.type] ?? 'bg-gray-100 text-gray-600'}`}>{CREDENCIADO_TYPE_LABELS[c.type]}</span>
+                      <span className={`badge ${TYPE_COLORS[c.type] ?? 'bg-navy-800 text-steel-400'}`}>{CREDENCIADO_TYPE_LABELS[c.type]}</span>
                     </td>
-                    <td className="px-5 py-3 font-mono text-xs text-gray-600">{c.cnpj || '-'}</td>
-                    <td className="px-5 py-3 text-gray-600">{c.contact_name || c.email || '-'}</td>
-                    <td className="px-5 py-3 text-gray-600">{c.city ? `${c.city}/${c.state}` : '-'}</td>
+                    <td className="px-5 py-3 font-mono text-xs text-steel-400">{c.cnpj || '-'}</td>
+                    <td className="px-5 py-3 text-steel-400">{c.contact_name || c.email || '-'}</td>
+                    <td className="px-5 py-3 text-steel-400">{c.city ? `${c.city}/${c.state}` : '-'}</td>
                     <td className="px-5 py-3">
-                      <span className={`badge ${c.status === 'ativo' ? 'bg-emerald-50 text-emerald-700' : 'bg-gray-100 text-gray-600'}`}>
+                      <span className={`badge ${c.status === 'ativo' ? 'bg-emerald-500/15 text-emerald-400' : 'bg-navy-800 text-steel-400'}`}>
                         {c.status === 'ativo' ? 'Ativo' : 'Inativo'}
                       </span>
                     </td>
                     <td className="px-5 py-3">
                       <div className="flex items-center justify-end gap-1">
-                        <button onClick={() => openEdit(c)} className="p-1.5 rounded hover:bg-gray-100 text-gray-500 hover:text-blue-600 transition-colors"><Edit2 size={15} /></button>
-                        <button onClick={() => handleDelete(c.id)} className="p-1.5 rounded hover:bg-gray-100 text-gray-500 hover:text-red-600 transition-colors"><Trash2 size={15} /></button>
+                        <button onClick={() => openEdit(c)} className="p-1.5 rounded hover:bg-navy-800 text-steel-400 hover:text-brass-500 transition-colors"><Edit2 size={15} /></button>
+                        <button onClick={() => handleDelete(c.id)} className="p-1.5 rounded hover:bg-navy-800 text-steel-400 hover:text-red-600 transition-colors"><Trash2 size={15} /></button>
                       </div>
                     </td>
                   </tr>
@@ -216,7 +230,7 @@ export default function CredenciadosPage() {
               <textarea value={form.notes ?? ''} onChange={f('notes')} className="form-input min-h-[70px] resize-none" />
             </div>
           </div>
-          {error && <p className="text-red-600 text-sm bg-red-50 px-3 py-2 rounded-lg">{error}</p>}
+          {error && <p className="form-error">{error}</p>}
           <div className="flex justify-end gap-3 pt-2">
             <button onClick={() => setModalOpen(false)} className="btn-secondary">Cancelar</button>
             <button onClick={handleSave} disabled={saving} className="btn-primary">

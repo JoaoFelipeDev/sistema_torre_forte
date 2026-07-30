@@ -5,6 +5,8 @@ import { FuelStation } from '../../types';
 import Modal from '../../components/Modal';
 import ExportModal from '../../components/ExportModal';
 import type { ExportColumn } from '../../lib/export';
+import { useConfirm } from '../../components/ConfirmDialog';
+import { toast, getDeleteErrorMessage } from '../../lib/toast';
 
 const SUPPLIER_TYPES: Record<string, string> = {
   posto: 'Posto de Combustível',
@@ -31,6 +33,7 @@ const EMPTY: Partial<FuelStation> = {
 };
 
 export default function FuelStationsPage() {
+  const { confirm } = useConfirm();
   const [stations, setStations] = useState<FuelStation[]>([]);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
@@ -96,8 +99,19 @@ export default function FuelStationsPage() {
   }
 
   async function handleDelete(id: string) {
-    if (!confirm('Excluir este posto de combustível?')) return;
-    await supabase.from('fuel_stations').delete().eq('id', id);
+    const ok = await confirm({
+      title: 'Excluir posto',
+      description: 'Deseja excluir este posto de combustível?',
+      confirmLabel: 'Excluir',
+      destructive: true,
+    });
+    if (!ok) return;
+    const { error } = await supabase.from('fuel_stations').delete().eq('id', id);
+    if (error) {
+      toast.error(getDeleteErrorMessage(error, 'posto'));
+      return;
+    }
+    toast.success('Posto excluído.');
     load();
   }
 
@@ -140,10 +154,10 @@ export default function FuelStationsPage() {
   }));
 
   const typeColor: Record<string, string> = {
-    posto: 'bg-amber-50 text-amber-700',
-    distribuidora: 'bg-blue-50 text-blue-700',
-    flutuante: 'bg-cyan-50 text-cyan-700',
-    outro: 'bg-gray-100 text-gray-600',
+    posto: 'bg-amber-500/10 text-amber-300',
+    distribuidora: 'bg-chart-5/10 text-cyan-300',
+    flutuante: 'bg-cyan-500/15 text-cyan-700',
+    outro: 'bg-navy-800 text-steel-400',
   };
 
   return (
@@ -151,8 +165,8 @@ export default function FuelStationsPage() {
       {/* Header */}
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Postos de Combustível</h1>
-          <p className="text-gray-500 text-sm mt-0.5">Cadastro de fornecedores e postos utilizados nos abastecimentos</p>
+          <h1 className="text-2xl font-bold text-fog-100">Postos de Combustível</h1>
+          <p className="text-steel-400 text-sm mt-0.5">Cadastro de fornecedores e postos utilizados nos abastecimentos</p>
         </div>
         <div className="flex items-center gap-2">
           <button onClick={() => setExportOpen(true)} className="btn-secondary"><Download size={16} /> Exportar</button>
@@ -163,27 +177,27 @@ export default function FuelStationsPage() {
       {/* Stats */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="card p-4">
-          <p className="text-xs text-gray-500 mb-1">Total Cadastrados</p>
-          <p className="text-2xl font-bold text-gray-900">{stations.length}</p>
+          <p className="text-xs text-steel-400 mb-1">Total Cadastrados</p>
+          <p className="text-2xl font-bold text-fog-100">{stations.length}</p>
         </div>
         <div className="card p-4">
-          <p className="text-xs text-gray-500 mb-1">Ativos</p>
-          <p className="text-2xl font-bold text-emerald-600">{stations.filter((s) => s.status === 'ativo').length}</p>
+          <p className="text-xs text-steel-400 mb-1">Ativos</p>
+          <p className="text-2xl font-bold text-emerald-400">{stations.filter((s) => s.status === 'ativo').length}</p>
         </div>
         <div className="card p-4">
-          <p className="text-xs text-gray-500 mb-1">Postos</p>
-          <p className="text-2xl font-bold text-amber-600">{stations.filter((s) => s.supplier_type === 'posto').length}</p>
+          <p className="text-xs text-steel-400 mb-1">Postos</p>
+          <p className="text-2xl font-bold text-amber-400">{stations.filter((s) => s.supplier_type === 'posto').length}</p>
         </div>
         <div className="card p-4">
-          <p className="text-xs text-gray-500 mb-1">Tipos de Combustível</p>
-          <p className="text-2xl font-bold text-blue-600">{new Set(stations.flatMap((s) => s.fuel_types ?? [])).size}</p>
+          <p className="text-xs text-steel-400 mb-1">Tipos de Combustível</p>
+          <p className="text-2xl font-bold text-brass-500">{new Set(stations.flatMap((s) => s.fuel_types ?? [])).size}</p>
         </div>
       </div>
 
       {/* Search */}
       <div className="card p-4">
         <div className="relative">
-          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-steel-500" />
           <input value={search} onChange={(e) => setSearch(e.target.value)} className="form-input pl-9" placeholder="Buscar por nome, cidade ou CNPJ..." />
         </div>
       </div>
@@ -191,30 +205,30 @@ export default function FuelStationsPage() {
       {/* Table */}
       <div className="card overflow-hidden">
         {loading ? (
-          <div className="flex items-center justify-center py-16"><Loader2 size={24} className="animate-spin text-blue-600" /></div>
+          <div className="flex items-center justify-center py-16"><Loader2 size={24} className="animate-spin text-brass-500" /></div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="w-full text-sm table-divider">
               <thead>
-                <tr className="bg-gray-50 border-b border-gray-100">
-                  <th className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase">Posto</th>
-                  <th className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase">Tipo</th>
-                  <th className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase">Combustíveis</th>
-                  <th className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase">Localização</th>
-                  <th className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase">Contato</th>
-                  <th className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase">Status</th>
+                <tr className="bg-navy-800/50 border-b border-steel-600/20">
+                  <th className="text-left px-4 py-3 text-xs font-semibold text-steel-400 uppercase">Posto</th>
+                  <th className="text-left px-4 py-3 text-xs font-semibold text-steel-400 uppercase">Tipo</th>
+                  <th className="text-left px-4 py-3 text-xs font-semibold text-steel-400 uppercase">Combustíveis</th>
+                  <th className="text-left px-4 py-3 text-xs font-semibold text-steel-400 uppercase">Localização</th>
+                  <th className="text-left px-4 py-3 text-xs font-semibold text-steel-400 uppercase">Contato</th>
+                  <th className="text-left px-4 py-3 text-xs font-semibold text-steel-400 uppercase">Status</th>
                   <th className="px-4 py-3" />
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-50">
+              <tbody>
                 {filtered.length === 0 ? (
                   <tr>
                     <td colSpan={7} className="px-4 py-12 text-center">
                       <div className="flex flex-col items-center gap-3">
-                        <div className="w-12 h-12 bg-gray-100 rounded-full flex items-center justify-center">
-                          <Fuel size={20} className="text-gray-400" />
+                        <div className="w-12 h-12 bg-navy-800 rounded-full flex items-center justify-center">
+                          <Fuel size={20} className="text-steel-500" />
                         </div>
-                        <p className="text-gray-400">{search ? 'Nenhum posto encontrado.' : 'Nenhum posto cadastrado. Clique em "Novo Posto" para começar.'}</p>
+                        <p className="text-steel-500">{search ? 'Nenhum posto encontrado.' : 'Nenhum posto cadastrado. Clique em "Novo Posto" para começar.'}</p>
                       </div>
                     </td>
                   </tr>
@@ -223,46 +237,46 @@ export default function FuelStationsPage() {
                     <tr key={s.id} className="table-row-hover">
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-2">
-                          <div className="w-8 h-8 rounded-lg bg-amber-50 flex items-center justify-center flex-shrink-0">
-                            <MapPin size={15} className="text-amber-600" />
+                          <div className="w-8 h-8 rounded-lg bg-amber-500/10 flex items-center justify-center flex-shrink-0">
+                            <MapPin size={15} className="text-amber-400" />
                           </div>
                           <div>
-                            <p className="font-medium text-gray-900">{s.name}</p>
-                            {s.cnpj && <p className="text-xs text-gray-400">{s.cnpj}</p>}
+                            <p className="font-medium text-fog-100">{s.name}</p>
+                            {s.cnpj && <p className="text-xs text-steel-500">{s.cnpj}</p>}
                           </div>
                         </div>
                       </td>
                       <td className="px-4 py-3">
-                        <span className={`badge ${typeColor[s.supplier_type] ?? 'bg-gray-100 text-gray-600'}`}>
+                        <span className={`badge ${typeColor[s.supplier_type] ?? 'bg-navy-800 text-steel-400'}`}>
                           {SUPPLIER_TYPES[s.supplier_type] ?? s.supplier_type}
                         </span>
                       </td>
                       <td className="px-4 py-3">
                         <div className="flex flex-wrap gap-1">
                           {(s.fuel_types ?? []).map((ft) => (
-                            <span key={ft} className="px-1.5 py-0.5 bg-blue-50 text-blue-700 text-xs rounded font-medium">{ft}</span>
+                            <span key={ft} className="px-1.5 py-0.5 bg-chart-5/10 text-cyan-300 text-xs rounded font-medium">{ft}</span>
                           ))}
-                          {(!s.fuel_types || s.fuel_types.length === 0) && <span className="text-gray-400">-</span>}
+                          {(!s.fuel_types || s.fuel_types.length === 0) && <span className="text-steel-500">-</span>}
                         </div>
                       </td>
-                      <td className="px-4 py-3 text-gray-600">
+                      <td className="px-4 py-3 text-steel-400">
                         {s.address ? <p className="text-xs leading-tight">{s.address}</p> : null}
-                        {s.city ? <p className="text-xs text-gray-400">{s.city}/{s.state ?? ''}</p> : <span className="text-gray-400">-</span>}
+                        {s.city ? <p className="text-xs text-steel-500">{s.city}/{s.state ?? ''}</p> : <span className="text-steel-500">-</span>}
                       </td>
-                      <td className="px-4 py-3 text-gray-600 text-xs">
+                      <td className="px-4 py-3 text-steel-400 text-xs">
                         {s.contact_name && <p>{s.contact_name}</p>}
                         {s.phone && <p>{s.phone}</p>}
-                        {!s.contact_name && !s.phone && <span className="text-gray-400">-</span>}
+                        {!s.contact_name && !s.phone && <span className="text-steel-500">-</span>}
                       </td>
                       <td className="px-4 py-3">
-                        <span className={`badge ${s.status === 'ativo' ? 'bg-emerald-50 text-emerald-700' : 'bg-gray-100 text-gray-500'}`}>
+                        <span className={`badge ${s.status === 'ativo' ? 'bg-emerald-500/15 text-emerald-400' : 'bg-navy-800 text-steel-400'}`}>
                           {s.status === 'ativo' ? 'Ativo' : 'Inativo'}
                         </span>
                       </td>
                       <td className="px-4 py-3">
                         <div className="flex items-center justify-end gap-1">
-                          <button onClick={() => openEdit(s)} className="p-1.5 rounded hover:bg-gray-100 text-gray-500 hover:text-blue-600 transition-colors"><Edit2 size={15} /></button>
-                          <button onClick={() => handleDelete(s.id)} className="p-1.5 rounded hover:bg-gray-100 text-gray-500 hover:text-red-600 transition-colors"><Trash2 size={15} /></button>
+                          <button onClick={() => openEdit(s)} className="p-1.5 rounded hover:bg-navy-800 text-steel-400 hover:text-brass-500 transition-colors"><Edit2 size={15} /></button>
+                          <button onClick={() => handleDelete(s.id)} className="p-1.5 rounded hover:bg-navy-800 text-steel-400 hover:text-red-600 transition-colors"><Trash2 size={15} /></button>
                         </div>
                       </td>
                     </tr>
@@ -303,7 +317,7 @@ export default function FuelStationsPage() {
                       key={ft}
                       type="button"
                       onClick={() => toggleFuelType(ft)}
-                      className={`px-3 py-1.5 rounded-lg text-sm font-medium border-2 transition-all ${active ? 'border-blue-600 bg-blue-50 text-blue-700' : 'border-gray-200 text-gray-500 hover:border-gray-300'}`}
+                      className={`px-3 py-1.5 rounded-lg text-sm font-medium border-2 transition-all ${active ? 'border-brass-500 bg-chart-5/10 text-cyan-300' : 'border-steel-600/25 text-steel-400 hover:border-steel-600/40'}`}
                     >
                       {ft}
                     </button>
@@ -349,7 +363,7 @@ export default function FuelStationsPage() {
             </div>
           </div>
 
-          {error && <p className="text-red-600 text-sm bg-red-50 px-3 py-2 rounded-lg">{error}</p>}
+          {error && <p className="form-error">{error}</p>}
           <div className="flex justify-end gap-3 pt-2">
             <button onClick={() => setModalOpen(false)} className="btn-secondary">Cancelar</button>
             <button onClick={handleSave} disabled={saving} className="btn-primary">

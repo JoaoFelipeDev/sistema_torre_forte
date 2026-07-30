@@ -6,6 +6,8 @@ import Modal from '../../components/Modal';
 import ExportModal from '../../components/ExportModal';
 import type { ExportColumn } from '../../lib/export';
 import { ASSET_STATUS_COLORS, ASSET_STATUS_LABELS } from '../../lib/utils';
+import { useConfirm } from '../../components/ConfirmDialog';
+import { toast, getDeleteErrorMessage } from '../../lib/toast';
 import { useAuth } from '../../contexts/AuthContext';
 
 type AircraftWithClient = Aircraft & { clients?: ClientSummary };
@@ -27,6 +29,7 @@ const AIRCRAFT_TYPE_LABELS: Record<string, string> = {
 
 export default function AircraftPage() {
   const { profile } = useAuth();
+  const { confirm } = useConfirm();
   const canEdit = profile?.role === 'gestor';
   const [aircraft, setAircraft] = useState<AircraftWithClient[]>([]);
   const [clients, setClients] = useState<ClientSummary[]>([]);
@@ -119,8 +122,19 @@ export default function AircraftPage() {
   }
 
   async function handleDelete(id: string) {
-    if (!confirm('Excluir esta aeronave?')) return;
-    await supabase.from('aircraft').delete().eq('id', id);
+    const ok = await confirm({
+      title: 'Excluir aeronave',
+      description: 'Deseja excluir esta aeronave?',
+      confirmLabel: 'Excluir',
+      destructive: true,
+    });
+    if (!ok) return;
+    const { error } = await supabase.from('aircraft').delete().eq('id', id);
+    if (error) {
+      toast.error(getDeleteErrorMessage(error, 'aeronave'));
+      return;
+    }
+    toast.success('Aeronave excluída.');
     loadData();
   }
 
@@ -159,8 +173,8 @@ export default function AircraftPage() {
     <div className="p-6 space-y-5">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Aeronaves</h1>
-          <p className="text-gray-500 text-sm mt-0.5">Helicópteros, aviões e drones da frota</p>
+          <h1 className="text-2xl font-bold text-fog-100">Aeronaves</h1>
+          <p className="text-steel-400 text-sm mt-0.5">Helicópteros, aviões e drones da frota</p>
         </div>
         <div className="flex items-center gap-2">
           <button onClick={() => setExportOpen(true)} className="btn-secondary"><Download size={16} /> Exportar</button>
@@ -172,51 +186,51 @@ export default function AircraftPage() {
 
       <div className="card p-4">
         <div className="relative">
-          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-steel-500" />
           <input value={search} onChange={(e) => setSearch(e.target.value)} className="form-input pl-9" placeholder="Buscar por matrícula, fabricante ou cliente..." />
         </div>
       </div>
 
       <div className="card overflow-hidden">
         {loading ? (
-          <div className="flex items-center justify-center py-16"><Loader2 size={24} className="animate-spin text-blue-600" /></div>
+          <div className="flex items-center justify-center py-16"><Loader2 size={24} className="animate-spin text-brass-500" /></div>
         ) : (
-          <table className="w-full text-sm">
+          <table className="w-full text-sm table-divider">
             <thead>
-              <tr className="bg-gray-50 border-b border-gray-100">
-                <th className="text-left px-5 py-3 text-xs font-semibold text-gray-500 uppercase">Matrícula</th>
-                <th className="text-left px-5 py-3 text-xs font-semibold text-gray-500 uppercase">Tipo</th>
-                <th className="text-left px-5 py-3 text-xs font-semibold text-gray-500 uppercase">Aeronave</th>
-                <th className="text-left px-5 py-3 text-xs font-semibold text-gray-500 uppercase">Cliente</th>
-                <th className="text-left px-5 py-3 text-xs font-semibold text-gray-500 uppercase">Horas</th>
-                <th className="text-left px-5 py-3 text-xs font-semibold text-gray-500 uppercase">Status</th>
+              <tr className="bg-navy-800/50 border-b border-steel-600/20">
+                <th className="text-left px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Matrícula</th>
+                <th className="text-left px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Tipo</th>
+                <th className="text-left px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Aeronave</th>
+                <th className="text-left px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Cliente</th>
+                <th className="text-left px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Horas</th>
+                <th className="text-left px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Status</th>
                 <th className="px-5 py-3" />
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-50">
+            <tbody>
               {filtered.length === 0 ? (
-                <tr><td colSpan={7} className="px-5 py-10 text-center text-gray-400">{search ? 'Nenhuma aeronave encontrada.' : 'Nenhuma aeronave cadastrada.'}</td></tr>
+                <tr><td colSpan={7} className="px-5 py-10 text-center text-steel-500">{search ? 'Nenhuma aeronave encontrada.' : 'Nenhuma aeronave cadastrada.'}</td></tr>
               ) : (
                 filtered.map((a) => (
                   <tr key={a.id} className="table-row-hover">
-                    <td className="px-5 py-3 font-mono font-semibold text-gray-900">{a.registration}</td>
-                    <td className="px-5 py-3 text-gray-600">{AIRCRAFT_TYPE_LABELS[a.aircraft_type] ?? a.aircraft_type}</td>
+                    <td className="px-5 py-3 font-mono font-semibold text-fog-100">{a.registration}</td>
+                    <td className="px-5 py-3 text-steel-400">{AIRCRAFT_TYPE_LABELS[a.aircraft_type] ?? a.aircraft_type}</td>
                     <td className="px-5 py-3">
                       <div className="flex items-center gap-2">
                         <div className="w-7 h-7 bg-indigo-50 rounded-lg flex items-center justify-center flex-shrink-0">
                           <Plane size={14} className="text-indigo-600" />
                         </div>
-                        <span className="text-gray-900">{a.manufacturer} {a.model}</span>
+                        <span className="text-fog-100">{a.manufacturer} {a.model}</span>
                       </div>
                     </td>
-                    <td className="px-5 py-3 text-gray-600">{a.clients?.razao_social ?? '-'}</td>
-                    <td className="px-5 py-3 text-gray-600">{(a.flight_hours ?? 0).toLocaleString('pt-BR')} h</td>
+                    <td className="px-5 py-3 text-steel-400">{a.clients?.razao_social ?? '-'}</td>
+                    <td className="px-5 py-3 text-steel-400">{(a.flight_hours ?? 0).toLocaleString('pt-BR')} h</td>
                     <td className="px-5 py-3"><span className={`badge ${ASSET_STATUS_COLORS[a.status]}`}>{ASSET_STATUS_LABELS[a.status]}</span></td>
                     <td className="px-5 py-3">
                       {canEdit && (
                         <div className="flex items-center justify-end gap-1">
-                          <button onClick={() => openEdit(a)} className="p-1.5 rounded hover:bg-gray-100 text-gray-500 hover:text-blue-600 transition-colors"><Edit2 size={15} /></button>
-                          <button onClick={() => handleDelete(a.id)} className="p-1.5 rounded hover:bg-gray-100 text-gray-500 hover:text-red-600 transition-colors"><Trash2 size={15} /></button>
+                          <button onClick={() => openEdit(a)} className="p-1.5 rounded hover:bg-navy-800 text-steel-400 hover:text-brass-500 transition-colors"><Edit2 size={15} /></button>
+                          <button onClick={() => handleDelete(a.id)} className="p-1.5 rounded hover:bg-navy-800 text-steel-400 hover:text-red-600 transition-colors"><Trash2 size={15} /></button>
                         </div>
                       )}
                     </td>
@@ -324,7 +338,7 @@ export default function AircraftPage() {
                 <textarea value={form.notes ?? ''} onChange={f('notes')} className="form-input min-h-[70px] resize-none" />
               </div>
             </div>
-            {error && <p className="text-red-600 text-sm bg-red-50 px-3 py-2 rounded-lg">{error}</p>}
+            {error && <p className="form-error">{error}</p>}
             <div className="flex justify-end gap-3 pt-2">
               <button onClick={() => setModalOpen(false)} className="btn-secondary">Cancelar</button>
               <button onClick={handleSave} disabled={saving} className="btn-primary">

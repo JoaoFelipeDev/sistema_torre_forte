@@ -21,7 +21,7 @@ export default function FinancialWaterfall({ data, compact = false }: FinancialW
 
   return (
     <div className={`panel ${compact ? 'p-4' : 'p-5'}`}>
-      <h3 className="text-sm font-display font-semibold text-navy-950 mb-4 uppercase tracking-wide">
+      <h3 className="text-sm font-display font-semibold text-fog-100 mb-4 uppercase tracking-wide">
         Funil Financeiro
       </h3>
       <div className={`grid ${compact ? 'grid-cols-3 sm:grid-cols-6' : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-6'} gap-3`}>
@@ -29,7 +29,7 @@ export default function FinancialWaterfall({ data, compact = false }: FinancialW
           const heightPct = Math.max(8, (Math.abs(step.value) / maxVal) * 100);
           return (
             <div key={step.label} className="flex flex-col items-center gap-2">
-              <div className="w-full flex flex-col items-center justify-end h-24 bg-fog-100 rounded-lg border border-steel-600/10 p-2">
+              <div className="w-full flex flex-col items-center justify-end h-24 bg-navy-800 rounded-lg border border-steel-600/10 p-2">
                 <div
                   className={`w-full rounded-md ${step.color} transition-all duration-700`}
                   style={{ height: `${heightPct}%`, minHeight: '4px' }}
@@ -37,7 +37,7 @@ export default function FinancialWaterfall({ data, compact = false }: FinancialW
               </div>
               <div className="text-center">
                 <p className="text-[10px] uppercase tracking-wide text-steel-600 font-medium">{step.label}</p>
-                <AnimatedCurrency value={step.value} className="text-xs font-bold text-navy-950" />
+                <AnimatedCurrency value={step.value} className="text-xs font-bold text-fog-100" />
               </div>
               {i < steps.length - 1 && !compact && (
                 <span className="hidden lg:block text-steel-600/40 text-xs">→</span>
