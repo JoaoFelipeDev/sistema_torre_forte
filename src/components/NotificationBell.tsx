@@ -13,12 +13,31 @@ interface NotificationBellProps {
   onNavigate?: (module: string) => void;
 }
 
+const TYPE_LABELS: Record<string, string> = {
+  orcamento_aprovado: 'Orçamento aprovado',
+  orcamento_reprovado: 'Orçamento reprovado',
+  orcamento_enviado: 'Orçamento enviado',
+  os_aberta: 'OS aberta',
+  os_encaminhada: 'OS encaminhada',
+  os_concluida: 'Serviço concluído',
+  os_faturada: 'OS faturada',
+  os_paga: 'Pagamento registrado',
+  preventiva_vencendo: 'Preventiva vencendo',
+  abastecimento: 'Abastecimento',
+  contrato_alerta: 'Contrato no limite',
+  os_atualizada: 'OS atualizada',
+};
+
 const TYPE_COLORS: Record<string, string> = {
   orcamento_aprovado: 'bg-signal-green-600/10 text-signal-green-600',
   orcamento_reprovado: 'bg-signal-red-600/10 text-signal-red-600',
   orcamento_enviado: 'bg-brass-500/10 text-brass-500',
   os_aberta: 'bg-orange-500/15 text-orange-400',
   os_encaminhada: 'bg-cyan-500/15 text-cyan-700',
+  os_concluida: 'bg-signal-green-600/10 text-signal-green-600',
+  os_faturada: 'bg-purple-500/10 text-purple-400',
+  os_paga: 'bg-emerald-500/10 text-emerald-400',
+  preventiva_vencendo: 'bg-amber-500/15 text-amber-400',
   abastecimento: 'bg-chart-5/10 text-cyan-300',
   contrato_alerta: 'bg-signal-red-600/10 text-signal-red-600',
   os_atualizada: 'bg-steel-600/10 text-steel-600',
@@ -107,7 +126,7 @@ export default function NotificationBell({ onNavigate }: NotificationBellProps) 
                 >
                   <div className="flex items-start gap-2">
                     <span className={`mt-0.5 shrink-0 text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded ${TYPE_COLORS[n.type] ?? 'bg-navy-800 text-steel-400'}`}>
-                      {n.type.replace(/_/g, ' ')}
+                      {TYPE_LABELS[n.type] ?? n.type.replace(/_/g, ' ')}
                     </span>
                     {!n.read_at && <span className="w-2 h-2 rounded-full bg-brass-500 shrink-0 mt-1" />}
                   </div>

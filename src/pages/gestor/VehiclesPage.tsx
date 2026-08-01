@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Car, Download, Edit2, Loader2, Plus, Search, Trash2 } from 'lucide-react';
+import { Car, Download, Edit2, ExternalLink, Loader2, Plus, Search, Trash2 } from 'lucide-react';
+import AssetDetailModal from '../../components/assets/AssetDetailModal';
 import { supabase } from '../../lib/supabase';
 import { ClientSummary, Contract, Vehicle } from '../../types';
 import Modal from '../../components/Modal';
@@ -30,6 +31,8 @@ export default function VehiclesPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [exportOpen, setExportOpen] = useState(false);
+  const [detailOpen, setDetailOpen] = useState(false);
+  const [selected, setSelected] = useState<VehicleWithClient | null>(null);
   const [form, setForm] = useState({ ...EMPTY });
 
   useEffect(() => { loadData(); }, []);
@@ -53,6 +56,11 @@ export default function VehiclesPage() {
     setFilteredContracts([]);
     setError('');
     setModalOpen(true);
+  }
+
+  function openDetail(v: VehicleWithClient) {
+    setSelected(v);
+    setDetailOpen(true);
   }
 
   function openEdit(v: Vehicle) {
@@ -205,6 +213,14 @@ export default function VehiclesPage() {
                     </td>
                     <td className="px-5 py-3">
                       <div className="flex items-center justify-end gap-1">
+                        <button
+                          onClick={() => openDetail(v)}
+                          data-testid="open-vehicle-detail"
+                          className="p-1.5 rounded hover:bg-navy-800 text-steel-400 hover:text-brass-500 transition-colors"
+                          title="Ver histórico"
+                        >
+                          <ExternalLink size={15} />
+                        </button>
                         <button onClick={() => openEdit(v)} className="p-1.5 rounded hover:bg-navy-800 text-steel-400 hover:text-brass-500 transition-colors"><Edit2 size={15} /></button>
                         <button onClick={() => handleDelete(v.id)} className="p-1.5 rounded hover:bg-navy-800 text-steel-400 hover:text-red-600 transition-colors"><Trash2 size={15} /></button>
                       </div>
@@ -308,6 +324,14 @@ export default function VehiclesPage() {
           </div>
         </div>
       </Modal>
+
+      <AssetDetailModal
+        open={detailOpen}
+        onClose={() => { setDetailOpen(false); setSelected(null); }}
+        kind="vehicle"
+        vehicle={selected}
+        clientName={selected?.clients?.razao_social}
+      />
 
       <ExportModal
         open={exportOpen}

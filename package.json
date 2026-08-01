@@ -12,6 +12,9 @@
     "typecheck": "tsc --noEmit -p tsconfig.app.json",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
+    "seed:demo": "node scripts/seed-demo-mass.mjs",
+    "seed:demo:reset": "node scripts/seed-demo-mass.mjs --reset-users",
+    "simulate:manual": "node scripts/manual-simulation.mjs",
     "supabase:login": "supabase login",
     "supabase:link": "supabase link",
     "supabase:deploy:create-user": "supabase functions deploy create-user"

@@ -1,7 +1,7 @@
 import { expect, Page } from '@playwright/test';
 
 export async function navigateSidebar(page: Page, label: string) {
-  await page.getByRole('button', { name: label, exact: true }).click();
+  await page.locator('nav').getByRole('button', { name: label, exact: true }).click();
 }
 
 export async function expectPageHeading(page: Page, heading: string) {

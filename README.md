@@ -41,12 +41,43 @@ No SQL Editor do Supabase, execute as migrations em ordem:
 3. `supabase/migrations/00000000000003_fix_auth_signup_trigger.sql` — **obrigatório** se o cadastro retornar `Database error saving new user`
 4. `supabase/migrations/00000000000004_notifications.sql` — notificações in-app (sino no header)
 5. `supabase/migrations/00000000000005_notify_by_role.sql` — RPCs para notificar entre perfis (cliente → gestor)
+6. `supabase/migrations/00000000000006_client_budget_approval.sql` — aprovação de orçamento pelo cliente
+7. `supabase/migrations/00000000000007_execution_release_workflow.sql` — liberação de execução
+8. `supabase/migrations/00000000000008_fix_rls_recursion.sql` — correção RLS recursivo
+9. `supabase/migrations/00000000000009_commitment_notes.sql` — notas de empenho (NE)
+10. `supabase/migrations/00000000000010_vessel_technical_fields.sql` — campos técnicos embarcações
+11. `supabase/migrations/00000000000011_machines_and_aircraft.sql` — máquinas e aeronaves
+12. `supabase/migrations/00000000000012_audit_triggers.sql` — **auditoria automática** (triggers em contratos, OS, orçamentos, ledger, etc.)
+13. `supabase/migrations/00000000000013_contract_limit_notifications.sql` — alerta in-app quando contrato atinge ~85% empenhado
+14. `supabase/migrations/00000000000014_service_order_attachments.sql` — fotos/PDFs anexados às ordens de serviço
+15. `supabase/migrations/00000000000015_preventive_and_os_notifications.sql` — notificações de OS concluída/faturada/paga e preventiva vencendo
+16. `supabase/migrations/00000000000016_preventive_plans_extended.sql` — planos preventivos para máquinas/aeronaves + colunas `machine_id`/`aircraft_id`
 
 Opcional — usuários de teste:
 
-6. `supabase/migrations/00000000000002_seed_test_users.sql`
+- `supabase/migrations/00000000000002_seed_test_users.sql`
 
-### 4. Rodar em desenvolvimento
+### 5. Storage (anexos OS)
+
+Após a migration **14**, confirme no Supabase Dashboard → Storage que o bucket `os-attachments` existe (a migration cria automaticamente). Policies de upload/delete seguem o RLS do perfil.
+
+### 6. Edge Function (criação de usuários pelo gestor)
+
+```bash
+npx supabase functions deploy create-user
+```
+
+Configure `SUPABASE_SERVICE_ROLE_KEY` nos secrets da function.
+
+### Checklist de deploy
+
+1. Executar migrations **00 → 16** em ordem no SQL Editor
+2. Configurar `.env` (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`)
+3. Deploy da edge function `create-user` (opcional, para gestor criar usuários)
+4. Criar usuários gestor/cliente/credenciado e vincular `client_id` / `credenciado_id` em `profiles`
+5. `npm run build` + smoke manual ou `npm run test:e2e`
+
+### 7. Rodar em desenvolvimento
 
 ```bash
 npm run dev
@@ -63,6 +94,41 @@ Acesse `http://localhost:5173`.
 | `npm run preview` | Preview do build |
 | `npm run typecheck` | Verificação TypeScript |
 | `npm run lint` | ESLint |
+| `npm run test:e2e` | Testes E2E (Playwright) |
+
+### Testes E2E
+
+```bash
+npx playwright install chromium
+npm run test:e2e
+```
+
+### Simulação com massa de demo (4 clientes, 12 credenciados)
+
+Veja [`docs/simulacao-demo-massa.md`](docs/simulacao-demo-massa.md).
+
+```bash
+# Adicione SUPABASE_SERVICE_ROLE_KEY no .env, depois:
+npm run seed:demo
+npm run test:e2e -- e2e/demo-mass-flow.spec.ts
+```
+
+Fluxo financeiro (aprovação → saldo):
+
+```bash
+npm run test:e2e -- e2e/budget-approval-balance.spec.ts
+```
+
+Requer contas **gestor**, **cliente** e **credenciado** no Supabase (com `client_id` / `credenciado_id` vinculados). Variáveis opcionais: `E2E_EMAIL`, `E2E_PASSWORD`, `E2E_CLIENT_EMAIL`, `E2E_CLIENT_PASSWORD`, `E2E_CREDENCIADO_EMAIL`, `E2E_CREDENCIADO_PASSWORD` (ver `.env.example`).
+
+Suites principais:
+- `e2e/sprint-verification.spec.ts` — entregas Sprint A/B
+- `e2e/cliente-profile.spec.ts` — smoke perfil cliente
+- `e2e/credenciado-profile.spec.ts` — smoke perfil credenciado
+- `e2e/cliente-credenciado-flow.spec.ts` — fluxo proposta → escolha
+- `e2e/budget-approval-concurrency.spec.ts` — concorrência approve_budget (RPC paralelo)
+- `e2e/secondary-pages.spec.ts` — mapa, combustível, auditoria
+- `e2e/rls-isolation.spec.ts` — isolamento por perfil (smoke)
 
 ## Estrutura do projeto
 

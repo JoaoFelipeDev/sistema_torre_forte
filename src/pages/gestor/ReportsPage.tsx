@@ -10,6 +10,7 @@ import {
   ASSET_STATUS_LABELS, CONTRACT_STATUS_LABELS, formatDate, OS_STATUS_LABELS,
 } from '../../lib/utils';
 import { toast } from '../../lib/toast';
+import LedgerReportModal from '../../components/financial/LedgerReportModal';
 
 interface ReportConfig {
   id: string;
@@ -24,6 +25,7 @@ interface ReportConfig {
 export default function ReportsPage() {
   const [loadingId, setLoadingId] = useState<string | null>(null);
   const [exportOpen, setExportOpen] = useState(false);
+  const [ledgerReportOpen, setLedgerReportOpen] = useState(false);
   const [exportData, setExportData] = useState<{
     title: string;
     filename: string;
@@ -295,6 +297,15 @@ export default function ReportsPage() {
       },
     },
     {
+      id: 'ledger',
+      label: 'Livro-razão',
+      description: 'Movimentações financeiras por contrato e período',
+      icon: <DollarSign size={22} className="text-emerald-400" />,
+      filename: 'ledger',
+      title: 'Livro-razão do Contrato',
+      load: async () => ({ columns: [], rows: [] }),
+    },
+    {
       id: 'audit',
       label: 'Auditoria',
       description: 'Log de ações do sistema',
@@ -322,6 +333,10 @@ export default function ReportsPage() {
   ];
 
   async function openReport(report: ReportConfig) {
+    if (report.id === 'ledger') {
+      setLedgerReportOpen(true);
+      return;
+    }
     setLoadingId(report.id);
     try {
       const { columns, rows } = await report.load();
@@ -376,6 +391,8 @@ export default function ReportsPage() {
           ]}
         />
       )}
+
+      <LedgerReportModal open={ledgerReportOpen} onClose={() => setLedgerReportOpen(false)} />
     </div>
   );
 }

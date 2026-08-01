@@ -70,3 +70,4 @@ export const FINANCIAL_TRANSACTION_COLORS: Record<string, string> = {
 };
 
 export const ALERT_THRESHOLD = Number(import.meta.env.VITE_CONTRACT_ALERT_THRESHOLD) || 85;
+/** Limiar espelhado no trigger DB `notify_contract_limit_crossing` (migration 13). */

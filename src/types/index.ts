@@ -19,6 +19,8 @@ export type BudgetStatus = 'pendente' | 'aprovado' | 'reprovado' | 'ajuste_solic
 export type CredenciadoType = 'oficina_mecanica' | 'empresa_nautica' | 'estaleiro' | 'prestador';
 export type MaintenanceType = 'preventiva' | 'corretiva';
 export type AssetType = 'veiculo' | 'embarcacao';
+export type PreventiveAssetType = 'veiculo' | 'embarcacao' | 'maquina' | 'aeronave';
+export type PreventiveIntervalType = 'km' | 'horas' | 'dias';
 
 export type FinancialTransactionType =
   | 'empenho'
@@ -289,6 +291,21 @@ export interface Aircraft {
   clients?: Client;
 }
 
+export type OsAttachmentCategory = 'diagnostico' | 'execucao' | 'finalizacao' | 'outro';
+
+export interface ServiceOrderAttachment {
+  id: string;
+  service_order_id: string;
+  file_path: string;
+  file_name: string;
+  mime_type: string;
+  file_size: number;
+  category: OsAttachmentCategory;
+  caption?: string | null;
+  uploaded_by: string;
+  created_at: string;
+}
+
 export interface ServiceOrder {
   id: string;
   os_number: string;
@@ -370,4 +387,30 @@ export interface BudgetItem {
   unit_price: number;
   total_price: number;
   created_at: string;
+}
+
+export interface PreventivePlan {
+  id: string;
+  client_id: string;
+  asset_type: PreventiveAssetType;
+  vehicle_id?: string | null;
+  vessel_id?: string | null;
+  machine_id?: string | null;
+  aircraft_id?: string | null;
+  title: string;
+  description?: string | null;
+  interval_type: PreventiveIntervalType;
+  interval_value: number;
+  last_done_value?: number | null;
+  last_done_date?: string | null;
+  next_due_value?: number | null;
+  next_due_date?: string | null;
+  active: boolean;
+  created_at: string;
+  updated_at: string;
+  clients?: ClientSummary;
+  vehicles?: Pick<Vehicle, 'plate' | 'brand' | 'model' | 'current_km' | 'contract_id'>;
+  vessels?: Pick<Vessel, 'name' | 'vessel_type' | 'hour_meter' | 'contract_id'>;
+  machines?: Pick<Machine, 'name' | 'machine_type' | 'current_hours' | 'current_km' | 'contract_id'>;
+  aircraft?: Pick<Aircraft, 'registration' | 'aircraft_type' | 'flight_hours' | 'contract_id'>;
 }

@@ -7,6 +7,8 @@ import { CONTRACT_STATUS_LABELS, formatCurrency, formatDate } from '../../lib/ut
 import Modal from '../Modal';
 import PdfUploadField from './PdfUploadField';
 import EmpenhosTab from './EmpenhosTab';
+import BlockOverdraftField, { BlockOverdraftBadge } from './BlockOverdraftField';
+import LedgerExportControls from '../financial/LedgerExportControls';
 
 interface ContractWithClient extends Contract {
   clients: Client;
@@ -45,6 +47,7 @@ export default function ContractDetailModal({
     cost_center: '',
     status: 'ativo',
     notes: '',
+    block_overdraft: true,
   });
 
   useEffect(() => {
@@ -65,6 +68,7 @@ export default function ContractDetailModal({
       cost_center: contract.cost_center ?? '',
       status: contract.status,
       notes: contract.notes ?? '',
+      block_overdraft: contract.block_overdraft !== false,
     });
   }, [contract]);
 
@@ -112,6 +116,7 @@ export default function ContractDetailModal({
       cost_center: form.cost_center,
       status: form.status as ContractStatus,
       notes: form.notes,
+      block_overdraft: form.block_overdraft,
       attachment_url: attachmentUrl,
       updated_at: new Date().toISOString(),
     };
@@ -150,13 +155,34 @@ export default function ContractDetailModal({
         </div>
         <div className="fin-tile fin-tile-amber text-center">
           <p className="fin-tile-label">Empenhado</p>
-          <p className="fin-tile-value">{formatCurrency(display.committed_value)}</p>
+          <p className="fin-tile-value" data-testid="contract-empenhado">{formatCurrency(display.committed_value)}</p>
         </div>
         <div className="fin-tile text-center">
           <p className="fin-tile-label">Saldo</p>
-          <p className={`fin-tile-value ${saldoContrato < 0 ? 'text-red-400' : 'text-signal-green-600'}`}>{formatCurrency(saldoContrato)}</p>
+          <p
+            className={`fin-tile-value ${saldoContrato < 0 ? 'text-red-400' : 'text-signal-green-600'}`}
+            data-testid="contract-saldo"
+          >
+            {formatCurrency(saldoContrato)}
+          </p>
         </div>
       </div>
+
+      <div className="flex flex-wrap items-center gap-2 mb-4">
+        <BlockOverdraftBadge blockOverdraft={display.block_overdraft} />
+        {display.block_overdraft !== false ? (
+          <span className="text-xs text-steel-500">Estouro de saldo bloqueado na aprovação</span>
+        ) : (
+          <span className="text-xs text-amber-300/90">Estouro de saldo permitido (somente alerta)</span>
+        )}
+      </div>
+
+      <LedgerExportControls
+        contractId={display.id}
+        contractNumber={display.contract_number}
+        clientName={display.clients?.razao_social}
+        compact
+      />
 
       {/* Abas */}
       <div className="flex border-b border-steel-600/25 mb-4">
@@ -231,6 +257,14 @@ export default function ContractDetailModal({
               ) : (
                 <input value={CONTRACT_STATUS_LABELS[display.status] ?? display.status} className="form-input bg-navy-800/50" disabled />
               )}
+            </div>
+            <div className="col-span-2">
+              <BlockOverdraftField
+                id={`block-overdraft-${display.id}`}
+                checked={form.block_overdraft}
+                onChange={(block_overdraft) => setForm((prev) => ({ ...prev, block_overdraft }))}
+                disabled={!canEdit}
+              />
             </div>
             <div className="col-span-2">
               <label className="form-label">Observações</label>

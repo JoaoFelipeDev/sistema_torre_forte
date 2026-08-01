@@ -5,6 +5,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { ServiceOrder, OsStatus } from '../../types';
 import { OS_STATUS_COLORS, OS_STATUS_LABELS, formatCurrency, formatDate, formatDatetime } from '../../lib/utils';
 import Modal from '../../components/Modal';
+import OsAttachmentsPanel from '../../components/service-orders/OsAttachmentsPanel';
 import { notifyPropostaEnviada, notifyOsStatusChange } from '../../lib/os-workflow';
 
 type OSWithRelations = Omit<ServiceOrder, 'clients' | 'vehicles' | 'vessels'> & {
@@ -24,6 +25,15 @@ const EMPTY_BUDGET: BudgetForm = {
 };
 
 const ITEM_TYPE_LABELS = { peca: 'Peça', servico: 'Serviço', mao_de_obra: 'Mão de Obra' };
+
+function defaultAttachmentCategory(status: OsStatus): 'diagnostico' | 'execucao' | 'finalizacao' | 'outro' {
+  if (status === 'em_execucao') return 'execucao';
+  if (['finalizada', 'faturada', 'paga'].includes(status)) return 'finalizacao';
+  if (['aguardando_orcamento', 'aguardando_diagnostico', 'em_analise', 'aguardando_aprovacao'].includes(status)) {
+    return 'diagnostico';
+  }
+  return 'outro';
+}
 
 export default function CredenciadoServiceOrders() {
   const { profile } = useAuth();
@@ -215,7 +225,7 @@ export default function CredenciadoServiceOrders() {
     <div className="p-6 space-y-5">
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 bg-amber-100 rounded-xl flex items-center justify-center">
+          <div className="w-10 h-10 bg-amber-500/15 rounded-xl flex items-center justify-center">
             <ClipboardList size={20} className="text-amber-400" />
           </div>
           <div>
@@ -343,6 +353,13 @@ export default function CredenciadoServiceOrders() {
                         <p className="text-sm text-fog-200 bg-amber-500/10 rounded-lg p-3">{os.diagnosis}</p>
                       </div>
                     )}
+
+                    <OsAttachmentsPanel
+                      serviceOrderId={os.id}
+                      canUpload={!['cancelada', 'paga'].includes(os.status)}
+                      canDelete
+                      defaultCategory={defaultAttachmentCategory(os.status)}
+                    />
 
                     <div className="flex flex-wrap gap-2 pt-2">
                       {canSubmitBudget && (

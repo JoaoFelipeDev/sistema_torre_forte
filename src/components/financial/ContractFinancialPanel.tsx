@@ -5,18 +5,21 @@ import { getContractFinancials, ALERT_THRESHOLD } from '../../lib/finance';
 import BalanceGauge from './BalanceGauge';
 import FinancialWaterfall from './FinancialWaterfall';
 import LedgerTimeline from './LedgerTimeline';
+import LedgerExportControls from './LedgerExportControls';
 import AnimatedCurrency from './AnimatedCurrency';
 
 interface ContractFinancialPanelProps {
   contract: Contract;
   showLedger?: boolean;
   compact?: boolean;
+  clientName?: string;
 }
 
 export default function ContractFinancialPanel({
   contract,
   showLedger = true,
   compact = false,
+  clientName,
 }: ContractFinancialPanelProps) {
   const financials = getContractFinancials(contract);
   const [transactions, setTransactions] = useState<FinancialTransaction[]>([]);
@@ -67,7 +70,14 @@ export default function ContractFinancialPanel({
       </div>
 
       {showLedger && (
-        <LedgerTimeline transactions={transactions} loading={loadingLedger} />
+        <>
+          <LedgerExportControls
+            contractId={contract.id}
+            contractNumber={contract.contract_number}
+            clientName={clientName}
+          />
+          <LedgerTimeline transactions={transactions} loading={loadingLedger} />
+        </>
       )}
     </div>
   );

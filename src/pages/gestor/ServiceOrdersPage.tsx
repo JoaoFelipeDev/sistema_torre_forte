@@ -3,13 +3,16 @@ import { Download, Edit2, Loader2, MapPin, Plus, Search, Send } from 'lucide-rea
 import { supabase } from '../../lib/supabase';
 import { AssetType, ClientSummary, Contract, Credenciado, MaintenanceType, OsStatus, ServiceOrder, Vehicle, Vessel } from '../../types';
 import Modal from '../../components/Modal';
+import OsAttachmentsPanel from '../../components/service-orders/OsAttachmentsPanel';
 import ExportModal from '../../components/ExportModal';
 import type { ExportColumn, ExportSummaryItem } from '../../lib/export';
 import { OS_STATUS_COLORS, OS_STATUS_LABELS, formatCurrency, formatDate, formatDatetime } from '../../lib/utils';
 import { formatDistanceKm, sortCredenciadosByProximity, type GeoPoint } from '../../lib/geo';
 import { useAuth } from '../../contexts/AuthContext';
-import { consumeOpenChamadoRequest } from '../../contexts/NavigationContext';
+import { consumeOpenChamadoRequest, consumeOpenPreventiveOsDraft, type PreventiveOsDraft } from '../../contexts/NavigationContext';
+import { useConfirm } from '../../components/ConfirmDialog';
 import {
+  ALL_OS_STATUSES,
   notifyChamadoAberto,
   notifyCredenciadoLiberacao,
   notifyOsEncaminhada,
@@ -25,6 +28,7 @@ type OSWithRels = ServiceOrder & {
 
 export default function ServiceOrdersPage() {
   const { user, profile } = useAuth();
+  const { confirm } = useConfirm();
   const [orders, setOrders] = useState<OSWithRels[]>([]);
   const [clients, setClients] = useState<ClientSummary[]>([]);
   const [contracts, setContracts] = useState<Contract[]>([]);
@@ -60,8 +64,15 @@ export default function ServiceOrdersPage() {
   useEffect(() => { loadData(); }, []);
 
   useEffect(() => {
-    if (!loading && profile?.role === 'cliente' && consumeOpenChamadoRequest()) {
-      void openCreate();
+    if (!loading && profile) {
+      if (profile.role === 'cliente' && consumeOpenChamadoRequest()) {
+        void openCreate();
+        return;
+      }
+      const draft = consumeOpenPreventiveOsDraft();
+      if (draft && (profile.role === 'gestor' || profile.role === 'cliente')) {
+        void openCreateWithDraft(draft);
+      }
     }
   }, [loading, profile?.role]);
 
@@ -91,6 +102,36 @@ export default function ServiceOrdersPage() {
     setFilteredVessels(vessels.filter((v) => v.client_id === clientId));
   }
 
+  async function openCreateWithDraft(draft: PreventiveOsDraft) {
+    setEditing(null);
+    setForm({
+      client_id: draft.client_id,
+      contract_id: draft.contract_id ?? '',
+      asset_type: draft.asset_type,
+      vehicle_id: draft.vehicle_id ?? '',
+      vessel_id: draft.vessel_id ?? '',
+      credenciado_id: '',
+      maintenance_type: 'preventiva',
+      title: draft.title,
+      description: draft.description,
+      diagnosis: '',
+      status: 'aberta',
+      priority: 'normal',
+      notes: '',
+    });
+    const clientId = draft.client_id;
+    const [{ data: ct }, { data: v }, { data: ve }] = await Promise.all([
+      supabase.from('contracts').select('id, contract_number, client_id').eq('client_id', clientId).eq('status', 'ativo'),
+      supabase.from('vehicles').select('id, plate, brand, model, client_id').eq('client_id', clientId),
+      supabase.from('vessels').select('id, name, client_id').eq('client_id', clientId),
+    ]);
+    setFilteredContracts((ct ?? []) as Contract[]);
+    setFilteredVehicles((v ?? []) as Vehicle[]);
+    setFilteredVessels((ve ?? []) as Vessel[]);
+    setError('');
+    setModalOpen(true);
+  }
+
   async function openCreate() {
     setEditing(null);
     const clienteMode = profile?.role === 'cliente';
@@ -106,9 +147,9 @@ export default function ServiceOrdersPage() {
         supabase.from('vehicles').select('id, plate, brand, model, client_id').eq('client_id', clientId),
         supabase.from('vessels').select('id, name, client_id').eq('client_id', clientId),
       ]);
-      setFilteredContracts(ct ?? []);
-      setFilteredVehicles(v ?? []);
-      setFilteredVessels(ve ?? []);
+      setFilteredContracts((ct ?? []) as Contract[]);
+      setFilteredVehicles((v ?? []) as Vehicle[]);
+      setFilteredVessels((ve ?? []) as Vessel[]);
     } else {
       setFilteredContracts([]);
       setFilteredVehicles([]);
@@ -292,9 +333,29 @@ export default function ServiceOrdersPage() {
 
   async function updateStatus(id: string, status: OsStatus) {
     const os = orders.find((o) => o.id === id) ?? selectedOS;
-    if (!os) return;
+    if (!os || os.status === status) return;
 
-    await supabase.from('service_orders').update({ status, updated_at: new Date().toISOString() }).eq('id', id);
+    if (status === 'cancelada' || status === 'reprovada') {
+      const ok = await confirm({
+        title: status === 'cancelada' ? 'Cancelar ordem de serviço?' : 'Reprovar ordem de serviço?',
+        description: `A OS ${os.os_number} será marcada como "${OS_STATUS_LABELS[status]}".`,
+        confirmLabel: status === 'cancelada' ? 'Cancelar OS' : 'Reprovar',
+        destructive: true,
+      });
+      if (!ok) return;
+    }
+
+    const now = new Date().toISOString();
+    const patch: {
+      status: OsStatus;
+      updated_at: string;
+      started_at?: string;
+      finished_at?: string;
+    } = { status, updated_at: now };
+    if (status === 'em_execucao' && !os.started_at) patch.started_at = now;
+    if (status === 'finalizada' && !os.finished_at) patch.finished_at = now;
+
+    await supabase.from('service_orders').update(patch).eq('id', id);
 
     const ctx = { id: os.id, os_number: os.os_number, title: os.title, client_id: os.client_id, credenciado_id: os.credenciado_id };
 
@@ -306,7 +367,18 @@ export default function ServiceOrdersPage() {
     }
 
     loadData();
-    if (selectedOS?.id === id) setSelectedOS((prev) => prev ? { ...prev, status } : null);
+    if (selectedOS?.id === id) {
+      setSelectedOS((prev) =>
+        prev
+          ? {
+              ...prev,
+              status,
+              ...(patch.started_at ? { started_at: patch.started_at } : {}),
+              ...(patch.finished_at ? { finished_at: patch.finished_at } : {}),
+            }
+          : null
+      );
+    }
   }
 
   const filtered = orders.filter((o) => {
@@ -619,6 +691,12 @@ export default function ServiceOrdersPage() {
               </div>
             )}
 
+            <OsAttachmentsPanel
+              serviceOrderId={selectedOS.id}
+              canUpload={isGestor}
+              canDelete={isGestor}
+            />
+
             {isGestor && (
               <>
                 <div className="border-t border-steel-600/20 pt-4">
@@ -671,7 +749,7 @@ export default function ServiceOrdersPage() {
                 {selectedOS.status === 'aguardando_liberacao' && (
                   <div className="border-t border-steel-600/20 pt-4 space-y-3 bg-amber-500/10 rounded-xl p-4">
                     <p className="text-xs font-semibold text-amber-200 uppercase">Fluxo 3 — Liberar execução</p>
-                    <p className="text-sm text-amber-900">
+                    <p className="text-sm text-amber-200">
                       O cliente escolheu a proposta de <strong>{selectedOS.credenciados?.razao_social ?? 'credenciado'}</strong>
                       {selectedOS.approved_value > 0 && <> ({formatCurrency(selectedOS.approved_value)})</>}.
                       Notifique o credenciado e defina o prazo.
@@ -708,16 +786,23 @@ export default function ServiceOrdersPage() {
                   </div>
                 )}
 
-                <div>
+                <div data-testid="os-status-actions">
                   <p className="text-xs font-semibold text-steel-400 uppercase mb-2">Atualizar Status</p>
                   <div className="flex flex-wrap gap-2">
-                    {(['em_analise', 'aguardando_diagnostico', 'aguardando_orcamento', 'aguardando_aprovacao', 'aguardando_liberacao', 'aprovada', 'em_execucao', 'finalizada', 'faturada', 'paga', 'cancelada'] as const).map((s) => (
+                    {ALL_OS_STATUSES.map((s) => (
                       <button
                         key={s}
                         type="button"
+                        data-testid={`os-status-${s}`}
                         onClick={() => updateStatus(selectedOS.id, s)}
                         disabled={selectedOS.status === s}
-                        className={`text-xs px-3 py-1.5 rounded-lg border font-medium transition-colors ${selectedOS.status === s ? 'bg-brass-500 text-white border-brass-500' : 'border-steel-600/25 text-steel-400 hover:border-brass-500/40 hover:text-brass-500'}`}
+                        className={`text-xs px-3 py-1.5 rounded-lg border font-medium transition-colors ${
+                          selectedOS.status === s
+                            ? 'bg-brass-500 text-white border-brass-500'
+                            : s === 'reprovada' || s === 'cancelada'
+                              ? 'border-signal-red-600/30 text-red-400 hover:border-signal-red-600/50 hover:text-red-300'
+                              : 'border-steel-600/25 text-steel-400 hover:border-brass-500/40 hover:text-brass-500'
+                        }`}
                       >
                         {OS_STATUS_LABELS[s]}
                       </button>

@@ -1,0 +1,112 @@
+import { useState } from 'react';
+import { Anchor, Car } from 'lucide-react';
+import Modal from '../Modal';
+import AssetHistoryTimeline from './AssetHistoryTimeline';
+import { AssetHistoryKind } from '../../lib/asset-history';
+import { Vehicle, Vessel } from '../../types';
+import { ASSET_STATUS_LABELS } from '../../lib/utils';
+
+type Tab = 'dados' | 'historico';
+
+interface AssetDetailModalProps {
+  open: boolean;
+  onClose: () => void;
+  kind: AssetHistoryKind;
+  vehicle?: Vehicle | null;
+  vessel?: Vessel | null;
+  clientName?: string;
+}
+
+export default function AssetDetailModal({
+  open,
+  onClose,
+  kind,
+  vehicle,
+  vessel,
+  clientName,
+}: AssetDetailModalProps) {
+  const [tab, setTab] = useState<Tab>('historico');
+
+  const asset = kind === 'vehicle' ? vehicle : vessel;
+  if (!open || !asset) return null;
+
+  const title =
+    kind === 'vehicle'
+      ? `${(vehicle as Vehicle).plate} — ${vehicle!.brand} ${vehicle!.model}`
+      : (vessel as Vessel).name;
+
+  const assetId = asset.id;
+
+  return (
+    <Modal open={open} onClose={onClose} title={title} size="xl">
+      <div className="flex border-b border-steel-600/25 mb-4">
+        <button
+          type="button"
+          onClick={() => setTab('dados')}
+          className={`px-4 py-2 text-sm font-medium border-b-2 transition-colors ${
+            tab === 'dados' ? 'border-brass-500 text-brass-500' : 'border-transparent text-steel-400 hover:text-fog-200'
+          }`}
+        >
+          Dados
+        </button>
+        <button
+          type="button"
+          onClick={() => setTab('historico')}
+          className={`px-4 py-2 text-sm font-medium border-b-2 transition-colors ${
+            tab === 'historico' ? 'border-brass-500 text-brass-500' : 'border-transparent text-steel-400 hover:text-fog-200'
+          }`}
+        >
+          Histórico de OS
+        </button>
+      </div>
+
+      {tab === 'dados' ? (
+        <div className="grid grid-cols-2 gap-4 text-sm">
+          <div className="col-span-2 flex items-center gap-2 text-steel-400">
+            {kind === 'vehicle' ? <Car size={18} /> : <Anchor size={18} />}
+            <span>{clientName ?? '—'}</span>
+            <span className="badge bg-navy-800 text-steel-400 ml-auto">
+              {ASSET_STATUS_LABELS[asset.status] ?? asset.status}
+            </span>
+          </div>
+          {kind === 'vehicle' && vehicle && (
+            <>
+              <Info label="Placa" value={vehicle.plate} />
+              <Info label="Renavam" value={vehicle.renavam ?? '—'} />
+              <Info label="Marca / Modelo" value={`${vehicle.brand} ${vehicle.model}`} />
+              <Info label="Ano" value={String(vehicle.year)} />
+              <Info label="KM atual" value={vehicle.current_km?.toLocaleString('pt-BR') ?? '—'} />
+              <Info label="Combustível" value={vehicle.fuel_type ?? '—'} />
+            </>
+          )}
+          {kind === 'vessel' && vessel && (
+            <>
+              <Info label="Nome" value={vessel.name} />
+              <Info label="Registro" value={vessel.registration_number ?? '—'} />
+              <Info label="Tipo" value={vessel.vessel_type ?? '—'} />
+              <Info label="Fabricante" value={vessel.manufacturer ?? '—'} />
+              <Info label="Horímetro" value={vessel.hour_meter?.toLocaleString('pt-BR') ?? '—'} />
+            </>
+          )}
+          {asset.notes && (
+            <div className="col-span-2">
+              <p className="text-xs text-steel-500 uppercase mb-1">Observações</p>
+              <p className="text-fog-200 bg-navy-800/50 rounded-lg p-3">{asset.notes}</p>
+            </div>
+          )}
+        </div>
+      ) : (
+        <AssetHistoryTimeline kind={kind} assetId={assetId} />
+      )}
+    </Modal>
+  );
+}
+
+function Info({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="bg-navy-800/50 rounded-lg p-3">
+      <p className="text-xs text-steel-500 mb-0.5">{label}</p>
+      <p className="font-medium text-fog-100">{value}</p>
+    </div>
+  );
+}

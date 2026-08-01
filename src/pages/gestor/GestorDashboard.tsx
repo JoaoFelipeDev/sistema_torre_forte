@@ -1,6 +1,6 @@
 import { useEffect, useState, useMemo, useRef } from 'react';
 import {
-  CheckCircle, ClipboardList, Clock, DollarSign, Radio, TrendingUp, Truck, X,
+  Calendar, CheckCircle, ClipboardList, Clock, DollarSign, Radio, TrendingUp, Truck, Wrench, X,
 } from 'lucide-react';
 import gsap from 'gsap';
 import { motion } from 'motion/react';
@@ -17,6 +17,8 @@ import KpiCard from '../../components/dashboard/KpiCard';
 import DonutChart from '../../components/dashboard/DonutChart';
 import OsTrendChart, { TrendPoint } from '../../components/dashboard/OsTrendChart';
 import CredenciadoBarChart, { CredenciadoBar } from '../../components/dashboard/CredenciadoBarChart';
+import { PreventivePlan } from '../../types';
+import { countByUrgency, getPlanCurrentMeter, getPreventiveUrgency } from '../../lib/preventive';
 
 interface ContractWithClient extends Contract {
   clients: Client;
@@ -67,6 +69,7 @@ export default function GestorDashboard() {
   const [fleetCounts, setFleetCounts] = useState({ vehicles: 0, vessels: 0, machines: 0, aircraft: 0 });
   const [fleetByClient, setFleetByClient] = useState<Record<string, { vehicles: number; vessels: number; machines: number; aircraft: number }>>({});
   const [approvedBudgets, setApprovedBudgets] = useState(0);
+  const [preventivePlansRaw, setPreventivePlansRaw] = useState<PreventivePlan[]>([]);
   const [loading, setLoading] = useState(true);
   const [viewMode, setViewMode] = useState<ViewMode>('global');
   const [filterStatus, setFilterStatus] = useState('all');
@@ -92,7 +95,7 @@ export default function GestorDashboard() {
 
   async function loadDashboard() {
     setLoading(true);
-    const [contractsRes, vehicles, vessels, machines, aircraft, orders, budgets] = await Promise.all([
+    const [contractsRes, vehicles, vessels, machines, aircraft, orders, budgets, preventiveRes] = await Promise.all([
       supabase.from('contracts').select('*, clients(*)').order('created_at', { ascending: false }),
       supabase.from('vehicles').select('id, client_id'),
       supabase.from('vessels').select('id, client_id'),
@@ -102,6 +105,10 @@ export default function GestorDashboard() {
         'status, approved_value, os_number, title, created_at, opened_at, finished_at, credenciado_id, client_id, contract_id, clients(razao_social), credenciados(razao_social)',
       ).order('created_at', { ascending: false }),
       supabase.from('budgets').select('id').eq('status', 'aprovado'),
+      supabase.from('preventive_plans').select(`
+        id, client_id, interval_type, interval_value, next_due_value, next_due_date, active,
+        vehicles(current_km), vessels(hour_meter), machines(current_hours, current_km), aircraft(flight_hours)
+      `).eq('active', true),
     ]);
 
     const os = (orders.data ?? []) as unknown as OsRow[];
@@ -147,8 +154,16 @@ export default function GestorDashboard() {
       aircraft: a.total,
     });
     setApprovedBudgets(budgets.data?.length ?? 0);
+    setPreventivePlansRaw((preventiveRes.data ?? []) as unknown as PreventivePlan[]);
     setLoading(false);
   }
+
+  const preventiveStats = useMemo(() => {
+    const enriched = preventivePlansRaw
+      .filter((p) => filterClient === 'all' || p.client_id === filterClient)
+      .map((p) => ({ urgency: getPreventiveUrgency(p, getPlanCurrentMeter(p)) }));
+    return countByUrgency(enriched);
+  }, [preventivePlansRaw, filterClient]);
 
   const hasFilters = filterStatus !== 'all' || filterClient !== 'all';
 
@@ -369,6 +384,13 @@ export default function GestorDashboard() {
         />
       </div>
 
+      {(preventiveStats.overdue > 0 || preventiveStats.due_soon > 0) && (
+        <div className="grid grid-cols-2 gap-3 md:gap-4">
+          <KpiCard label="Preventiva Atrasada" value={preventiveStats.overdue} icon={<Wrench size={18} />} accent="steel" />
+          <KpiCard label="Preventiva Vencendo" value={preventiveStats.due_soon} icon={<Calendar size={18} />} accent="lime" />
+        </div>
+      )}
+
       {/* Charts grid */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
         <motion.div {...panelMotion} className="xl:col-span-7 dashboard-panel">
@@ -463,7 +485,10 @@ export default function GestorDashboard() {
                   <button onClick={() => setSelectedContract(null)} className="text-xs text-brass-500 hover:underline">
                     ← Voltar
                   </button>
-                  <ContractFinancialPanel contract={selectedContract} />
+                  <ContractFinancialPanel
+                    contract={selectedContract}
+                    clientName={selectedContract.clients?.razao_social}
+                  />
                 </>
               ) : (
                 <div className="space-y-2 max-h-64 overflow-y-auto">

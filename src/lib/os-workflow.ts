@@ -10,6 +10,23 @@ export interface OsNotifyContext {
   credenciado_id?: string | null;
 }
 
+/** Ordem do fluxo operacional — usada nos botões de transição do gestor. */
+export const ALL_OS_STATUSES: readonly OsStatus[] = [
+  'aberta',
+  'em_analise',
+  'aguardando_diagnostico',
+  'aguardando_orcamento',
+  'aguardando_aprovacao',
+  'aguardando_liberacao',
+  'aprovada',
+  'em_execucao',
+  'finalizada',
+  'faturada',
+  'paga',
+  'reprovada',
+  'cancelada',
+];
+
 const CLIENT_NOTIFY_STATUSES: OsStatus[] = [
   'em_analise',
   'aguardando_diagnostico',
@@ -24,6 +41,16 @@ const CLIENT_NOTIFY_STATUSES: OsStatus[] = [
   'cancelada',
   'reprovada',
 ];
+
+const CREDENCIADO_NOTIFY_STATUSES: OsStatus[] = [
+  'aprovada',
+  'em_execucao',
+  'reprovada',
+  'cancelada',
+];
+
+/** Marcos tratados pelo trigger DB `notify_os_status_milestone` (migration 15). */
+const DB_MILESTONE_STATUSES: OsStatus[] = ['finalizada', 'faturada', 'paga'];
 
 export async function notifyChamadoAberto(os: OsNotifyContext, openedBy: 'cliente' | 'gestor') {
   const prefix = openedBy === 'cliente' ? 'Cliente abriu chamado' : 'Nova OS criada';
@@ -63,8 +90,17 @@ export async function notifyOsEncaminhada(os: OsNotifyContext, credenciadoNome?:
 export async function notifyOsStatusChange(
   os: OsNotifyContext,
   newStatus: OsStatus,
-  options?: { notifyClient?: boolean; notifyGestor?: boolean; extra?: string }
+  options?: {
+    notifyClient?: boolean;
+    notifyGestor?: boolean;
+    notifyCredenciado?: boolean;
+    extra?: string;
+  }
 ) {
+  if (DB_MILESTONE_STATUSES.includes(newStatus)) {
+    return;
+  }
+
   const label = OS_STATUS_LABELS[newStatus] ?? newStatus;
   const msg = options?.extra
     ? `${os.os_number} — ${os.title}: ${options.extra}`
@@ -88,6 +124,23 @@ export async function notifyOsStatusChange(
   if (options?.notifyGestor) {
     tasks.push(
       notifyGestores(
+        `OS ${os.os_number} — ${label}`,
+        msg,
+        'os_atualizada',
+        'service-orders',
+        { service_order_id: os.id, status: newStatus }
+      )
+    );
+  }
+
+  if (
+    options?.notifyCredenciado !== false &&
+    os.credenciado_id &&
+    CREDENCIADO_NOTIFY_STATUSES.includes(newStatus)
+  ) {
+    tasks.push(
+      notifyCredenciadoUsers(
+        os.credenciado_id,
         `OS ${os.os_number} — ${label}`,
         msg,
         'os_atualizada',

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Anchor, Download, Edit2, Loader2, Plus, Search, Trash2 } from 'lucide-react';
+import { Anchor, Download, Edit2, ExternalLink, Loader2, Plus, Search, Trash2 } from 'lucide-react';
+import AssetDetailModal from '../../components/assets/AssetDetailModal';
 import { supabase } from '../../lib/supabase';
 import { ClientSummary, Contract, Vessel } from '../../types';
 import Modal from '../../components/Modal';
@@ -38,6 +39,8 @@ export default function VesselsPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [exportOpen, setExportOpen] = useState(false);
+  const [detailOpen, setDetailOpen] = useState(false);
+  const [selected, setSelected] = useState<VesselWithClient | null>(null);
   const [form, setForm] = useState<Partial<Vessel>>({ ...EMPTY });
 
   useEffect(() => { loadData(); }, []);
@@ -61,6 +64,11 @@ export default function VesselsPage() {
     setFilteredContracts([]);
     setError('');
     setModalOpen(true);
+  }
+
+  function openDetail(v: VesselWithClient) {
+    setSelected(v);
+    setDetailOpen(true);
   }
 
   function openEdit(v: Vessel) {
@@ -259,6 +267,14 @@ export default function VesselsPage() {
                     <td className="px-3 py-3"><span className={`badge ${ASSET_STATUS_COLORS[v.status]}`}>{ASSET_STATUS_LABELS[v.status]}</span></td>
                     <td className="px-3 py-3">
                       <div className="flex items-center justify-end gap-1">
+                        <button
+                          onClick={() => openDetail(v)}
+                          data-testid="open-vessel-detail"
+                          className="p-1.5 rounded hover:bg-navy-800 text-steel-400 hover:text-brass-500 transition-colors"
+                          title="Ver histórico"
+                        >
+                          <ExternalLink size={15} />
+                        </button>
                         <button onClick={() => openEdit(v)} className="p-1.5 rounded hover:bg-navy-800 text-steel-400 hover:text-brass-500 transition-colors"><Edit2 size={15} /></button>
                         <button onClick={() => handleDelete(v.id)} className="p-1.5 rounded hover:bg-navy-800 text-steel-400 hover:text-red-600 transition-colors"><Trash2 size={15} /></button>
                       </div>
@@ -445,6 +461,14 @@ export default function VesselsPage() {
           </div>
         </div>
       </Modal>
+
+      <AssetDetailModal
+        open={detailOpen}
+        onClose={() => { setDetailOpen(false); setSelected(null); }}
+        kind="vessel"
+        vessel={selected}
+        clientName={selected?.clients?.razao_social}
+      />
 
       <ExportModal
         open={exportOpen}

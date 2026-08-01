@@ -157,7 +157,7 @@ test.describe('Relatórios — hub central', () => {
     const labels = [
       'Clientes', 'Credenciados', 'Contratos', 'Veículos', 'Embarcações',
       'Máquinas e Caminhões', 'Aeronaves', 'Ordens de Serviço', 'Orçamentos',
-      'Abastecimentos', 'Auditoria',
+      'Abastecimentos', 'Livro-razão', 'Auditoria',
     ];
     for (const label of labels) {
       await expect(main.getByRole('button', { name: label })).toBeVisible();

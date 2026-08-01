@@ -1,6 +1,10 @@
 import { supabase } from './supabase';
 
 const BUCKET = 'contract-documents';
+const OS_BUCKET = 'os-attachments';
+
+const OS_ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
+const OS_MAX_BYTES = 5 * 1024 * 1024;
 
 export async function uploadContractDocument(
   contractId: string,
@@ -41,4 +45,50 @@ export async function getSignedDocumentUrl(path: string): Promise<string | null>
 
 export function isStoragePath(url: string | undefined | null): boolean {
   return !!url && !url.startsWith('http');
+}
+
+function extensionForMime(mime: string): string {
+  if (mime === 'image/jpeg') return 'jpg';
+  if (mime === 'image/png') return 'png';
+  if (mime === 'image/webp') return 'webp';
+  if (mime === 'application/pdf') return 'pdf';
+  return 'bin';
+}
+
+export async function uploadOsAttachment(
+  serviceOrderId: string,
+  file: File,
+): Promise<{ path: string } | { error: string }> {
+  if (!OS_ALLOWED_TYPES.includes(file.type)) {
+    return { error: 'Formato não permitido. Use JPG, PNG, WebP ou PDF.' };
+  }
+  if (file.size > OS_MAX_BYTES) {
+    return { error: 'Arquivo deve ter no máximo 5 MB.' };
+  }
+
+  const attachmentId = crypto.randomUUID();
+  const ext = extensionForMime(file.type);
+  const fileName = `${serviceOrderId}/${attachmentId}.${ext}`;
+
+  const { error: uploadError } = await supabase.storage
+    .from(OS_BUCKET)
+    .upload(fileName, file, { upsert: false, contentType: file.type });
+
+  if (uploadError) {
+    return { error: uploadError.message };
+  }
+
+  return { path: fileName };
+}
+
+export async function getSignedOsAttachmentUrl(path: string): Promise<string | null> {
+  const { data, error } = await supabase.storage.from(OS_BUCKET).createSignedUrl(path, 3600);
+  if (error || !data?.signedUrl) return null;
+  return data.signedUrl;
+}
+
+export async function deleteOsAttachmentFile(path: string): Promise<{ error?: string }> {
+  const { error } = await supabase.storage.from(OS_BUCKET).remove([path]);
+  if (error) return { error: error.message };
+  return {};
 }

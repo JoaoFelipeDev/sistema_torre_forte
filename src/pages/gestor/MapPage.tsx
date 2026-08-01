@@ -195,16 +195,16 @@ export default function MapPage() {
       const kindLabel = e.kind === 'credenciado' ? 'Credenciado' : 'Posto de Combustível';
       const kindColor = e.kind === 'credenciado' ? '#2563eb' : '#d97706';
       marker.bindPopup(`
-        <div style="min-width:200px;font-family:system-ui,sans-serif">
+        <div style="min-width:200px;font-family:system-ui,sans-serif;background:#0f2035;color:#edf1f4;padding:10px 12px;border-radius:8px">
           <div style="display:flex;align-items:center;gap:6px;margin-bottom:8px">
             <span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${kindColor};flex-shrink:0"></span>
             <span style="font-size:10px;text-transform:uppercase;letter-spacing:.05em;color:${kindColor};font-weight:600">${kindLabel}</span>
           </div>
-          <p style="font-weight:700;font-size:14px;color:#111;margin:0 0 4px">${e.name}</p>
-          ${e.extra ? `<p style="font-size:12px;color:#6b7280;margin:0 0 2px">${e.extra}</p>` : ''}
-          ${e.address ? `<p style="font-size:12px;color:#374151;margin:0 0 2px">${e.address}</p>` : ''}
-          ${e.city ? `<p style="font-size:12px;color:#374151;margin:0 0 6px">${e.city}/${e.state}</p>` : ''}
-          ${e.phone ? `<p style="font-size:12px;color:#374151;margin:0"><strong>Tel:</strong> ${e.phone}</p>` : ''}
+          <p style="font-weight:700;font-size:14px;color:#edf1f4;margin:0 0 4px">${e.name}</p>
+          ${e.extra ? `<p style="font-size:12px;color:#7a8996;margin:0 0 2px">${e.extra}</p>` : ''}
+          ${e.address ? `<p style="font-size:12px;color:#9aa3ab;margin:0 0 2px">${e.address}</p>` : ''}
+          ${e.city ? `<p style="font-size:12px;color:#9aa3ab;margin:0 0 6px">${e.city}/${e.state}</p>` : ''}
+          ${e.phone ? `<p style="font-size:12px;color:#9aa3ab;margin:0"><strong>Tel:</strong> ${e.phone}</p>` : ''}
         </div>
       `, { maxWidth: 280 });
 

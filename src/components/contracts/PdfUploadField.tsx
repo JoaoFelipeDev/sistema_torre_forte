@@ -40,7 +40,7 @@ export default function PdfUploadField({
           <FileText size={16} className="text-emerald-400" />
           <span className="text-sm text-emerald-800 flex-1 truncate">{file.name}</span>
           {!disabled && (
-            <button type="button" onClick={() => onFileChange(null)} className="p-1 hover:bg-emerald-100 rounded">
+            <button type="button" onClick={() => onFileChange(null)} className="p-1 hover:bg-emerald-500/15 rounded">
               <X size={14} className="text-emerald-400" />
             </button>
           )}

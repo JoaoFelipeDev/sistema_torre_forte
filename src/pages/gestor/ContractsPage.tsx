@@ -5,6 +5,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { Client, ClientSummary, Contract, ContractStatus } from '../../types';
 import Modal from '../../components/Modal';
 import ContractDetailModal from '../../components/contracts/ContractDetailModal';
+import BlockOverdraftField, { BlockOverdraftBadge } from '../../components/contracts/BlockOverdraftField';
 import ExportModal from '../../components/ExportModal';
 import type { ExportColumn, ExportSummaryItem } from '../../lib/export';
 import { CONTRACT_STATUS_LABELS, formatCurrency, formatDate } from '../../lib/utils';
@@ -39,6 +40,7 @@ export default function ContractsPage() {
     cost_center: '',
     status: 'ativo',
     notes: '',
+    block_overdraft: true,
   });
 
   useEffect(() => { loadData(); }, []);
@@ -56,7 +58,7 @@ export default function ContractsPage() {
 
   function openCreate() {
     setEditing(null);
-    setForm({ contract_number: '', client_id: '', start_date: '', end_date: '', total_value: '', cost_center: '', status: 'ativo', notes: '' });
+    setForm({ contract_number: '', client_id: '', start_date: '', end_date: '', total_value: '', cost_center: '', status: 'ativo', notes: '', block_overdraft: true });
     setError('');
     setModalOpen(true);
   }
@@ -77,6 +79,7 @@ export default function ContractsPage() {
       cost_center: c.cost_center ?? '',
       status: c.status,
       notes: c.notes ?? '',
+      block_overdraft: c.block_overdraft !== false,
     });
     setError('');
     setModalOpen(true);
@@ -101,6 +104,7 @@ export default function ContractsPage() {
       cost_center: form.cost_center,
       status: form.status as ContractStatus,
       notes: form.notes,
+      block_overdraft: form.block_overdraft,
       updated_at: new Date().toISOString(),
     };
 
@@ -108,7 +112,13 @@ export default function ContractsPage() {
       const { error: e } = await supabase.from('contracts').update(payload).eq('id', editing.id);
       if (e) { setError('Erro ao atualizar contrato.'); setSaving(false); return; }
     } else {
-      const { error: e } = await supabase.from('contracts').insert({ ...payload, committed_value: 0, executed_value: 0, invoiced_value: 0, paid_value: 0 });
+      const { error: e } = await supabase.from('contracts').insert({
+        ...payload,
+        committed_value: 0,
+        executed_value: 0,
+        invoiced_value: 0,
+        paid_value: 0,
+      });
       if (e) { setError(e.message.includes('unique') ? 'Número de contrato já existe.' : 'Erro ao criar contrato.'); setSaving(false); return; }
     }
 
@@ -246,6 +256,7 @@ export default function ContractsPage() {
                       <span className={`badge ${c.status === 'ativo' ? 'bg-emerald-500/15 text-emerald-400' : 'bg-navy-800 text-steel-400'}`}>
                         {CONTRACT_STATUS_LABELS[c.status]}
                       </span>
+                      <BlockOverdraftBadge blockOverdraft={c.block_overdraft} />
                     </div>
                     <p className="text-fog-100 font-medium">{c.clients?.razao_social}</p>
                     <p className="text-steel-400 text-xs mt-0.5">
@@ -394,6 +405,13 @@ export default function ContractsPage() {
                 <option value="em_renovacao">Em Renovação</option>
                 <option value="encerrado">Encerrado</option>
               </select>
+            </div>
+            <div className="col-span-2">
+              <BlockOverdraftField
+                id={editing ? `block-overdraft-edit-${editing.id}` : 'block-overdraft-create'}
+                checked={form.block_overdraft}
+                onChange={(block_overdraft) => setForm((prev) => ({ ...prev, block_overdraft }))}
+              />
             </div>
             <div className="col-span-2">
               <label className="form-label">Observações</label>

@@ -7,6 +7,10 @@ export type NotificationType =
   | 'os_atualizada'
   | 'os_aberta'
   | 'os_encaminhada'
+  | 'os_concluida'
+  | 'os_faturada'
+  | 'os_paga'
+  | 'preventiva_vencendo'
   | 'abastecimento'
   | 'contrato_alerta'
   | 'info';

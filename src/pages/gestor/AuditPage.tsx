@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
-import { Download, Loader2, Search, ShieldCheck } from 'lucide-react';
+import { Fragment, useEffect, useState } from 'react';
+import { ChevronDown, Download, Loader2, Search, ShieldCheck } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
+import { summarizeAuditChanges } from '../../lib/audit';
 import { formatDatetime } from '../../lib/utils';
 import ExportModal from '../../components/ExportModal';
 import type { ExportColumn } from '../../lib/export';
@@ -27,6 +28,7 @@ export default function AuditPage() {
   const [exportOpen, setExportOpen] = useState(false);
   const [page, setPage] = useState(0);
   const [total, setTotal] = useState(0);
+  const [expandedId, setExpandedId] = useState<string | null>(null);
 
   useEffect(() => { loadLogs(page); }, [page]);
 
@@ -55,8 +57,8 @@ export default function AuditPage() {
     INSERT: 'bg-emerald-500/15 text-emerald-400',
     UPDATE: 'bg-chart-5/10 text-cyan-300',
     DELETE: 'bg-signal-red-600/10 text-red-400',
-    APPROVE: 'bg-green-100 text-green-800',
-    REJECT: 'bg-red-100 text-red-800',
+    APPROVE: 'bg-emerald-500/15 text-emerald-400',
+    REJECT: 'bg-signal-red-600/10 text-red-400',
   };
 
   const exportColumns: ExportColumn[] = [
@@ -115,23 +117,69 @@ export default function AuditPage() {
                   <th className="text-left px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Tabela</th>
                   <th className="text-left px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Perfil</th>
                   <th className="text-left px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Registro</th>
+                  <th className="w-10 px-3 py-3" />
                 </tr>
               </thead>
               <tbody>
                 {filtered.length === 0 ? (
-                  <tr><td colSpan={5} className="px-5 py-10 text-center text-steel-500">Nenhum log de auditoria encontrado.</td></tr>
+                  <tr><td colSpan={6} className="px-5 py-10 text-center text-steel-500">Nenhum log de auditoria encontrado.</td></tr>
                 ) : (
-                  filtered.map((log) => (
-                    <tr key={log.id} className="table-row-hover">
-                      <td className="px-5 py-3 text-xs text-steel-400 font-mono">{formatDatetime(log.created_at ?? '')}</td>
-                      <td className="px-5 py-3">
-                        <span className={`badge ${ACTION_COLORS[log.action] ?? 'bg-navy-800 text-steel-400'}`}>{log.action}</span>
-                      </td>
-                      <td className="px-5 py-3 text-fog-200 font-mono text-xs">{log.table_name}</td>
-                      <td className="px-5 py-3 text-steel-400 capitalize">{log.user_role ?? '-'}</td>
-                      <td className="px-5 py-3 text-steel-400 font-mono text-xs truncate max-w-xs">{log.record_id ?? '-'}</td>
-                    </tr>
-                  ))
+                  filtered.map((log) => {
+                    const changes = summarizeAuditChanges(log.action, log.old_data, log.new_data);
+                    const isOpen = expandedId === log.id;
+                    return (
+                      <Fragment key={log.id}>
+                        <tr
+                          className="table-row-hover cursor-pointer"
+                          onClick={() => setExpandedId(isOpen ? null : log.id)}
+                        >
+                          <td className="px-5 py-3 text-xs text-steel-400 font-mono">{formatDatetime(log.created_at ?? '')}</td>
+                          <td className="px-5 py-3">
+                            <span className={`badge ${ACTION_COLORS[log.action] ?? 'bg-navy-800 text-steel-400'}`}>{log.action}</span>
+                          </td>
+                          <td className="px-5 py-3 text-fog-200 font-mono text-xs">{log.table_name}</td>
+                          <td className="px-5 py-3 text-steel-400 capitalize">{log.user_role ?? '-'}</td>
+                          <td className="px-5 py-3 text-steel-400 font-mono text-xs truncate max-w-xs">{log.record_id ?? '-'}</td>
+                          <td className="px-3 py-3 text-steel-500">
+                            <ChevronDown size={16} className={`transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+                          </td>
+                        </tr>
+                        {isOpen && (
+                          <tr className="bg-navy-900/40">
+                            <td colSpan={6} className="px-5 py-4">
+                              {changes.length === 0 ? (
+                                <p className="text-xs text-steel-500">Sem detalhes adicionais para este evento.</p>
+                              ) : (
+                                <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                                  {changes.map((c) => (
+                                    <div
+                                      key={c.field}
+                                      className={`rounded-lg border px-3 py-2 text-xs ${
+                                        c.financial
+                                          ? 'border-brass-500/30 bg-brass-500/5'
+                                          : 'border-steel-600/20 bg-navy-800/50'
+                                      }`}
+                                    >
+                                      <p className="font-medium text-steel-300 mb-1">{c.label}</p>
+                                      {log.action === 'INSERT' ? (
+                                        <p className="text-fog-200">{c.to}</p>
+                                      ) : (
+                                        <p className="text-steel-400">
+                                          <span className="line-through opacity-70">{c.from}</span>
+                                          <span className="mx-1.5 text-steel-600">→</span>
+                                          <span className="text-fog-200">{c.to}</span>
+                                        </p>
+                                      )}
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
+                            </td>
+                          </tr>
+                        )}
+                      </Fragment>
+                    );
+                  })
                 )}
               </tbody>
             </table>

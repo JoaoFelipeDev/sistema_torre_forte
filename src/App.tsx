@@ -24,6 +24,7 @@ import MachinesPage from './pages/gestor/MachinesPage';
 import AircraftPage from './pages/gestor/AircraftPage';
 import UsersPage from './pages/gestor/UsersPage';
 import ReportsPage from './pages/gestor/ReportsPage';
+import PreventivePlansPage from './pages/gestor/PreventivePlansPage';
 
 // Cliente pages
 import ClienteDashboard from './pages/cliente/ClienteDashboard';
@@ -70,6 +71,7 @@ function AppContent() {
         case 'aircraft': return <AircraftPage />;
         case 'credenciados': return <CredenciadosPage />;
         case 'service-orders': return <ServiceOrdersPage />;
+        case 'preventive-plans': return <PreventivePlansPage />;
         case 'budgets': return <BudgetsPage />;
         case 'reports': return <ReportsPage />;
         case 'audit': return <AuditPage />;
@@ -88,6 +90,7 @@ function AppContent() {
         case 'machines': return <MachinesPage />;
         case 'aircraft': return <AircraftPage />;
         case 'service-orders': return <ServiceOrdersPage />;
+        case 'preventive-plans': return <PreventivePlansPage />;
         case 'budgets': return <ClienteBudgetsPage />;
         case 'contracts': return <ContractsPage />;
         case 'fuel-supplies': return <FuelSuppliesPage />;

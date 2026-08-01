@@ -3,6 +3,12 @@ import { expect, Page } from '@playwright/test';
 export const GESTOR_EMAIL = process.env.E2E_EMAIL ?? 'gestor@gmail.com';
 export const GESTOR_PASSWORD = process.env.E2E_PASSWORD ?? '123456';
 
+export const CLIENT_EMAIL = process.env.E2E_CLIENT_EMAIL ?? 'cliente@gmail.com';
+export const CLIENT_PASSWORD = process.env.E2E_CLIENT_PASSWORD ?? process.env.E2E_PASSWORD ?? '123456';
+
+export const CREDENCIADO_EMAIL = process.env.E2E_CREDENCIADO_EMAIL ?? 'credenciado@gmail.com';
+export const CREDENCIADO_PASSWORD = process.env.E2E_CREDENCIADO_PASSWORD ?? process.env.E2E_PASSWORD ?? '123456';
+
 export async function openLogin(page: Page) {
   await page.goto('/');
   const acessar = page.getByRole('button', { name: 'Acessar o sistema' });
@@ -23,7 +29,22 @@ export async function loginAsGestor(page: Page) {
   await expect(page.getByText('Painel operacional')).toBeVisible({ timeout: 20_000 });
 }
 
+export async function loginAsClient(page: Page) {
+  await login(page, CLIENT_EMAIL, CLIENT_PASSWORD);
+  await expect(page.getByText('Cliente').first()).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('heading', { name: 'Meu Painel' })).toBeVisible({ timeout: 10_000 });
+}
+
+export async function loginAsCredenciado(page: Page) {
+  await login(page, CREDENCIADO_EMAIL, CREDENCIADO_PASSWORD);
+  await expect(page.getByText('Credenciado').first()).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('heading', { name: 'Meu Painel' })).toBeVisible({ timeout: 10_000 });
+}
+
 export async function logout(page: Page) {
   await page.getByRole('button', { name: 'Sair' }).click();
-  await expect(page.getByRole('button', { name: 'Acessar o sistema' }).first()).toBeVisible({ timeout: 10_000 });
+  await expect(
+    page.getByRole('button', { name: 'Acessar o sistema' }).first()
+      .or(page.getByRole('heading', { name: 'Entrar' })),
+  ).toBeVisible({ timeout: 10_000 });
 }

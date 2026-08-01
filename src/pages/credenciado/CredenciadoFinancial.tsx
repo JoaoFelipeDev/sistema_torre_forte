@@ -62,7 +62,7 @@ export default function CredenciadoFinancial() {
   return (
     <div className="p-6 space-y-6">
       <div className="flex items-center gap-3">
-        <div className="w-10 h-10 bg-emerald-100 rounded-xl flex items-center justify-center">
+        <div className="w-10 h-10 bg-emerald-500/15 rounded-xl flex items-center justify-center">
           <DollarSign size={20} className="text-emerald-400" />
         </div>
         <div>
@@ -144,7 +144,7 @@ export default function CredenciadoFinancial() {
                 return (
                   <div key={month} className="flex-1 flex flex-col items-center gap-1">
                     <span className="text-xs text-steel-400">{formatCurrency(value).replace('R$\u00a0', '')}</span>
-                    <div className="w-full bg-emerald-100 rounded-t-lg relative overflow-hidden" style={{ height: '80px' }}>
+                    <div className="w-full bg-navy-800 rounded-t-lg relative overflow-hidden" style={{ height: '80px' }}>
                       <div
                         className="absolute bottom-0 left-0 right-0 bg-emerald-500 rounded-t-lg transition-all"
                         style={{ height: `${heightPct}%` }}
