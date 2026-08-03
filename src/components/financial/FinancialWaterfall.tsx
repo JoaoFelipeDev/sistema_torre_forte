@@ -37,14 +37,14 @@ export default function FinancialWaterfall({
   const stages: StageRow[] = compact
     ? [
         { label: 'Empenhado', value: data.committed, color: 'bg-brass-500', trackClass: 'from-brass-500/80 to-brass-500/40' },
-        { label: 'Executado', value: data.executed, color: 'bg-steel-500', trackClass: 'from-steel-500/80 to-steel-500/40' },
-        { label: 'Pago', value: data.paid, color: 'bg-signal-green-600', trackClass: 'from-signal-green-600/80 to-signal-green-600/40' },
+        { label: 'Executado', value: data.executed, color: 'bg-accent-orange', trackClass: 'from-accent-orange/80 to-accent-orange/40' },
+        { label: 'Pago', value: data.paid, color: 'bg-accent-purple', trackClass: 'from-accent-purple/80 to-accent-purple/40' },
       ]
     : [
         { label: 'Empenhado', value: data.committed, color: 'bg-brass-500', trackClass: 'from-brass-500/80 to-brass-500/40' },
-        { label: 'Executado', value: data.executed, color: 'bg-steel-500', trackClass: 'from-steel-500/80 to-steel-500/40' },
-        { label: 'Faturado', value: data.invoiced, color: 'bg-steel-400', trackClass: 'from-steel-400/80 to-steel-400/40' },
-        { label: 'Pago', value: data.paid, color: 'bg-signal-green-600', trackClass: 'from-signal-green-600/80 to-signal-green-600/40' },
+        { label: 'Executado', value: data.executed, color: 'bg-accent-orange', trackClass: 'from-accent-orange/80 to-accent-orange/40' },
+        { label: 'Faturado', value: data.invoiced, color: 'bg-accent-purple', trackClass: 'from-accent-purple/80 to-accent-purple/40' },
+        { label: 'Pago', value: data.paid, color: 'bg-accent-gray', trackClass: 'from-accent-gray/90 to-accent-gray/50' },
       ];
 
   const wrapperClass = bare

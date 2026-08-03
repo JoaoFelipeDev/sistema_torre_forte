@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Car, Download, Edit2, ExternalLink, Loader2, Plus, Search, Trash2 } from 'lucide-react';
 import AssetDetailModal from '../../components/assets/AssetDetailModal';
+import FleetClientScope from '../../components/assets/FleetClientScope';
 import { supabase } from '../../lib/supabase';
 import { ClientSummary, Contract, Vehicle } from '../../types';
 import Modal from '../../components/Modal';
@@ -25,6 +26,7 @@ export default function VehiclesPage() {
   const [contracts, setContracts] = useState<Contract[]>([]);
   const [filteredContracts, setFilteredContracts] = useState<Contract[]>([]);
   const [search, setSearch] = useState('');
+  const [clientFilter, setClientFilter] = useState('');
   const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Vehicle | null>(null);
@@ -120,13 +122,23 @@ export default function VehiclesPage() {
     loadData();
   }
 
-  const filtered = vehicles.filter(
-    (v) =>
-      v.plate.toLowerCase().includes(search.toLowerCase()) ||
-      v.brand.toLowerCase().includes(search.toLowerCase()) ||
-      v.model.toLowerCase().includes(search.toLowerCase()) ||
-      (v.clients?.razao_social ?? '').toLowerCase().includes(search.toLowerCase())
-  );
+  const countsByClient = useMemo(() => {
+    const map: Record<string, number> = {};
+    vehicles.forEach((v) => { map[v.client_id] = (map[v.client_id] ?? 0) + 1; });
+    return map;
+  }, [vehicles]);
+
+  const filtered = vehicles.filter((v) => {
+    if (clientFilter && v.client_id !== clientFilter) return false;
+    const q = search.toLowerCase();
+    if (!q) return true;
+    return (
+      v.plate.toLowerCase().includes(q) ||
+      v.brand.toLowerCase().includes(q) ||
+      v.model.toLowerCase().includes(q) ||
+      (v.clients?.razao_social ?? '').toLowerCase().includes(q)
+    );
+  });
 
   const f = (field: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
     setForm((prev) => ({ ...prev, [field]: e.target.type === 'number' ? Number(e.target.value) : e.target.value }));
@@ -164,6 +176,14 @@ export default function VehiclesPage() {
         </div>
       </div>
 
+      <FleetClientScope
+        clients={clients}
+        countsByClient={countsByClient}
+        value={clientFilter}
+        onChange={setClientFilter}
+        assetLabelPlural="veículos"
+      />
+
       <div className="card p-4">
         <div className="relative">
           <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-steel-500" />
@@ -189,7 +209,7 @@ export default function VehiclesPage() {
             </thead>
             <tbody>
               {filtered.length === 0 ? (
-                <tr><td colSpan={7} className="px-5 py-10 text-center text-steel-500">{search ? 'Nenhum veículo encontrado.' : 'Nenhum veículo cadastrado.'}</td></tr>
+                <tr><td colSpan={7} className="px-5 py-10 text-center text-steel-500">{search || clientFilter ? 'Nenhum veículo encontrado para este filtro.' : 'Nenhum veículo cadastrado.'}</td></tr>
               ) : (
                 filtered.map((v) => (
                   <tr key={v.id} className="table-row-hover">

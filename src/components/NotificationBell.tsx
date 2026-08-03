@@ -92,7 +92,7 @@ export default function NotificationBell({ onNavigate }: NotificationBellProps) 
       <button
         type="button"
         onClick={() => { setOpen(!open); if (!open) load(); }}
-        className="relative p-2 rounded-lg text-steel-600 hover:text-fog-100 hover:bg-navy-800 transition-colors"
+        className="relative p-2 rounded-lg text-ink-muted hover:text-ink hover:bg-canvas transition-colors"
         aria-label="Notificações"
       >
         <Bell size={20} />
@@ -104,8 +104,8 @@ export default function NotificationBell({ onNavigate }: NotificationBellProps) 
       </button>
 
       {open && (
-        <div className="absolute right-0 top-full mt-2 w-80 sm:w-96 bg-navy-900 border border-steel-600/15 rounded-xl shadow-lg z-50 overflow-hidden">
-          <div className="flex items-center justify-between px-4 py-3 border-b border-steel-600/10 bg-navy-800">
+        <div className="absolute right-0 top-full mt-2 w-80 sm:w-96 bg-paper border border-accent-gray rounded-xl shadow-panel z-50 overflow-hidden">
+          <div className="flex items-center justify-between px-4 py-3 border-b border-accent-gray bg-canvas">
             <p className="text-sm font-display font-semibold text-fog-100">Notificações</p>
             {unread > 0 && (
               <button type="button" onClick={handleMarkAll} className="text-xs text-brass-500 hover:text-brass-400 flex items-center gap-1">

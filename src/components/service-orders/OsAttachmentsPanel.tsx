@@ -10,6 +10,7 @@ const CATEGORY_LABELS: Record<OsAttachmentCategory, string> = {
   diagnostico: 'Diagnóstico',
   execucao: 'Execução',
   finalizacao: 'Finalização',
+  nota_fiscal: 'Nota fiscal',
   outro: 'Outro',
 };
 
@@ -18,6 +19,7 @@ interface OsAttachmentsPanelProps {
   canUpload?: boolean;
   canDelete?: boolean;
   defaultCategory?: OsAttachmentCategory;
+  onAttachmentsChange?: () => void;
 }
 
 export default function OsAttachmentsPanel({
@@ -25,6 +27,7 @@ export default function OsAttachmentsPanel({
   canUpload = false,
   canDelete = false,
   defaultCategory = 'diagnostico',
+  onAttachmentsChange,
 }: OsAttachmentsPanelProps) {
   const [attachments, setAttachments] = useState<ServiceOrderAttachment[]>([]);
   const [loading, setLoading] = useState(true);
@@ -33,6 +36,10 @@ export default function OsAttachmentsPanel({
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [previewName, setPreviewName] = useState('');
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    setCategory(defaultCategory);
+  }, [defaultCategory]);
 
   const loadAttachments = useCallback(async () => {
     setLoading(true);
@@ -46,7 +53,7 @@ export default function OsAttachmentsPanel({
   }, [serviceOrderId]);
 
   useEffect(() => {
-    loadAttachments();
+    void loadAttachments();
   }, [loadAttachments]);
 
   async function handleFilesSelected(files: FileList | null) {
@@ -90,6 +97,7 @@ export default function OsAttachmentsPanel({
     if (successCount > 0) {
       toast.success(`${successCount} anexo(s) enviado(s).`);
       await loadAttachments();
+      onAttachmentsChange?.();
     }
 
     setUploading(false);
@@ -118,7 +126,8 @@ export default function OsAttachmentsPanel({
     }
     await deleteOsAttachmentFile(att.file_path);
     toast.success('Anexo removido.');
-    loadAttachments();
+    await loadAttachments();
+    onAttachmentsChange?.();
   }
 
   return (

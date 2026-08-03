@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Anchor, ArrowLeft, Car, Eye, EyeOff, Loader2, Wrench } from 'lucide-react';
+import BrandLogo from '../components/BrandLogo';
 import { useAuth } from '../contexts/AuthContext';
 
 interface LoginPageProps {
@@ -61,19 +62,18 @@ export default function LoginPage({ onBack }: LoginPageProps) {
   }
 
   return (
-    <div className="min-h-screen bg-navy-950 flex">
+    <div className="theme-dark min-h-screen bg-navy-950 flex">
       <div className="hidden lg:flex flex-1 flex-col justify-between p-12 relative overflow-hidden">
         <div className="absolute inset-0 opacity-20">
           <div className="absolute bottom-0 left-0 right-0 h-1/3 bg-gradient-to-t from-brass-500/20 to-transparent" />
           <div className="absolute top-1/4 left-1/4 w-64 h-64 rounded-full bg-brass-500/5 blur-3xl" />
         </div>
 
-        <div className="relative flex items-center gap-3">
-          <div className="w-10 h-10 bg-brass-500/20 border border-brass-500/40 rounded-xl flex items-center justify-center">
-            <Wrench size={20} className="text-brass-500" />
-          </div>
-          <span className="text-fog-100 font-display font-bold text-xl">Torre Forte</span>
-        </div>
+        <BrandLogo
+          size="lg"
+          showWordmark
+          wordmarkClassName="text-fog-100 font-display font-bold text-xl"
+        />
 
         <div className="relative">
           <h1 className="text-4xl font-display font-bold text-fog-100 leading-tight mb-4">
@@ -114,11 +114,8 @@ export default function LoginPage({ onBack }: LoginPageProps) {
               <ArrowLeft size={15} /> Voltar ao site
             </button>
           )}
-          <div className="lg:hidden flex items-center gap-2 mb-8">
-            <div className="w-9 h-9 bg-brass-500/20 border border-brass-500/40 rounded-xl flex items-center justify-center">
-              <Wrench size={18} className="text-brass-500" />
-            </div>
-            <span className="text-fog-100 font-display font-bold text-lg">Torre Forte</span>
+          <div className="lg:hidden mb-8">
+            <BrandLogo showWordmark />
           </div>
 
           <div className="panel p-8 shadow-lg">

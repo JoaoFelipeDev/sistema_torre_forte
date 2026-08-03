@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Anchor, Download, Edit2, ExternalLink, Loader2, Plus, Search, Trash2 } from 'lucide-react';
 import AssetDetailModal from '../../components/assets/AssetDetailModal';
+import FleetClientScope from '../../components/assets/FleetClientScope';
 import { supabase } from '../../lib/supabase';
 import { ClientSummary, Contract, Vessel } from '../../types';
 import Modal from '../../components/Modal';
@@ -33,6 +34,7 @@ export default function VesselsPage() {
   const [contracts, setContracts] = useState<Contract[]>([]);
   const [filteredContracts, setFilteredContracts] = useState<Contract[]>([]);
   const [search, setSearch] = useState('');
+  const [clientFilter, setClientFilter] = useState('');
   const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Vessel | null>(null);
@@ -155,13 +157,23 @@ export default function VesselsPage() {
     loadData();
   }
 
-  const filtered = vessels.filter(
-    (v) =>
-      v.name.toLowerCase().includes(search.toLowerCase()) ||
-      (v.clients?.razao_social ?? '').toLowerCase().includes(search.toLowerCase()) ||
-      (v.vessel_type ?? '').toLowerCase().includes(search.toLowerCase()) ||
-      (v.registration_number ?? '').toLowerCase().includes(search.toLowerCase())
-  );
+  const countsByClient = useMemo(() => {
+    const map: Record<string, number> = {};
+    vessels.forEach((v) => { map[v.client_id] = (map[v.client_id] ?? 0) + 1; });
+    return map;
+  }, [vessels]);
+
+  const filtered = vessels.filter((v) => {
+    if (clientFilter && v.client_id !== clientFilter) return false;
+    const q = search.toLowerCase();
+    if (!q) return true;
+    return (
+      v.name.toLowerCase().includes(q) ||
+      (v.clients?.razao_social ?? '').toLowerCase().includes(q) ||
+      (v.vessel_type ?? '').toLowerCase().includes(q) ||
+      (v.registration_number ?? '').toLowerCase().includes(q)
+    );
+  });
 
   const f = (field: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
     const val = e.target.type === 'number' ? (e.target.value === '' ? undefined : Number(e.target.value)) : e.target.value;
@@ -211,6 +223,14 @@ export default function VesselsPage() {
         </div>
       </div>
 
+      <FleetClientScope
+        clients={clients}
+        countsByClient={countsByClient}
+        value={clientFilter}
+        onChange={setClientFilter}
+        assetLabelPlural="embarcações"
+      />
+
       <div className="card p-4">
         <div className="relative">
           <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-steel-500" />
@@ -245,7 +265,7 @@ export default function VesselsPage() {
             </thead>
             <tbody>
               {filtered.length === 0 ? (
-                <tr><td colSpan={7} className="px-3 py-10 text-center text-steel-500">{search ? 'Nenhuma embarcação encontrada.' : 'Nenhuma embarcação cadastrada.'}</td></tr>
+                <tr><td colSpan={7} className="px-3 py-10 text-center text-steel-500">{search || clientFilter ? 'Nenhuma embarcação encontrada para este filtro.' : 'Nenhuma embarcação cadastrada.'}</td></tr>
               ) : (
                 filtered.map((v) => (
                   <tr key={v.id} className="table-row-hover">

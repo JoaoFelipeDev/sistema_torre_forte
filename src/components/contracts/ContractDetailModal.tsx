@@ -48,6 +48,8 @@ export default function ContractDetailModal({
     status: 'ativo',
     notes: '',
     block_overdraft: true,
+    payment_term_days: '30',
+    credenciado_payment_buffer_days: '25',
   });
 
   useEffect(() => {
@@ -69,6 +71,8 @@ export default function ContractDetailModal({
       status: contract.status,
       notes: contract.notes ?? '',
       block_overdraft: contract.block_overdraft !== false,
+      payment_term_days: String(contract.payment_term_days ?? 30),
+      credenciado_payment_buffer_days: String(contract.credenciado_payment_buffer_days ?? 25),
     });
   }, [contract]);
 
@@ -92,6 +96,10 @@ export default function ContractDetailModal({
     if (!form.start_date || !form.end_date) { setError('Datas de vigência são obrigatórias.'); return; }
     const value = parseFloat(form.total_value);
     if (isNaN(value) || value <= 0) { setError('Valor do contrato deve ser positivo.'); return; }
+    const paymentTerm = parseInt(form.payment_term_days, 10);
+    const bufferDays = parseInt(form.credenciado_payment_buffer_days, 10);
+    if (isNaN(paymentTerm) || paymentTerm < 0) { setError('Prazo de recebimento (dias) inválido.'); return; }
+    if (isNaN(bufferDays) || bufferDays < 0) { setError('Margem para credenciado (dias) inválida.'); return; }
 
     setSaving(true);
     setError('');
@@ -117,6 +125,8 @@ export default function ContractDetailModal({
       status: form.status as ContractStatus,
       notes: form.notes,
       block_overdraft: form.block_overdraft,
+      payment_term_days: paymentTerm,
+      credenciado_payment_buffer_days: bufferDays,
       attachment_url: attachmentUrl,
       updated_at: new Date().toISOString(),
     };
@@ -257,6 +267,35 @@ export default function ContractDetailModal({
               ) : (
                 <input value={CONTRACT_STATUS_LABELS[display.status] ?? display.status} className="form-input bg-navy-800/50" disabled />
               )}
+            </div>
+            <div>
+              <label className="form-label">Prazo de recebimento (dias) *</label>
+              <input
+                type="number"
+                min="0"
+                step="1"
+                value={form.payment_term_days}
+                onChange={f('payment_term_days')}
+                className="form-input"
+                disabled={!canEdit}
+              />
+              <p className="text-[11px] text-steel-500 mt-1">Prazo do contrato (ex.: Marinha 20 dias).</p>
+            </div>
+            <div>
+              <label className="form-label">Margem credenciado (dias)</label>
+              <input
+                type="number"
+                min="0"
+                step="1"
+                value={form.credenciado_payment_buffer_days}
+                onChange={f('credenciado_payment_buffer_days')}
+                className="form-input"
+                disabled={!canEdit}
+              />
+              <p className="text-[11px] text-steel-500 mt-1">
+                Previsão de pgto ao credenciado = prazo + margem (
+                {Number(form.payment_term_days || 0) + Number(form.credenciado_payment_buffer_days || 0)} dias após faturar).
+              </p>
             </div>
             <div className="col-span-2">
               <BlockOverdraftField

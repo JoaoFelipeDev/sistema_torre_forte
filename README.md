@@ -52,6 +52,8 @@ No SQL Editor do Supabase, execute as migrations em ordem:
 14. `supabase/migrations/00000000000014_service_order_attachments.sql` — fotos/PDFs anexados às ordens de serviço
 15. `supabase/migrations/00000000000015_preventive_and_os_notifications.sql` — notificações de OS concluída/faturada/paga e preventiva vencendo
 16. `supabase/migrations/00000000000016_preventive_plans_extended.sql` — planos preventivos para máquinas/aeronaves + colunas `machine_id`/`aircraft_id`
+17. `supabase/migrations/00000000000017_os_invoice_closing.sql` — fechamento da OS com NF (categoria `nota_fiscal` + RPC `submit_os_invoice`)
+18. `supabase/migrations/00000000000018_contract_payment_terms.sql` — prazo de recebimento do contrato + margem para pagamento ao credenciado
 
 Opcional — usuários de teste:
 
@@ -71,7 +73,7 @@ Configure `SUPABASE_SERVICE_ROLE_KEY` nos secrets da function.
 
 ### Checklist de deploy
 
-1. Executar migrations **00 → 16** em ordem no SQL Editor
+1. Executar migrations **00 → 18** em ordem no SQL Editor
 2. Configurar `.env` (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`)
 3. Deploy da edge function `create-user` (opcional, para gestor criar usuários)
 4. Criar usuários gestor/cliente/credenciado e vincular `client_id` / `credenciado_id` em `profiles`

@@ -541,8 +541,8 @@ export default function ServiceOrdersPage() {
             )}
             <div className={isCliente ? 'sm:col-span-2' : ''}>
               <label className="form-label">Contrato *</label>
-              <select value={form.contract_id} onChange={f('contract_id')} className="form-select">
-                <option value="">Selecione...</option>
+              <select value={form.contract_id} onChange={f('contract_id')} className="form-select" disabled={!form.client_id}>
+                <option value="">{!form.client_id ? 'Selecione o cliente primeiro...' : 'Selecione...'}</option>
                 {filteredContracts.map((c) => <option key={c.id} value={c.id}>{c.contract_number}</option>)}
               </select>
             </div>
@@ -567,7 +567,17 @@ export default function ServiceOrdersPage() {
             </div>
             <div>
               <label className="form-label">Tipo de Ativo</label>
-              <select value={form.asset_type} onChange={f('asset_type')} className="form-select">
+              <select
+                value={form.asset_type}
+                onChange={(e) => setForm((prev) => ({
+                  ...prev,
+                  asset_type: e.target.value,
+                  vehicle_id: '',
+                  vessel_id: '',
+                }))}
+                className="form-select"
+                disabled={!form.client_id}
+              >
                 <option value="veiculo">Veículo</option>
                 <option value="embarcacao">Embarcação</option>
               </select>
@@ -575,20 +585,55 @@ export default function ServiceOrdersPage() {
             <div>
               {form.asset_type === 'veiculo' ? (
                 <>
-                  <label className="form-label">Veículo</label>
-                  <select value={form.vehicle_id} onChange={f('vehicle_id')} className="form-select">
-                    <option value="">Nenhum</option>
-                    {filteredVehicles.map((v) => <option key={v.id} value={v.id}>{v.plate} - {v.brand} {v.model}</option>)}
+                  <label className="form-label">Veículo (frota do cliente)</label>
+                  <select
+                    value={form.vehicle_id}
+                    onChange={f('vehicle_id')}
+                    className="form-select"
+                    disabled={!form.client_id}
+                  >
+                    <option value="">
+                      {!form.client_id
+                        ? 'Selecione o cliente primeiro...'
+                        : filteredVehicles.length === 0
+                          ? 'Nenhum veículo deste cliente'
+                          : 'Nenhum'}
+                    </option>
+                    {filteredVehicles.map((v) => (
+                      <option key={v.id} value={v.id}>{v.plate} - {v.brand} {v.model}</option>
+                    ))}
                   </select>
                 </>
               ) : (
                 <>
-                  <label className="form-label">Embarcação</label>
-                  <select value={form.vessel_id} onChange={f('vessel_id')} className="form-select">
-                    <option value="">Nenhuma</option>
-                    {filteredVessels.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
+                  <label className="form-label">Embarcação (frota do cliente)</label>
+                  <select
+                    value={form.vessel_id}
+                    onChange={f('vessel_id')}
+                    className="form-select"
+                    disabled={!form.client_id}
+                  >
+                    <option value="">
+                      {!form.client_id
+                        ? 'Selecione o cliente primeiro...'
+                        : filteredVessels.length === 0
+                          ? 'Nenhuma embarcação deste cliente'
+                          : 'Nenhuma'}
+                    </option>
+                    {filteredVessels.map((v) => (
+                      <option key={v.id} value={v.id}>{v.name}</option>
+                    ))}
                   </select>
                 </>
+              )}
+              {form.client_id && (
+                <p className="text-[11px] text-steel-500 mt-1">
+                  Exibindo só a frota de{' '}
+                  {clients.find((c) => c.id === form.client_id)?.razao_social
+                    ?? clientName
+                    ?? 'este cliente'}
+                  {' '}· {form.asset_type === 'veiculo' ? filteredVehicles.length : filteredVessels.length} ativo(s)
+                </p>
               )}
             </div>
             {!isCliente && (
@@ -675,6 +720,26 @@ export default function ServiceOrdersPage() {
                 <p className="text-steel-400 text-xs mb-1">Conclusão</p>
                 <p className="font-medium text-fog-100">{formatDate(selectedOS.finished_at) ?? '-'}</p>
               </div>
+              {(selectedOS.invoice_number || selectedOS.invoice_submitted_at) && (
+                <div className="bg-navy-800/50 rounded-lg p-3">
+                  <p className="text-steel-400 text-xs mb-1">Nota fiscal (credenciado)</p>
+                  <p className="font-medium text-fog-100">
+                    {selectedOS.invoice_number ? `NF ${selectedOS.invoice_number}` : 'Documento anexado'}
+                    {selectedOS.invoice_submitted_at && (
+                      <span className="text-steel-500 text-xs font-normal ml-2">
+                        enviada em {formatDate(selectedOS.invoice_submitted_at)}
+                      </span>
+                    )}
+                  </p>
+                </div>
+              )}
+              {selectedOS.payment_due_date && (
+                <div className="bg-navy-800/50 rounded-lg p-3">
+                  <p className="text-steel-400 text-xs mb-1">Previsão pgto credenciado</p>
+                  <p className="font-medium text-fog-100 font-mono">{formatDate(selectedOS.payment_due_date)}</p>
+                  <p className="text-[10px] text-steel-500 mt-0.5">Prazo do contrato + margem</p>
+                </div>
+              )}
             </div>
 
             {selectedOS.description && (

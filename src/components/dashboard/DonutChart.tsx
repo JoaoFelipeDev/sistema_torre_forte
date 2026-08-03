@@ -44,7 +44,7 @@ export default function DonutChart({
             cy={cy}
             r={radius}
             fill="none"
-            stroke="#1b1e23"
+            stroke="#EAEAEA"
             strokeWidth={strokeWidth}
           />
           {data.map((seg) => {

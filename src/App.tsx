@@ -42,10 +42,15 @@ function AppContent() {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-navy-950">
+      <div className="min-h-screen flex items-center justify-center bg-canvas">
         <div className="flex flex-col items-center gap-3">
-          <Loader2 size={32} className="animate-spin text-brass-500" />
-          <p className="text-steel-600 text-sm font-display">Carregando Torre Forte...</p>
+          <img
+            src="/logo-torre-forte.jpeg"
+            alt="Torre Forte"
+            className="w-14 h-14 rounded-2xl object-cover border border-accent-gray"
+          />
+          <Loader2 size={22} className="animate-spin text-brass-500" />
+          <p className="text-ink-muted text-sm font-display">Carregando Torre Forte...</p>
         </div>
       </div>
     );

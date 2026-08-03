@@ -116,16 +116,18 @@ export default function Sidebar({ activeModule, onNavigate }: SidebarProps) {
 
   const roleColor =
     profile?.role === 'gestor' ? 'bg-brass-500'
-    : profile?.role === 'cliente' ? 'bg-signal-green-600'
-    : 'bg-steel-600';
+    : profile?.role === 'cliente' ? 'bg-accent-orange'
+    : 'bg-accent-purple';
 
   return (
-    <div className="w-64 bg-navy-950 flex flex-col h-full flex-shrink-0 border-r border-steel-600/20">
+    <div className="theme-dark w-64 bg-navy-950 flex flex-col h-full flex-shrink-0 border-r border-steel-600/20">
       <div className="px-5 py-5 border-b border-steel-600/20">
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 bg-brass-500/20 border border-brass-500/40 rounded-xl flex items-center justify-center flex-shrink-0">
-            <Wrench size={18} className="text-brass-500" />
-          </div>
+          <img
+            src="/logo-torre-forte.jpeg"
+            alt="Torre Forte"
+            className="w-10 h-10 rounded-xl object-cover flex-shrink-0 border border-steel-600/30"
+          />
           <div>
             <p className="text-fog-100 font-display font-semibold text-sm leading-tight">Torre Forte</p>
             <p className="text-steel-600 text-xs leading-tight">Gestão de Frotas</p>

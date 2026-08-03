@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Download, Edit2, Loader2, Plane, Plus, Search, Trash2 } from 'lucide-react';
+import FleetClientScope from '../../components/assets/FleetClientScope';
 import { supabase } from '../../lib/supabase';
 import { Aircraft, ClientSummary, Contract } from '../../types';
 import Modal from '../../components/Modal';
@@ -36,6 +37,7 @@ export default function AircraftPage() {
   const [contracts, setContracts] = useState<Contract[]>([]);
   const [filteredContracts, setFilteredContracts] = useState<Contract[]>([]);
   const [search, setSearch] = useState('');
+  const [clientFilter, setClientFilter] = useState('');
   const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Aircraft | null>(null);
@@ -138,13 +140,23 @@ export default function AircraftPage() {
     loadData();
   }
 
-  const filtered = aircraft.filter(
-    (a) =>
-      a.registration.toLowerCase().includes(search.toLowerCase()) ||
-      (a.manufacturer ?? '').toLowerCase().includes(search.toLowerCase()) ||
-      (a.model ?? '').toLowerCase().includes(search.toLowerCase()) ||
-      (a.clients?.razao_social ?? '').toLowerCase().includes(search.toLowerCase())
-  );
+  const countsByClient = useMemo(() => {
+    const map: Record<string, number> = {};
+    aircraft.forEach((a) => { map[a.client_id] = (map[a.client_id] ?? 0) + 1; });
+    return map;
+  }, [aircraft]);
+
+  const filtered = aircraft.filter((a) => {
+    if (clientFilter && a.client_id !== clientFilter) return false;
+    const q = search.toLowerCase();
+    if (!q) return true;
+    return (
+      a.registration.toLowerCase().includes(q) ||
+      (a.manufacturer ?? '').toLowerCase().includes(q) ||
+      (a.model ?? '').toLowerCase().includes(q) ||
+      (a.clients?.razao_social ?? '').toLowerCase().includes(q)
+    );
+  });
 
   const f = (field: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
     const val = e.target.type === 'number' ? (e.target.value === '' ? undefined : Number(e.target.value)) : e.target.value;
@@ -184,6 +196,14 @@ export default function AircraftPage() {
         </div>
       </div>
 
+      <FleetClientScope
+        clients={clients}
+        countsByClient={countsByClient}
+        value={clientFilter}
+        onChange={setClientFilter}
+        assetLabelPlural="aeronaves"
+      />
+
       <div className="card p-4">
         <div className="relative">
           <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-steel-500" />
@@ -209,7 +229,7 @@ export default function AircraftPage() {
             </thead>
             <tbody>
               {filtered.length === 0 ? (
-                <tr><td colSpan={7} className="px-5 py-10 text-center text-steel-500">{search ? 'Nenhuma aeronave encontrada.' : 'Nenhuma aeronave cadastrada.'}</td></tr>
+                <tr><td colSpan={7} className="px-5 py-10 text-center text-steel-500">{search || clientFilter ? 'Nenhuma aeronave encontrada para este filtro.' : 'Nenhuma aeronave cadastrada.'}</td></tr>
               ) : (
                 filtered.map((a) => (
                   <tr key={a.id} className="table-row-hover">

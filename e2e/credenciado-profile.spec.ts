@@ -38,7 +38,9 @@ test.describe('Credenciado — perfil e navegação', () => {
   test('Financeiro — resumo do credenciado', async ({ page }) => {
     await navigateSidebar(page, 'Financeiro');
     await expect(page.getByRole('heading', { name: 'Financeiro' })).toBeVisible();
-    await expect(page.getByText('Total Aprovado')).toBeVisible();
+    await expect(page.getByText('A receber').first()).toBeVisible();
+    await expect(page.getByText('Total faturado').first()).toBeVisible();
+    await expect(page.getByText('Ordens de serviço')).toBeVisible();
   });
 
   test('Anexos OS — painel visível ao expandir solicitação', async ({ page }) => {

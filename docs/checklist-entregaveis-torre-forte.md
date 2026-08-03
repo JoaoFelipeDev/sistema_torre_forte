@@ -72,6 +72,9 @@ Itens que afetam confiança no produto ou dados sensíveis.
 - [x] Fluxo cliente: escolha de proposta / aprovação
 - [x] Liberação para execução (`aguardando_liberacao` → `release_service_order`)
 - [x] **Upload de fotos/anexos** na OS (storage `os-attachments` + UI credenciado/gestor)
+- [x] **Fechamento com NF** — credenciado anexa fotos + NF e fatura via `submit_os_invoice` (migration 17)
+- [x] **Financeiro do credenciado** — a receber / pago / a faturar por OS
+- [x] **Prazo de pagamento por contrato** — `payment_term_days` + margem `credenciado_payment_buffer_days` → `payment_due_date` na OS (migration 18)
 - [x] Botões de transição de status **completos** no gestor (incl. `aberta`, `reprovada`)
 - [x] **Histórico por ativo** (veículo/embarcação): timeline de OS + custos
 - [ ] Confirmação explícita antes de ações financeiras (aprovar/reprovar) — revisar UX

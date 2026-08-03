@@ -44,17 +44,17 @@ const DONE_STATUSES = ['finalizada', 'faturada', 'paga'];
 const INVOICED_STATUSES = ['faturada', 'paga'];
 
 const STATUS_CHART_COLORS: Record<string, string> = {
-  aberta: '#d9ec39',
-  em_analise: '#999fa7',
-  aguardando_diagnostico: '#727880',
-  aguardando_orcamento: '#5a6068',
-  aguardando_aprovacao: '#c5e030',
-  aguardando_liberacao: '#e8a838',
-  aprovada: '#7cb87a',
-  em_execucao: '#00b8e1',
-  finalizada: '#89b559',
-  faturada: '#9964e5',
-  paga: '#4c8141',
+  aberta: '#91AF00',
+  em_analise: '#D4D4D4',
+  aguardando_diagnostico: '#9CA3AF',
+  aguardando_orcamento: '#6B7280',
+  aguardando_aprovacao: '#A3C218',
+  aguardando_liberacao: '#F07122',
+  aprovada: '#91AF00',
+  em_execucao: '#A262F1',
+  finalizada: '#91AF00',
+  faturada: '#A262F1',
+  paga: '#6B7280',
   cancelada: '#e64343',
   reprovada: '#c23b3b',
 };
@@ -68,6 +68,7 @@ export default function GestorDashboard() {
   const [contracts, setContracts] = useState<ContractWithClient[]>([]);
   const [fleetCounts, setFleetCounts] = useState({ vehicles: 0, vessels: 0, machines: 0, aircraft: 0 });
   const [fleetByClient, setFleetByClient] = useState<Record<string, { vehicles: number; vessels: number; machines: number; aircraft: number }>>({});
+  const [clientNames, setClientNames] = useState<Record<string, string>>({});
   const [approvedBudgets, setApprovedBudgets] = useState(0);
   const [preventivePlansRaw, setPreventivePlansRaw] = useState<PreventivePlan[]>([]);
   const [loading, setLoading] = useState(true);
@@ -95,8 +96,9 @@ export default function GestorDashboard() {
 
   async function loadDashboard() {
     setLoading(true);
-    const [contractsRes, vehicles, vessels, machines, aircraft, orders, budgets, preventiveRes] = await Promise.all([
+    const [contractsRes, clientsRes, vehicles, vessels, machines, aircraft, orders, budgets, preventiveRes] = await Promise.all([
       supabase.from('contracts').select('*, clients(*)').order('created_at', { ascending: false }),
+      supabase.from('clients').select('id, razao_social').eq('status', 'ativo'),
       supabase.from('vehicles').select('id, client_id'),
       supabase.from('vessels').select('id, client_id'),
       supabase.from('machines').select('id, client_id'),
@@ -114,6 +116,11 @@ export default function GestorDashboard() {
     const os = (orders.data ?? []) as unknown as OsRow[];
     setAllOrders(os);
     setContracts((contractsRes.data ?? []) as ContractWithClient[]);
+    const names: Record<string, string> = {};
+    (clientsRes.data ?? []).forEach((c: { id: string; razao_social: string }) => {
+      names[c.id] = c.razao_social;
+    });
+    setClientNames(names);
 
     type FleetAsset = { id: string; client_id: string };
     const tally = (items: FleetAsset[] | null) => {
@@ -199,10 +206,25 @@ export default function GestorDashboard() {
   }, [contracts, filteredContracts, hasFilters]);
 
   const clientOptions = useMemo(() => {
-    const seen = new Map<string, string>();
+    const seen = new Map<string, string>(Object.entries(clientNames));
     contracts.forEach((c) => { if (c.clients?.razao_social) seen.set(c.client_id, c.clients.razao_social); });
+    Object.keys(fleetByClient).forEach((id) => {
+      if (!seen.has(id)) seen.set(id, clientNames[id] ?? 'Cliente');
+    });
     return Array.from(seen.entries()).sort((a, b) => a[1].localeCompare(b[1]));
-  }, [contracts]);
+  }, [contracts, clientNames, fleetByClient]);
+
+  const fleetByClientRows = useMemo(() => (
+    Object.entries(fleetByClient)
+      .map(([id, counts]) => ({
+        id,
+        name: clientNames[id] ?? clientOptions.find(([cid]) => cid === id)?.[1] ?? 'Cliente',
+        ...counts,
+        total: counts.vehicles + counts.vessels + counts.machines + counts.aircraft,
+      }))
+      .filter((r) => filterClient === 'all' || r.id === filterClient)
+      .sort((a, b) => b.total - a.total || a.name.localeCompare(b.name))
+  ), [fleetByClient, clientNames, clientOptions, filterClient]);
 
   const recentOS = useMemo(() => filteredOrders.slice(0, 8), [filteredOrders]);
 
@@ -286,10 +308,10 @@ export default function GestorDashboard() {
   }, [filteredOrders]);
 
   const fleetDonut = useMemo(() => [
-    { label: 'Veículos', value: scopedFleet.vehicles, color: '#d9ec39' },
-    { label: 'Embarcações', value: scopedFleet.vessels, color: '#00b8e1' },
-    { label: 'Máquinas', value: scopedFleet.machines, color: '#9964e5' },
-    { label: 'Aeronaves', value: scopedFleet.aircraft, color: '#89b559' },
+    { label: 'Veículos', value: scopedFleet.vehicles, color: '#91AF00' },
+    { label: 'Embarcações', value: scopedFleet.vessels, color: '#F07122' },
+    { label: 'Máquinas', value: scopedFleet.machines, color: '#A262F1' },
+    { label: 'Aeronaves', value: scopedFleet.aircraft, color: '#D4D4D4' },
   ], [scopedFleet]);
 
   const credenciadoBars = useMemo((): CredenciadoBar[] => {
@@ -398,7 +420,7 @@ export default function GestorDashboard() {
             <h3 className="text-xs font-display font-semibold text-fog-100 uppercase tracking-wider">Evolução Mensal de OS</h3>
             <div className="flex gap-3 text-[10px] text-steel-400">
               <span className="flex items-center gap-1"><span className="w-3 h-0.5 bg-brass-500 inline-block" /> Concluídas</span>
-              <span className="flex items-center gap-1"><span className="w-3 h-0.5 bg-accent-purple inline-block border-dashed" /> Total</span>
+              <span className="flex items-center gap-1"><span className="w-3 h-0.5 bg-accent-purple inline-block" style={{ borderTop: '1px dashed' }} /> Total</span>
             </div>
           </div>
           <OsTrendChart data={trendData} />
@@ -429,6 +451,47 @@ export default function GestorDashboard() {
             centerValue={String(kpis.frotaTotal)}
             centerLabel="Ativos"
           />
+        </motion.div>
+
+        <motion.div {...panelMotion} transition={{ delay: 0.13 }} className="xl:col-span-8 dashboard-panel">
+          <h3 className="text-xs font-display font-semibold text-fog-100 uppercase tracking-wider mb-4">
+            Frota por Cliente
+          </h3>
+          {fleetByClientRows.length === 0 ? (
+            <p className="text-steel-500 text-sm text-center py-6">Nenhuma frota cadastrada</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm table-divider">
+                <thead>
+                  <tr className="bg-navy-800/50 border-b border-steel-600/15">
+                    <th className="text-left px-3 py-2 text-[10px] font-semibold text-steel-400 uppercase">Cliente</th>
+                    <th className="text-right px-3 py-2 text-[10px] font-semibold text-steel-400 uppercase">Veíc.</th>
+                    <th className="text-right px-3 py-2 text-[10px] font-semibold text-steel-400 uppercase">Emb.</th>
+                    <th className="text-right px-3 py-2 text-[10px] font-semibold text-steel-400 uppercase">Máq.</th>
+                    <th className="text-right px-3 py-2 text-[10px] font-semibold text-steel-400 uppercase">Aer.</th>
+                    <th className="text-right px-3 py-2 text-[10px] font-semibold text-steel-400 uppercase">Total</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {fleetByClientRows.map((row) => (
+                    <tr
+                      key={row.id}
+                      className="table-row-hover cursor-pointer"
+                      onClick={() => setFilterClient(row.id)}
+                    >
+                      <td className="px-3 py-2.5 text-fog-100 font-medium">{row.name}</td>
+                      <td className="px-3 py-2.5 text-right font-mono text-steel-300">{row.vehicles}</td>
+                      <td className="px-3 py-2.5 text-right font-mono text-steel-300">{row.vessels}</td>
+                      <td className="px-3 py-2.5 text-right font-mono text-steel-300">{row.machines}</td>
+                      <td className="px-3 py-2.5 text-right font-mono text-steel-300">{row.aircraft}</td>
+                      <td className="px-3 py-2.5 text-right font-mono text-brass-400 font-semibold">{row.total}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <p className="text-[10px] text-steel-500 mt-3">Clique em um cliente para filtrar o dashboard pela frota dele.</p>
         </motion.div>
 
         <motion.div {...panelMotion} transition={{ delay: 0.14 }} className="xl:col-span-4 dashboard-panel">
@@ -463,13 +526,13 @@ export default function GestorDashboard() {
             <div className="flex items-center bg-navy-800 rounded-lg p-0.5 gap-0.5 border border-steel-600/20">
               <button
                 onClick={() => { setViewMode('global'); setSelectedContract(null); }}
-                className={`px-2 py-1 rounded text-[10px] font-medium transition-all ${viewMode === 'global' ? 'bg-brass-500 text-navy-950' : 'text-steel-400'}`}
+                className={`px-2 py-1 rounded text-[10px] font-medium transition-all ${viewMode === 'global' ? 'bg-brass-500 text-white' : 'text-steel-400'}`}
               >
                 Global
               </button>
               <button
                 onClick={() => setViewMode('individual')}
-                className={`px-2 py-1 rounded text-[10px] font-medium transition-all ${viewMode === 'individual' ? 'bg-brass-500 text-navy-950' : 'text-steel-400'}`}
+                className={`px-2 py-1 rounded text-[10px] font-medium transition-all ${viewMode === 'individual' ? 'bg-brass-500 text-white' : 'text-steel-400'}`}
               >
                 Contrato
               </button>

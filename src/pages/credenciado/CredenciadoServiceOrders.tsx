@@ -1,12 +1,15 @@
-import { useEffect, useState } from 'react';
-import { AlertCircle, CheckCircle, ChevronDown, ChevronUp, ClipboardList, Clock, Plus, RefreshCw, Wrench } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import {
+  AlertCircle, CheckCircle, ChevronDown, ChevronUp, ClipboardList, Clock, FileText, Loader2, Plus, RefreshCw, Wrench,
+} from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../contexts/AuthContext';
-import { ServiceOrder, OsStatus } from '../../types';
+import { ServiceOrder, OsStatus, OsAttachmentCategory } from '../../types';
 import { OS_STATUS_COLORS, OS_STATUS_LABELS, formatCurrency, formatDate, formatDatetime } from '../../lib/utils';
 import Modal from '../../components/Modal';
 import OsAttachmentsPanel from '../../components/service-orders/OsAttachmentsPanel';
 import { notifyPropostaEnviada, notifyOsStatusChange } from '../../lib/os-workflow';
+import { toast } from '../../lib/toast';
 
 type OSWithRelations = Omit<ServiceOrder, 'clients' | 'vehicles' | 'vessels'> & {
   clients?: { razao_social: string };
@@ -26,7 +29,7 @@ const EMPTY_BUDGET: BudgetForm = {
 
 const ITEM_TYPE_LABELS = { peca: 'Peça', servico: 'Serviço', mao_de_obra: 'Mão de Obra' };
 
-function defaultAttachmentCategory(status: OsStatus): 'diagnostico' | 'execucao' | 'finalizacao' | 'outro' {
+function defaultAttachmentCategory(status: OsStatus): OsAttachmentCategory {
   if (status === 'em_execucao') return 'execucao';
   if (['finalizada', 'faturada', 'paga'].includes(status)) return 'finalizacao';
   if (['aguardando_orcamento', 'aguardando_diagnostico', 'em_analise', 'aguardando_aprovacao'].includes(status)) {
@@ -43,6 +46,11 @@ export default function CredenciadoServiceOrders() {
   const [filterStatus, setFilterStatus] = useState<string>('all');
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [budgetModalOS, setBudgetModalOS] = useState<OSWithRelations | null>(null);
+  const [invoiceModalOS, setInvoiceModalOS] = useState<OSWithRelations | null>(null);
+  const [invoiceNumber, setInvoiceNumber] = useState('');
+  const [invoiceChecklist, setInvoiceChecklist] = useState({ hasPhoto: false, hasNf: false });
+  const [submittingInvoice, setSubmittingInvoice] = useState(false);
+  const [invoiceError, setInvoiceError] = useState('');
   const [budgetForm, setBudgetForm] = useState<BudgetForm>(EMPTY_BUDGET);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -101,8 +109,56 @@ export default function CredenciadoServiceOrders() {
     { key: 'aguardando_liberacao', label: 'Aguard. Liberação', count: orders.filter((o) => o.status === 'aguardando_liberacao').length },
     { key: 'aprovada', label: 'Aprovadas', count: orders.filter((o) => o.status === 'aprovada').length },
     { key: 'em_execucao', label: 'Em Execução', count: orders.filter((o) => o.status === 'em_execucao').length },
-    { key: 'finalizada', label: 'Finalizadas', count: orders.filter((o) => ['finalizada', 'faturada', 'paga'].includes(o.status)).length },
+    { key: 'faturada', label: 'Faturadas', count: orders.filter((o) => o.status === 'faturada').length },
+    { key: 'paga', label: 'Pagas', count: orders.filter((o) => o.status === 'paga').length },
   ];
+
+  const refreshInvoiceChecklist = useCallback(async (osId: string) => {
+    const { data } = await supabase
+      .from('service_order_attachments')
+      .select('category, mime_type')
+      .eq('service_order_id', osId);
+    const rows = data ?? [];
+    setInvoiceChecklist({
+      hasPhoto: rows.some((a) =>
+        (a.category === 'execucao' || a.category === 'finalizacao') && String(a.mime_type ?? '').startsWith('image/')
+      ),
+      hasNf: rows.some((a) => a.category === 'nota_fiscal'),
+    });
+  }, []);
+
+  async function openInvoiceModal(os: OSWithRelations) {
+    setInvoiceModalOS(os);
+    setInvoiceNumber(os.invoice_number ?? '');
+    setInvoiceError('');
+    await refreshInvoiceChecklist(os.id);
+  }
+
+  async function handleSubmitInvoice() {
+    if (!invoiceModalOS) return;
+    if (!invoiceChecklist.hasPhoto || !invoiceChecklist.hasNf) {
+      setInvoiceError('Anexe ao menos uma foto de execução/finalização e a nota fiscal.');
+      return;
+    }
+    setSubmittingInvoice(true);
+    setInvoiceError('');
+    const { data, error: rpcError } = await supabase.rpc('submit_os_invoice', {
+      p_os_id: invoiceModalOS.id,
+      p_invoice_number: invoiceNumber.trim() || null,
+    });
+    setSubmittingInvoice(false);
+    if (rpcError) {
+      setInvoiceError(rpcError.message);
+      return;
+    }
+    if (data && typeof data === 'object' && 'success' in data && !(data as { success?: boolean }).success) {
+      setInvoiceError('Não foi possível faturar a OS.');
+      return;
+    }
+    toast.success('OS finalizada e faturada. Valor disponível em Financeiro → A receber.');
+    setInvoiceModalOS(null);
+    void loadData();
+  }
 
   function openBudgetModal(os: OSWithRelations) {
     setBudgetModalOS(os);
@@ -250,7 +306,7 @@ export default function CredenciadoServiceOrders() {
             }`}
           >
             {g.label}
-            <span className={`ml-1.5 px-1.5 py-0.5 rounded-full text-xs ${filterStatus === g.key ? 'bg-brass-500 text-navy-950' : 'bg-navy-800 text-steel-400'}`}>
+            <span className={`ml-1.5 px-1.5 py-0.5 rounded-full text-xs ${filterStatus === g.key ? 'bg-brass-500 text-white' : 'bg-navy-800 text-steel-400'}`}>
               {g.count}
             </span>
           </button>
@@ -273,9 +329,10 @@ export default function CredenciadoServiceOrders() {
             const alreadySubmitted = myBudgetOsIds.has(os.id);
             const canSubmitBudget =
               (os.status === 'aguardando_orcamento' || os.status === 'aguardando_aprovacao') && !alreadySubmitted;
-            const canStartExecution = os.status === 'aprovada';
-            const awaitingRelease = os.status === 'aguardando_liberacao';
-            const canFinalize = os.status === 'em_execucao';
+              const canStartExecution = os.status === 'aprovada';
+              const awaitingRelease = os.status === 'aguardando_liberacao';
+              const canSubmitInvoice = os.status === 'em_execucao'
+                || (os.status === 'finalizada' && !os.invoice_submitted_at);
 
             return (
               <div key={os.id} className="card overflow-hidden">
@@ -384,13 +441,26 @@ export default function CredenciadoServiceOrders() {
                           <Wrench size={15} /> Iniciar Execução
                         </button>
                       )}
-                      {canFinalize && (
+                      {canSubmitInvoice && (
                         <button
-                          onClick={() => handleUpdateStatus(os.id, 'finalizada')}
+                          type="button"
+                          onClick={() => void openInvoiceModal(os)}
                           className="btn-primary gap-2 text-sm bg-emerald-600 hover:bg-emerald-700"
                         >
-                          <CheckCircle size={15} /> Marcar como Finalizada
+                          <FileText size={15} /> Finalizar e enviar NF
                         </button>
+                      )}
+                      {os.status === 'faturada' && (
+                        <div className="flex items-center gap-2 text-sm text-emerald-400 bg-emerald-500/15 rounded-lg px-3 py-2">
+                          <CheckCircle size={14} />
+                          Faturada{os.invoice_number ? ` · NF ${os.invoice_number}` : ''} — aguardando pagamento
+                        </div>
+                      )}
+                      {os.status === 'paga' && (
+                        <div className="flex items-center gap-2 text-sm text-signal-green-600 bg-signal-green-600/10 rounded-lg px-3 py-2">
+                          <CheckCircle size={14} />
+                          Pagamento confirmado
+                        </div>
                       )}
                       {alreadySubmitted && (os.status === 'aguardando_orcamento' || os.status === 'aguardando_aprovacao') && (
                         <div className="flex items-center gap-2 text-sm text-emerald-400 bg-emerald-500/15 rounded-lg px-3 py-2">
@@ -528,6 +598,90 @@ export default function CredenciadoServiceOrders() {
             </button>
           </div>
         </div>
+      </Modal>
+
+      <Modal
+        open={!!invoiceModalOS}
+        onClose={() => setInvoiceModalOS(null)}
+        title={`Finalizar e enviar NF — ${invoiceModalOS?.os_number ?? ''}`}
+        size="xl"
+      >
+        {invoiceModalOS && (
+          <div className="space-y-5">
+            <div className="bg-chart-5/10 rounded-xl p-4 text-sm text-cyan-200">
+              <p className="font-semibold">{invoiceModalOS.title}</p>
+              <p className="text-xs text-brass-500 mt-1">
+                Anexe fotos do serviço e a nota fiscal. Ao confirmar, a OS será finalizada e faturada —
+                o valor entra em <strong>Financeiro → A receber</strong>.
+              </p>
+              {invoiceModalOS.approved_value > 0 && (
+                <p className="text-sm font-bold text-emerald-400 mt-2">
+                  Valor aprovado: {formatCurrency(invoiceModalOS.approved_value)}
+                </p>
+              )}
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div className={`rounded-lg px-3 py-2 text-sm flex items-center gap-2 ${
+                invoiceChecklist.hasPhoto ? 'bg-signal-green-600/10 text-signal-green-600' : 'bg-amber-500/10 text-amber-300'
+              }`}>
+                <CheckCircle size={15} />
+                {invoiceChecklist.hasPhoto ? 'Foto de execução OK' : 'Falta foto (execução/finalização)'}
+              </div>
+              <div className={`rounded-lg px-3 py-2 text-sm flex items-center gap-2 ${
+                invoiceChecklist.hasNf ? 'bg-signal-green-600/10 text-signal-green-600' : 'bg-amber-500/10 text-amber-300'
+              }`}>
+                <FileText size={15} />
+                {invoiceChecklist.hasNf ? 'Nota fiscal OK' : 'Falta nota fiscal (PDF/imagem)'}
+              </div>
+            </div>
+
+            <div>
+              <label className="form-label">Número da NF (opcional)</label>
+              <input
+                className="form-input"
+                value={invoiceNumber}
+                onChange={(e) => setInvoiceNumber(e.target.value)}
+                placeholder="Ex: 12345 ou série/número"
+              />
+            </div>
+
+            <div>
+              <p className="text-xs font-semibold text-steel-400 uppercase mb-2">
+                Anexos — use a categoria “Nota fiscal” para o PDF/imagem da NF
+              </p>
+              <OsAttachmentsPanel
+                serviceOrderId={invoiceModalOS.id}
+                canUpload
+                canDelete
+                defaultCategory="nota_fiscal"
+                onAttachmentsChange={() => void refreshInvoiceChecklist(invoiceModalOS.id)}
+              />
+            </div>
+
+            {invoiceError && (
+              <div className="flex items-center gap-2 fin-tile fin-tile-danger rounded-lg px-4 py-3 text-red-400 text-sm">
+                <AlertCircle size={16} className="flex-shrink-0" />
+                {invoiceError}
+              </div>
+            )}
+
+            <div className="flex justify-end gap-3 pt-2">
+              <button type="button" onClick={() => setInvoiceModalOS(null)} className="btn-secondary">
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleSubmitInvoice()}
+                disabled={submittingInvoice || !invoiceChecklist.hasPhoto || !invoiceChecklist.hasNf}
+                className="btn-primary gap-2 bg-emerald-600 hover:bg-emerald-700"
+              >
+                {submittingInvoice ? <Loader2 size={16} className="animate-spin" /> : <FileText size={16} />}
+                Confirmar e faturar
+              </button>
+            </div>
+          </div>
+        )}
       </Modal>
     </div>
   );

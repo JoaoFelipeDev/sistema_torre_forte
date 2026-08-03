@@ -20,6 +20,7 @@
     "supabase:deploy:create-user": "supabase functions deploy create-user"
   },
   "dependencies": {
+    "@fontsource/inter": "^5.3.0",
     "@radix-ui/react-alert-dialog": "^1.1.23",
     "@react-three/drei": "^9.122.0",
     "@react-three/fiber": "^8.18.0",

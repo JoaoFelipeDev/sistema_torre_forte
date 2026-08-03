@@ -4,60 +4,70 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        sans: ['"DM Sans"', 'system-ui', 'sans-serif'],
-        display: ['"Space Grotesk"', 'system-ui', 'sans-serif'],
+        sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+        display: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
         mono: ['JetBrains Mono', 'ui-monospace', 'monospace'],
       },
       colors: {
+        // Surfaces / text — themed via CSS vars (light app + dark sidebar)
         navy: {
-          950: '#0b0d11',
-          900: '#16181d',
-          800: '#1b1e23',
+          950: 'rgb(var(--tf-navy-950) / <alpha-value>)',
+          900: 'rgb(var(--tf-navy-900) / <alpha-value>)',
+          800: 'rgb(var(--tf-navy-800) / <alpha-value>)',
         },
         steel: {
-          600: '#5a6068',
-          500: '#727880',
-          400: '#999fa7',
+          600: 'rgb(var(--tf-steel-600) / <alpha-value>)',
+          500: 'rgb(var(--tf-steel-500) / <alpha-value>)',
+          400: 'rgb(var(--tf-steel-400) / <alpha-value>)',
         },
         fog: {
-          100: '#eff2f5',
-          200: '#c8ced6',
-        },
-        brass: {
-          500: '#d9ec39',
-          400: '#c5e030',
-          300: '#e8f56a',
-        },
-        lime: {
-          500: '#d9ec39',
-          400: '#c5e030',
-          300: '#e8f56a',
+          100: 'rgb(var(--tf-fog-100) / <alpha-value>)',
+          200: 'rgb(var(--tf-fog-200) / <alpha-value>)',
         },
         surface: {
-          DEFAULT: '#1b1e23',
-          raised: '#23272c',
+          DEFAULT: 'rgb(var(--tf-surface) / <alpha-value>)',
+          raised: 'rgb(var(--tf-surface-raised) / <alpha-value>)',
+        },
+        // Brand palette (fixed)
+        brass: {
+          500: 'rgb(145 175 0 / <alpha-value>)',
+          400: 'rgb(163 194 24 / <alpha-value>)',
+          300: 'rgb(184 212 74 / <alpha-value>)',
+        },
+        lime: {
+          500: 'rgb(145 175 0 / <alpha-value>)',
+          400: 'rgb(163 194 24 / <alpha-value>)',
+          300: 'rgb(184 212 74 / <alpha-value>)',
         },
         accent: {
-          purple: '#9964e5',
+          orange: 'rgb(240 113 34 / <alpha-value>)',
+          purple: 'rgb(162 98 241 / <alpha-value>)',
+          gray: 'rgb(212 212 212 / <alpha-value>)',
+        },
+        canvas: 'rgb(234 234 234 / <alpha-value>)',
+        paper: 'rgb(255 255 255 / <alpha-value>)',
+        ink: {
+          DEFAULT: 'rgb(26 26 26 / <alpha-value>)',
+          muted: 'rgb(75 85 99 / <alpha-value>)',
         },
         signal: {
-          red: { 600: '#e64343' },
-          green: { 600: '#7cb87a' },
+          red: { 600: 'rgb(230 67 67 / <alpha-value>)' },
+          green: { 600: 'rgb(145 175 0 / <alpha-value>)' },
         },
         chart: {
-          1: '#d9ec39',
-          2: '#89b559',
-          3: '#4c8141',
-          4: '#9964e5',
-          5: '#00b8e1',
+          1: '#91AF00',
+          2: '#F07122',
+          3: '#A262F1',
+          4: '#D4D4D4',
+          5: '#6B7280',
         },
       },
       borderRadius: {
         panel: '0.75rem',
       },
       boxShadow: {
-        panel: '0 4px 24px rgb(0 0 0 / 0.35)',
-        glow: '0 0 20px rgb(217 236 57 / 0.15)',
+        panel: 'var(--tf-shadow-panel)',
+        glow: '0 0 20px rgb(145 175 0 / 0.18)',
       },
     },
   },

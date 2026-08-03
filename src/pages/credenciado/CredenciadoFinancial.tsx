@@ -1,17 +1,18 @@
-import { useEffect, useState } from 'react';
-import { BarChart3, CheckCircle, Clock, DollarSign, TrendingUp, XCircle } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { CheckCircle, Clock, DollarSign, FileText, TrendingUp, Wrench } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../contexts/AuthContext';
-import { Budget } from '../../types';
-import { BUDGET_STATUS_COLORS, BUDGET_STATUS_LABELS, formatCurrency, formatDate } from '../../lib/utils';
+import { ServiceOrder } from '../../types';
+import { OS_STATUS_COLORS, OS_STATUS_LABELS, formatCurrency, formatDate } from '../../lib/utils';
 
-type BudgetWithOS = Budget & {
-  service_orders?: { os_number: string; title: string; approved_value: number; status: string };
+type OsFinancial = ServiceOrder & {
+  clients?: { razao_social: string };
 };
 
 export default function CredenciadoFinancial() {
   const { profile } = useAuth();
-  const [budgets, setBudgets] = useState<BudgetWithOS[]>([]);
+  const [orders, setOrders] = useState<OsFinancial[]>([]);
+  const [nfOsIds, setNfOsIds] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -20,18 +21,68 @@ export default function CredenciadoFinancial() {
       setLoading(false);
       return;
     }
-    loadData();
+    void loadData();
   }, [profile]);
 
   async function loadData() {
     setLoading(true);
+    const credId = profile!.credenciado_id!;
     const { data } = await supabase
-      .from('budgets')
-      .select('*, service_orders(os_number, title, approved_value, status)')
-      .eq('credenciado_id', profile!.credenciado_id!)
-      .order('created_at', { ascending: false });
-    setBudgets((data ?? []) as BudgetWithOS[]);
+      .from('service_orders')
+      .select('*, clients(razao_social)')
+      .eq('credenciado_id', credId)
+      .in('status', ['em_execucao', 'finalizada', 'faturada', 'paga'])
+      .order('updated_at', { ascending: false });
+
+    const list = (data ?? []) as OsFinancial[];
+    setOrders(list);
+
+    const ids = list.map((o) => o.id);
+    if (ids.length > 0) {
+      const { data: atts } = await supabase
+        .from('service_order_attachments')
+        .select('service_order_id')
+        .eq('category', 'nota_fiscal')
+        .in('service_order_id', ids);
+      setNfOsIds(new Set((atts ?? []).map((a) => a.service_order_id)));
+    } else {
+      setNfOsIds(new Set());
+    }
     setLoading(false);
+  }
+
+  const stats = useMemo(() => {
+    const aReceber = orders.filter((o) => o.status === 'faturada');
+    const pagos = orders.filter((o) => o.status === 'paga');
+    const aFaturar = orders.filter((o) =>
+      o.status === 'em_execucao' || (o.status === 'finalizada' && !o.invoice_submitted_at)
+    );
+    const totalAReceber = aReceber.reduce((s, o) => s + (o.approved_value ?? 0), 0);
+    const totalPago = pagos.reduce((s, o) => s + (o.approved_value ?? 0), 0);
+    const totalFaturado = totalAReceber + totalPago;
+    return {
+      aReceber,
+      pagos,
+      aFaturar,
+      totalAReceber,
+      totalPago,
+      totalFaturado,
+      aFaturarCount: aFaturar.length,
+    };
+  }, [orders]);
+
+  const tableRows = useMemo(
+    () => orders.filter((o) => ['faturada', 'paga', 'em_execucao', 'finalizada'].includes(o.status)),
+    [orders],
+  );
+
+  function financialLabel(os: OsFinancial): { label: string; className: string } {
+    if (os.status === 'paga') return { label: 'Pago', className: 'bg-signal-green-600/10 text-signal-green-600' };
+    if (os.status === 'faturada') return { label: 'A receber', className: 'bg-amber-500/15 text-amber-300' };
+    if (os.status === 'em_execucao' || os.status === 'finalizada') {
+      return { label: 'A faturar', className: 'bg-steel-600/15 text-steel-400' };
+    }
+    return { label: OS_STATUS_LABELS[os.status] ?? os.status, className: OS_STATUS_COLORS[os.status] ?? '' };
   }
 
   if (!profile?.credenciado_id) {
@@ -42,23 +93,6 @@ export default function CredenciadoFinancial() {
     );
   }
 
-  const aprovados = budgets.filter((b) => b.status === 'aprovado');
-  const pendentes = budgets.filter((b) => b.status === 'pendente');
-  const reprovados = budgets.filter((b) => b.status === 'reprovado');
-  const totalAprovado = aprovados.reduce((s, b) => s + (b.total_value ?? 0), 0);
-  const totalPendente = pendentes.reduce((s, b) => s + (b.total_value ?? 0), 0);
-  const totalPecas = aprovados.reduce((s, b) => s + (b.total_parts ?? 0), 0);
-  const totalServicos = aprovados.reduce((s, b) => s + (b.total_services ?? 0), 0);
-  const totalMaoDeObra = aprovados.reduce((s, b) => s + (b.total_labor ?? 0), 0);
-
-  const monthlyApproved: Record<string, number> = {};
-  aprovados.forEach((b) => {
-    const month = (b.submitted_at ?? b.created_at).slice(0, 7);
-    monthlyApproved[month] = (monthlyApproved[month] ?? 0) + (b.total_value ?? 0);
-  });
-  const months = Object.entries(monthlyApproved).sort(([a], [b]) => a.localeCompare(b)).slice(-6);
-  const maxMonthValue = Math.max(...months.map(([, v]) => v), 1);
-
   return (
     <div className="p-6 space-y-6">
       <div className="flex items-center gap-3">
@@ -67,19 +101,44 @@ export default function CredenciadoFinancial() {
         </div>
         <div>
           <h1 className="text-2xl font-bold text-fog-100">Financeiro</h1>
-          <p className="text-steel-400 text-sm mt-0.5">Resumo financeiro dos seus orçamentos</p>
+          <p className="text-steel-400 text-sm mt-0.5">
+            Valores das OS concluídas com nota fiscal
+          </p>
         </div>
       </div>
 
-      {/* KPI cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {[
-          { label: 'Total Aprovado', value: formatCurrency(totalAprovado), color: 'text-emerald-400', bg: 'bg-emerald-500/15', icon: <CheckCircle size={18} className="text-emerald-400" /> },
-          { label: 'Aguardando Aprovação', value: formatCurrency(totalPendente), color: 'text-amber-300', bg: 'bg-amber-500/10', icon: <Clock size={18} className="text-amber-400" /> },
-          { label: 'Orçamentos Aprovados', value: aprovados.length.toString(), color: 'text-cyan-300', bg: 'bg-chart-5/10', icon: <TrendingUp size={18} className="text-brass-500" /> },
-          { label: 'Reprovados', value: reprovados.length.toString(), color: 'text-red-400', bg: 'bg-signal-red-600/10', icon: <XCircle size={18} className="text-red-500" /> },
-        ].map((s, i) => (
-          <div key={i} className="card p-4 flex items-center gap-3">
+          {
+            label: 'A receber',
+            value: formatCurrency(stats.totalAReceber),
+            color: 'text-amber-300',
+            bg: 'bg-amber-500/10',
+            icon: <Clock size={18} className="text-amber-400" />,
+          },
+          {
+            label: 'Pago',
+            value: formatCurrency(stats.totalPago),
+            color: 'text-emerald-400',
+            bg: 'bg-emerald-500/15',
+            icon: <CheckCircle size={18} className="text-emerald-400" />,
+          },
+          {
+            label: 'Total faturado',
+            value: formatCurrency(stats.totalFaturado),
+            color: 'text-cyan-300',
+            bg: 'bg-chart-5/10',
+            icon: <TrendingUp size={18} className="text-brass-500" />,
+          },
+          {
+            label: 'A faturar (OS)',
+            value: String(stats.aFaturarCount),
+            color: 'text-fog-100',
+            bg: 'bg-navy-800',
+            icon: <Wrench size={18} className="text-steel-400" />,
+          },
+        ].map((s) => (
+          <div key={s.label} className="card p-4 flex items-center gap-3">
             <div className={`w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 ${s.bg}`}>{s.icon}</div>
             <div>
               <p className={`font-bold text-lg ${s.color}`}>{s.value}</p>
@@ -89,81 +148,10 @@ export default function CredenciadoFinancial() {
         ))}
       </div>
 
-      {/* Breakdown + Monthly chart */}
-      <div className="grid lg:grid-cols-2 gap-5">
-        {/* Breakdown */}
-        <div className="card p-5">
-          <div className="flex items-center gap-2 mb-5">
-            <BarChart3 size={16} className="text-brass-500" />
-            <h3 className="text-sm font-semibold text-fog-200">Composição dos Aprovados</h3>
-          </div>
-          {aprovados.length === 0 ? (
-            <p className="text-steel-500 text-sm text-center py-6">Nenhum orçamento aprovado ainda.</p>
-          ) : (
-            <div className="space-y-3">
-              {[
-                { label: 'Peças', value: totalPecas, color: 'bg-cyan-500' },
-                { label: 'Serviços', value: totalServicos, color: 'bg-amber-500' },
-                { label: 'Mão de Obra', value: totalMaoDeObra, color: 'bg-emerald-500' },
-              ].map((row) => {
-                const pct = totalAprovado > 0 ? (row.value / totalAprovado) * 100 : 0;
-                return (
-                  <div key={row.label}>
-                    <div className="flex justify-between text-sm mb-1">
-                      <span className="text-steel-400">{row.label}</span>
-                      <span className="font-medium text-fog-200">{formatCurrency(row.value)} <span className="text-steel-500 text-xs">({pct.toFixed(0)}%)</span></span>
-                    </div>
-                    <div className="w-full bg-navy-800 rounded-full h-2">
-                      <div className={`h-2 rounded-full ${row.color}`} style={{ width: `${pct}%` }} />
-                    </div>
-                  </div>
-                );
-              })}
-              <div className="pt-3 border-t border-steel-600/20 flex justify-between font-semibold text-sm">
-                <span>Total Aprovado</span>
-                <span className="text-emerald-400">{formatCurrency(totalAprovado)}</span>
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* Monthly bar chart */}
-        <div className="card p-5">
-          <div className="flex items-center gap-2 mb-5">
-            <TrendingUp size={16} className="text-emerald-400" />
-            <h3 className="text-sm font-semibold text-fog-200">Aprovados por Mês (últimos 6)</h3>
-          </div>
-          {months.length === 0 ? (
-            <p className="text-steel-500 text-sm text-center py-6">Sem dados mensais ainda.</p>
-          ) : (
-            <div className="flex items-end gap-2 h-36">
-              {months.map(([month, value]) => {
-                const heightPct = (value / maxMonthValue) * 100;
-                const [y, m] = month.split('-');
-                const monthName = new Date(parseInt(y), parseInt(m) - 1).toLocaleString('pt-BR', { month: 'short' });
-                return (
-                  <div key={month} className="flex-1 flex flex-col items-center gap-1">
-                    <span className="text-xs text-steel-400">{formatCurrency(value).replace('R$\u00a0', '')}</span>
-                    <div className="w-full bg-navy-800 rounded-t-lg relative overflow-hidden" style={{ height: '80px' }}>
-                      <div
-                        className="absolute bottom-0 left-0 right-0 bg-emerald-500 rounded-t-lg transition-all"
-                        style={{ height: `${heightPct}%` }}
-                      />
-                    </div>
-                    <span className="text-xs text-steel-400 capitalize">{monthName}</span>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Budget list */}
       <div className="card overflow-hidden">
         <div className="px-5 py-4 border-b border-steel-600/20 flex items-center justify-between">
-          <h3 className="text-sm font-semibold text-fog-200">Histórico de Orçamentos</h3>
-          <span className="text-xs text-steel-500">{budgets.length} total</span>
+          <h3 className="text-sm font-semibold text-fog-200">Ordens de serviço</h3>
+          <span className="text-xs text-steel-500">{tableRows.length} total</span>
         </div>
         {loading ? (
           <div className="flex items-center justify-center py-12">
@@ -175,46 +163,71 @@ export default function CredenciadoFinancial() {
               <thead>
                 <tr className="bg-navy-800/50 border-b border-steel-600/20">
                   <th className="text-left px-5 py-3 text-xs font-semibold text-steel-400 uppercase">OS</th>
+                  <th className="text-left px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Cliente</th>
                   <th className="text-left px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Serviço</th>
-                  <th className="text-left px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Status</th>
-                  <th className="text-left px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Data</th>
-                  <th className="text-right px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Peças</th>
-                  <th className="text-right px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Serviços</th>
-                  <th className="text-right px-5 py-3 text-xs font-semibold text-steel-400 uppercase">M.O.</th>
-                  <th className="text-right px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Total</th>
+                  <th className="text-left px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Status OS</th>
+                  <th className="text-left px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Financeiro</th>
+                  <th className="text-left px-5 py-3 text-xs font-semibold text-steel-400 uppercase">NF</th>
+                  <th className="text-left px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Previsão pgto</th>
+                  <th className="text-right px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Valor</th>
                 </tr>
               </thead>
               <tbody>
-                {budgets.length === 0 ? (
-                  <tr><td colSpan={8} className="px-5 py-10 text-center text-steel-500">Nenhum orçamento enviado ainda.</td></tr>
+                {tableRows.length === 0 ? (
+                  <tr>
+                    <td colSpan={8} className="px-5 py-10 text-center text-steel-500">
+                      Nenhuma OS em execução ou faturada ainda. Finalize o serviço e envie a NF em Solicitações.
+                    </td>
+                  </tr>
                 ) : (
-                  budgets.map((b) => (
-                    <tr key={b.id} className="table-row-hover">
-                      <td className="px-5 py-3 font-mono text-xs text-cyan-300 font-semibold">{b.service_orders?.os_number ?? '-'}</td>
-                      <td className="px-5 py-3 text-fog-200 max-w-xs truncate">{b.service_orders?.title ?? '-'}</td>
-                      <td className="px-5 py-3">
-                        <span className={`badge ${BUDGET_STATUS_COLORS[b.status]}`}>{BUDGET_STATUS_LABELS[b.status]}</span>
-                      </td>
-                      <td className="px-5 py-3 text-steel-400 text-xs">{formatDate(b.submitted_at ?? b.created_at)}</td>
-                      <td className="px-5 py-3 text-right text-steel-400">{formatCurrency(b.total_parts ?? 0)}</td>
-                      <td className="px-5 py-3 text-right text-steel-400">{formatCurrency(b.total_services ?? 0)}</td>
-                      <td className="px-5 py-3 text-right text-steel-400">{formatCurrency(b.total_labor ?? 0)}</td>
-                      <td className="px-5 py-3 text-right font-bold text-fog-100">{formatCurrency(b.total_value ?? 0)}</td>
-                    </tr>
-                  ))
+                  tableRows.map((o) => {
+                    const fin = financialLabel(o);
+                    const due = o.payment_due_date;
+                    const overdue = Boolean(
+                      due && o.status === 'faturada' && new Date(due + 'T12:00:00') < new Date(new Date().toDateString())
+                    );
+                    return (
+                      <tr key={o.id} className="table-row-hover">
+                        <td className="px-5 py-3 font-mono text-xs text-cyan-300 font-semibold">{o.os_number}</td>
+                        <td className="px-5 py-3 text-fog-200">{o.clients?.razao_social ?? '—'}</td>
+                        <td className="px-5 py-3 text-fog-200 max-w-xs truncate">{o.title}</td>
+                        <td className="px-5 py-3">
+                          <span className={`badge ${OS_STATUS_COLORS[o.status] ?? 'bg-navy-800 text-steel-400'}`}>
+                            {OS_STATUS_LABELS[o.status]}
+                          </span>
+                        </td>
+                        <td className="px-5 py-3">
+                          <span className={`badge ${fin.className}`}>{fin.label}</span>
+                        </td>
+                        <td className="px-5 py-3 text-xs text-steel-400">
+                          {o.invoice_number || (nfOsIds.has(o.id) ? (
+                            <span className="inline-flex items-center gap-1 text-emerald-400">
+                              <FileText size={12} /> Anexada
+                            </span>
+                          ) : '—')}
+                          {o.invoice_submitted_at && (
+                            <span className="block text-[10px] text-steel-500 mt-0.5">
+                              {formatDate(o.invoice_submitted_at)}
+                            </span>
+                          )}
+                        </td>
+                        <td className={`px-5 py-3 text-xs font-mono ${overdue ? 'text-signal-red-600 font-semibold' : 'text-steel-400'}`}>
+                          {due ? (
+                            <>
+                              {formatDate(due)}
+                              {overdue && <span className="block text-[10px]">Em atraso</span>}
+                              {o.status === 'paga' && <span className="block text-[10px] text-signal-green-600">Quitada</span>}
+                            </>
+                          ) : '—'}
+                        </td>
+                        <td className="px-5 py-3 text-right font-bold text-fog-100">
+                          {o.approved_value > 0 ? formatCurrency(o.approved_value) : '—'}
+                        </td>
+                      </tr>
+                    );
+                  })
                 )}
               </tbody>
-              {budgets.length > 0 && (
-                <tfoot>
-                  <tr className="bg-navy-800/50 border-t border-steel-600/25">
-                    <td colSpan={4} className="px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Total Aprovado</td>
-                    <td className="px-5 py-3 text-right font-semibold text-fog-200">{formatCurrency(totalPecas)}</td>
-                    <td className="px-5 py-3 text-right font-semibold text-fog-200">{formatCurrency(totalServicos)}</td>
-                    <td className="px-5 py-3 text-right font-semibold text-fog-200">{formatCurrency(totalMaoDeObra)}</td>
-                    <td className="px-5 py-3 text-right font-bold text-emerald-400 text-base">{formatCurrency(totalAprovado)}</td>
-                  </tr>
-                </tfoot>
-              )}
             </table>
           </div>
         )}

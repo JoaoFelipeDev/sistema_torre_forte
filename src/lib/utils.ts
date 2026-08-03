@@ -39,17 +39,17 @@ export const OS_STATUS_LABELS: Record<string, string> = {
 
 export const OS_STATUS_COLORS: Record<string, string> = {
   aberta: 'bg-brass-500/10 text-brass-500',
-  em_analise: 'bg-steel-600/10 text-steel-600',
-  aguardando_diagnostico: 'bg-steel-600/10 text-steel-600',
-  aguardando_orcamento: 'bg-steel-600/10 text-steel-600',
+  em_analise: 'bg-accent-gray/50 text-ink-muted',
+  aguardando_diagnostico: 'bg-accent-gray/50 text-ink-muted',
+  aguardando_orcamento: 'bg-accent-gray/50 text-ink-muted',
   aguardando_aprovacao: 'bg-brass-500/10 text-brass-500',
-  aguardando_liberacao: 'bg-amber-500/15 text-amber-400',
-  aprovada: 'bg-signal-green-600/10 text-signal-green-600',
-  em_execucao: 'bg-brass-500/10 text-brass-500',
-  finalizada: 'bg-signal-green-600/10 text-signal-green-600',
-  faturada: 'bg-steel-600/10 text-steel-600',
-  paga: 'bg-signal-green-600/10 text-signal-green-600',
-  cancelada: 'bg-steel-600/10 text-steel-600',
+  aguardando_liberacao: 'bg-accent-orange/15 text-accent-orange',
+  aprovada: 'bg-brass-500/10 text-brass-500',
+  em_execucao: 'bg-accent-purple/15 text-accent-purple',
+  finalizada: 'bg-brass-500/10 text-brass-500',
+  faturada: 'bg-accent-purple/15 text-accent-purple',
+  paga: 'bg-accent-gray/50 text-ink-muted',
+  cancelada: 'bg-signal-red-600/10 text-signal-red-600',
   reprovada: 'bg-signal-red-600/10 text-signal-red-600',
 };
 
@@ -76,11 +76,11 @@ export const ASSET_STATUS_LABELS: Record<string, string> = {
 };
 
 export const ASSET_STATUS_COLORS: Record<string, string> = {
-  ativo: 'bg-emerald-500/15 text-emerald-400',
-  inativo: 'bg-navy-800 text-steel-400',
-  em_manutencao: 'bg-orange-500/15 text-orange-400',
-  bloqueado: 'bg-signal-red-600/15 text-red-400',
-  vendido: 'bg-steel-600/15 text-steel-400',
+  ativo: 'bg-brass-500/15 text-brass-500',
+  inativo: 'bg-accent-gray/40 text-ink-muted',
+  em_manutencao: 'bg-accent-orange/15 text-accent-orange',
+  bloqueado: 'bg-signal-red-600/15 text-signal-red-600',
+  vendido: 'bg-accent-gray/40 text-ink-muted',
 };
 
 export const CONTRACT_STATUS_LABELS: Record<string, string> = {

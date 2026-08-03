@@ -35,7 +35,7 @@ function GaugeArc({ pct }: { pct: number }) {
   return (
     <mesh rotation={[0, 0, Math.PI]}>
       <torusGeometry args={[0.9, 0.06, 8, 48, Math.PI * 1.5]} />
-      <meshStandardMaterial color={isAlert ? '#e64343' : '#d9ec39'} metalness={0.6} roughness={0.3} />
+      <meshStandardMaterial color={isAlert ? '#e64343' : '#91AF00'} metalness={0.6} roughness={0.3} />
     </mesh>
   );
 }

@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Download, Edit2, Loader2, Plus, Search, Trash2, Truck } from 'lucide-react';
+import FleetClientScope from '../../components/assets/FleetClientScope';
 import { supabase } from '../../lib/supabase';
 import { ClientSummary, Contract, Machine } from '../../types';
 import Modal from '../../components/Modal';
@@ -39,6 +40,7 @@ export default function MachinesPage() {
   const [contracts, setContracts] = useState<Contract[]>([]);
   const [filteredContracts, setFilteredContracts] = useState<Contract[]>([]);
   const [search, setSearch] = useState('');
+  const [clientFilter, setClientFilter] = useState('');
   const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Machine | null>(null);
@@ -142,12 +144,22 @@ export default function MachinesPage() {
     loadData();
   }
 
-  const filtered = machines.filter(
-    (m) =>
-      m.name.toLowerCase().includes(search.toLowerCase()) ||
-      (m.plate ?? '').toLowerCase().includes(search.toLowerCase()) ||
-      (m.clients?.razao_social ?? '').toLowerCase().includes(search.toLowerCase())
-  );
+  const countsByClient = useMemo(() => {
+    const map: Record<string, number> = {};
+    machines.forEach((m) => { map[m.client_id] = (map[m.client_id] ?? 0) + 1; });
+    return map;
+  }, [machines]);
+
+  const filtered = machines.filter((m) => {
+    if (clientFilter && m.client_id !== clientFilter) return false;
+    const q = search.toLowerCase();
+    if (!q) return true;
+    return (
+      m.name.toLowerCase().includes(q) ||
+      (m.plate ?? '').toLowerCase().includes(q) ||
+      (m.clients?.razao_social ?? '').toLowerCase().includes(q)
+    );
+  });
 
   const f = (field: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
     const val = e.target.type === 'number' ? (e.target.value === '' ? undefined : Number(e.target.value)) : e.target.value;
@@ -187,6 +199,14 @@ export default function MachinesPage() {
         </div>
       </div>
 
+      <FleetClientScope
+        clients={clients}
+        countsByClient={countsByClient}
+        value={clientFilter}
+        onChange={setClientFilter}
+        assetLabelPlural="equipamentos"
+      />
+
       <div className="card p-4">
         <div className="relative">
           <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-steel-500" />
@@ -212,7 +232,7 @@ export default function MachinesPage() {
             </thead>
             <tbody>
               {filtered.length === 0 ? (
-                <tr><td colSpan={7} className="px-5 py-10 text-center text-steel-500">{search ? 'Nenhum equipamento encontrado.' : 'Nenhum equipamento cadastrado.'}</td></tr>
+                <tr><td colSpan={7} className="px-5 py-10 text-center text-steel-500">{search || clientFilter ? 'Nenhum equipamento encontrado para este filtro.' : 'Nenhum equipamento cadastrado.'}</td></tr>
               ) : (
                 filtered.map((m) => (
                   <tr key={m.id} className="table-row-hover">

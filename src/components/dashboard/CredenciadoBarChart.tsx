@@ -25,10 +25,10 @@ function CustomTooltip({ active, payload, label }: { active?: boolean; payload?:
   const count = payload.find((p) => p.dataKey === 'count')?.value ?? 0;
   const value = payload.find((p) => p.dataKey === 'value')?.value ?? 0;
   return (
-    <div className="bg-navy-800 border border-steel-600/30 rounded-lg px-3 py-2 text-xs shadow-panel max-w-[200px]">
-      <p className="text-fog-100 font-medium truncate mb-1">{label}</p>
+    <div className="bg-paper border border-accent-gray rounded-lg px-3 py-2 text-xs shadow-panel max-w-[200px]">
+      <p className="text-ink font-medium truncate mb-1">{label}</p>
       <p className="text-brass-500 font-mono">{count} OS</p>
-      <p className="text-steel-400 font-mono">{formatCurrency(value)}</p>
+      <p className="text-ink-muted font-mono">{formatCurrency(value)}</p>
     </div>
   );
 }
@@ -48,18 +48,18 @@ export default function CredenciadoBarChart({ data, mode = 'count' }: Credenciad
   return (
     <ResponsiveContainer width="100%" height={220}>
       <BarChart data={sorted} layout="vertical" margin={{ top: 0, right: 8, left: 0, bottom: 0 }}>
-        <CartesianGrid stroke="#5a6068" strokeOpacity={0.12} horizontal={false} />
-        <XAxis type="number" tick={{ fill: '#999fa7', fontSize: 10 }} axisLine={false} tickLine={false} />
+        <CartesianGrid stroke="#D4D4D4" strokeOpacity={0.8} horizontal={false} />
+        <XAxis type="number" tick={{ fill: '#6B7280', fontSize: 10 }} axisLine={false} tickLine={false} />
         <YAxis
           type="category"
           dataKey="name"
           width={100}
-          tick={{ fill: '#999fa7', fontSize: 10 }}
+          tick={{ fill: '#6B7280', fontSize: 10 }}
           axisLine={false}
           tickLine={false}
         />
-        <Tooltip content={<CustomTooltip />} cursor={{ fill: 'rgba(217,236,57,0.06)' }} />
-        <Bar dataKey={key} fill="#d9ec39" radius={[0, 4, 4, 0]} maxBarSize={18} />
+        <Tooltip content={<CustomTooltip />} cursor={{ fill: 'rgba(145,175,0,0.08)' }} />
+        <Bar dataKey={key} fill="#91AF00" radius={[0, 4, 4, 0]} maxBarSize={18} />
       </BarChart>
     </ResponsiveContainer>
   );

@@ -8,14 +8,15 @@ interface KpiCardProps {
   icon: ReactNode;
   suffix?: string;
   format?: 'number' | 'currency' | 'percent';
-  accent?: 'lime' | 'green' | 'purple' | 'steel';
+  accent?: 'lime' | 'green' | 'purple' | 'steel' | 'orange';
 }
 
 const accentStyles = {
-  lime: 'text-brass-500 bg-brass-500/15 border-brass-500/25',
-  green: 'text-signal-green-600 bg-signal-green-600/15 border-signal-green-600/25',
-  purple: 'text-accent-purple bg-accent-purple/15 border-accent-purple/25',
-  steel: 'text-steel-400 bg-steel-600/15 border-steel-600/25',
+  lime: 'text-brass-500 bg-brass-500/15 border-brass-500/30',
+  green: 'text-brass-500 bg-brass-500/15 border-brass-500/30',
+  purple: 'text-accent-purple bg-accent-purple/15 border-accent-purple/30',
+  orange: 'text-accent-orange bg-accent-orange/15 border-accent-orange/30',
+  steel: 'text-steel-400 bg-accent-gray/40 border-accent-gray',
 };
 
 function formatValue(value: number, format: KpiCardProps['format']): string {

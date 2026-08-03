@@ -77,6 +77,10 @@ export interface Contract {
   paid_value: number;
   available_balance?: number;
   block_overdraft?: boolean;
+  /** Prazo de recebimento do contrato (dias), ex.: 20 Marinha */
+  payment_term_days?: number;
+  /** Margem extra (dias) para pagar o credenciado após o prazo do contrato (padrão 25) */
+  credenciado_payment_buffer_days?: number;
   cost_center?: string;
   status: ContractStatus;
   notes?: string;
@@ -291,7 +295,7 @@ export interface Aircraft {
   clients?: Client;
 }
 
-export type OsAttachmentCategory = 'diagnostico' | 'execucao' | 'finalizacao' | 'outro';
+export type OsAttachmentCategory = 'diagnostico' | 'execucao' | 'finalizacao' | 'nota_fiscal' | 'outro';
 
 export interface ServiceOrderAttachment {
   id: string;
@@ -330,6 +334,11 @@ export interface ServiceOrder {
   finished_at?: string;
   invoiced_at?: string;
   paid_at?: string;
+  invoice_number?: string | null;
+  invoice_submitted_at?: string | null;
+  invoice_submitted_by?: string | null;
+  /** Previsão de pagamento ao credenciado (contrato + buffer) */
+  payment_due_date?: string | null;
   notes?: string;
   created_at: string;
   clients?: Client;

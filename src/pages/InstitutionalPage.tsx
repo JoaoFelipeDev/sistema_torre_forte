@@ -193,14 +193,16 @@ export default function InstitutionalPage({ onEnter }: InstitutionalPageProps) {
   }, [reduced]);
 
   return (
-    <div ref={rootRef} className="min-h-screen bg-navy-950 text-fog-100">
+    <div ref={rootRef} className="theme-dark min-h-screen bg-navy-950 text-fog-100">
       {/* ============ NAV ============ */}
       <header className="sticky top-0 z-50 border-b border-steel-600/20 bg-navy-950/90 backdrop-blur">
         <div className="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 bg-brass-500/20 border border-brass-500/40 rounded-xl flex items-center justify-center">
-              <Wrench size={18} className="text-brass-500" />
-            </div>
+            <img
+              src="/logo-torre-forte.jpeg"
+              alt="Torre Forte"
+              className="w-9 h-9 rounded-xl object-cover border border-steel-600/30"
+            />
             <span className="font-display font-bold text-lg tracking-tight">Torre Forte</span>
           </div>
           <nav className="hidden md:flex items-center gap-7 text-sm text-steel-400">
@@ -487,9 +489,11 @@ export default function InstitutionalPage({ onEnter }: InstitutionalPageProps) {
       <footer className="border-t border-steel-600/20 py-8">
         <div className="max-w-6xl mx-auto px-6 flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 bg-brass-500/20 border border-brass-500/40 rounded-lg flex items-center justify-center">
-              <Wrench size={15} className="text-brass-500" />
-            </div>
+            <img
+              src="/logo-torre-forte.jpeg"
+              alt="Torre Forte"
+              className="w-8 h-8 rounded-lg object-cover border border-steel-600/30"
+            />
             <span className="font-display font-semibold">Torre Forte</span>
           </div>
           <p className="text-steel-500 text-sm">
