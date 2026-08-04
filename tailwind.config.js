@@ -46,7 +46,7 @@ export default {
         },
         canvas: 'rgb(234 234 234 / <alpha-value>)',
         paper: 'rgb(255 255 255 / <alpha-value>)',
-        sidebar: 'rgb(96 105 108 / <alpha-value>)', /* #60696C — fundo do menu */
+        sidebar: 'rgb(72 74 75 / <alpha-value>)', /* #484A4B — fundo do menu */
         ink: {
           DEFAULT: 'rgb(26 26 26 / <alpha-value>)',
           muted: 'rgb(75 85 99 / <alpha-value>)',

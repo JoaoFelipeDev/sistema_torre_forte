@@ -131,8 +131,8 @@ export default function Sidebar({ activeModule, onNavigate }: SidebarProps) {
             />
           </div>
           <div>
-            <p className="text-white font-display font-semibold text-sm leading-tight">Torre Forte</p>
-            <p className="text-white/65 text-xs leading-tight">Gestão de Frotas</p>
+            <p className="text-[#FFFFFF] font-display font-semibold text-sm leading-tight">Torre Forte</p>
+            <p className="sidebar-brand-subtitle text-xs leading-tight text-[#FFFFFF]">Gestão de Frotas</p>
           </div>
         </div>
       </div>
@@ -145,8 +145,8 @@ export default function Sidebar({ activeModule, onNavigate }: SidebarProps) {
             </span>
           </div>
           <div className="min-w-0">
-            <p className="text-white text-xs font-medium truncate">{profile?.full_name ?? 'Usuário'}</p>
-            <p className="text-white/65 text-xs">{roleLabel}</p>
+            <p className="text-[#FFFFFF] text-xs font-semibold truncate">{profile?.full_name ?? 'Usuário'}</p>
+            <p className="sidebar-user-meta text-xs text-[#FFFFFF]">{roleLabel}</p>
           </div>
         </div>
       </div>
@@ -172,7 +172,7 @@ export default function Sidebar({ activeModule, onNavigate }: SidebarProps) {
                   {isOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
                 </button>
                 {isOpen && (
-                  <div className="ml-3 mt-0.5 space-y-0.5 border-l border-white/15 pl-2">
+                  <div className="ml-3 mt-0.5 space-y-0.5 border-l border-white/25 pl-2">
                     {entry.items.map((item) => (
                       <button
                         type="button"
