@@ -39,6 +39,15 @@ test.describe('Cliente — perfil e navegação', () => {
     await expectPageHeading(page, 'Meus Chamados');
     await page.getByRole('button', { name: 'Abrir Chamado' }).click();
     await expect(page.getByRole('heading', { name: 'Abrir Chamado' })).toBeVisible();
+
+    const clienteInput = page.locator('#chamado-cliente-readonly');
+    await expect(clienteInput).toBeVisible();
+    await expect(clienteInput).not.toHaveValue('—', { timeout: 15_000 });
+    await expect(clienteInput).not.toHaveValue('');
+
+    await expect(page.getByText('Carregando frota...')).toBeHidden({ timeout: 15_000 });
+
+    await expect(page.locator('option', { hasText: /CT-/ })).toHaveCount(1);
   });
 
   test('Meu Contrato — listagem ou aviso vazio', async ({ page }) => {

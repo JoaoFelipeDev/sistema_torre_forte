@@ -48,6 +48,8 @@ export default function ServiceOrdersPage() {
   const [filteredContracts, setFilteredContracts] = useState<Contract[]>([]);
   const [filteredVehicles, setFilteredVehicles] = useState<Vehicle[]>([]);
   const [filteredVessels, setFilteredVessels] = useState<Vessel[]>([]);
+  const [linkedClientName, setLinkedClientName] = useState('');
+  const [fleetLoading, setFleetLoading] = useState(false);
   const [forwardCredenciadoIds, setForwardCredenciadoIds] = useState<string[]>([]);
   const [forwarding, setForwarding] = useState(false);
   const [clientLocation, setClientLocation] = useState<GeoPoint | null>(null);
@@ -61,7 +63,22 @@ export default function ServiceOrdersPage() {
     diagnosis: '', status: 'aberta', priority: 'normal', notes: '',
   });
 
-  useEffect(() => { loadData(); }, []);
+  useEffect(() => {
+    if (!profile) return;
+    void loadData();
+  }, [profile?.id, profile?.role, profile?.client_id]);
+
+  useEffect(() => {
+    if (!form.client_id) {
+      setFilteredContracts([]);
+      setFilteredVehicles([]);
+      setFilteredVessels([]);
+      return;
+    }
+    setFilteredContracts(contracts.filter((c) => c.client_id === form.client_id));
+    setFilteredVehicles(vehicles.filter((v) => v.client_id === form.client_id));
+    setFilteredVessels(vessels.filter((v) => v.client_id === form.client_id));
+  }, [form.client_id, contracts, vehicles, vessels]);
 
   useEffect(() => {
     if (!loading && profile) {
@@ -76,18 +93,38 @@ export default function ServiceOrdersPage() {
     }
   }, [loading, profile?.role]);
 
+  async function loadFleetForClient(clientId: string) {
+    const [{ data: ct }, { data: v }, { data: ve }, { data: cl }] = await Promise.all([
+      supabase.from('contracts').select('id, contract_number, client_id').eq('client_id', clientId).eq('status', 'ativo'),
+      supabase.from('vehicles').select('id, plate, brand, model, client_id').eq('client_id', clientId).eq('status', 'ativo'),
+      supabase.from('vessels').select('id, name, client_id').eq('client_id', clientId).eq('status', 'ativo'),
+      supabase.from('clients').select('id, razao_social').eq('id', clientId).maybeSingle(),
+    ]);
+    setFilteredContracts((ct ?? []) as Contract[]);
+    setFilteredVehicles((v ?? []) as Vehicle[]);
+    setFilteredVessels((ve ?? []) as Vessel[]);
+    if (cl?.razao_social) setLinkedClientName(cl.razao_social);
+    return { contracts: (ct ?? []) as Contract[], vehicles: (v ?? []) as Vehicle[], vessels: (ve ?? []) as Vessel[] };
+  }
+
   async function loadData() {
     setLoading(true);
+    const isClienteUser = profile?.role === 'cliente';
+    const ownClientId = isClienteUser ? profile?.client_id : undefined;
     const [os, cl, ct, v, ve, cr] = await Promise.all([
       supabase.from('service_orders').select('*, clients(razao_social), credenciados(razao_social), vehicles(plate, brand, model), vessels(name)').order('created_at', { ascending: false }),
-      supabase.from('clients').select('id, razao_social').eq('status', 'ativo').order('razao_social'),
+      ownClientId
+        ? supabase.from('clients').select('id, razao_social').eq('id', ownClientId)
+        : supabase.from('clients').select('id, razao_social').eq('status', 'ativo').order('razao_social'),
       supabase.from('contracts').select('id, contract_number, client_id').eq('status', 'ativo'),
-      supabase.from('vehicles').select('id, plate, brand, model, client_id'),
-      supabase.from('vessels').select('id, name, client_id'),
+      supabase.from('vehicles').select('id, plate, brand, model, client_id').eq('status', 'ativo'),
+      supabase.from('vessels').select('id, name, client_id').eq('status', 'ativo'),
       supabase.from('credenciados').select('id, razao_social, city, state, latitude, longitude').eq('status', 'ativo').order('razao_social'),
     ]);
     setOrders(os.data as OSWithRels[] ?? []);
-    setClients(cl.data as ClientSummary[] ?? []);
+    const clientRows = (cl.data as ClientSummary[] ?? []);
+    setClients(clientRows);
+    if (ownClientId && clientRows[0]?.razao_social) setLinkedClientName(clientRows[0].razao_social);
     setContracts(ct.data as Contract[] ?? []);
     setVehicles(v.data as Vehicle[] ?? []);
     setVessels(ve.data as Vessel[] ?? []);
@@ -119,17 +156,14 @@ export default function ServiceOrdersPage() {
       priority: 'normal',
       notes: '',
     });
-    const clientId = draft.client_id;
-    const [{ data: ct }, { data: v }, { data: ve }] = await Promise.all([
-      supabase.from('contracts').select('id, contract_number, client_id').eq('client_id', clientId).eq('status', 'ativo'),
-      supabase.from('vehicles').select('id, plate, brand, model, client_id').eq('client_id', clientId),
-      supabase.from('vessels').select('id, name, client_id').eq('client_id', clientId),
-    ]);
-    setFilteredContracts((ct ?? []) as Contract[]);
-    setFilteredVehicles((v ?? []) as Vehicle[]);
-    setFilteredVessels((ve ?? []) as Vessel[]);
     setError('');
     setModalOpen(true);
+    setFleetLoading(true);
+    try {
+      await loadFleetForClient(draft.client_id);
+    } finally {
+      setFleetLoading(false);
+    }
   }
 
   async function openCreate() {
@@ -141,22 +175,16 @@ export default function ServiceOrdersPage() {
       credenciado_id: '', maintenance_type: 'corretiva', title: '', description: '',
       diagnosis: '', status: 'aberta', priority: 'normal', notes: '',
     });
-    if (clientId) {
-      const [{ data: ct }, { data: v }, { data: ve }] = await Promise.all([
-        supabase.from('contracts').select('id, contract_number, client_id').eq('client_id', clientId).eq('status', 'ativo'),
-        supabase.from('vehicles').select('id, plate, brand, model, client_id').eq('client_id', clientId),
-        supabase.from('vessels').select('id, name, client_id').eq('client_id', clientId),
-      ]);
-      setFilteredContracts((ct ?? []) as Contract[]);
-      setFilteredVehicles((v ?? []) as Vehicle[]);
-      setFilteredVessels((ve ?? []) as Vessel[]);
-    } else {
-      setFilteredContracts([]);
-      setFilteredVehicles([]);
-      setFilteredVessels([]);
-    }
     setError('');
     setModalOpen(true);
+    if (clientId) {
+      setFleetLoading(true);
+      try {
+        await loadFleetForClient(clientId);
+      } finally {
+        setFleetLoading(false);
+      }
+    }
   }
 
   function openEdit(os: OSWithRels) {
@@ -393,7 +421,9 @@ export default function ServiceOrdersPage() {
   const isGestor = profile?.role === 'gestor';
   const isCliente = profile?.role === 'cliente';
   const canCreate = isGestor || isCliente;
-  const clientName = clients.find((c) => c.id === profile?.client_id)?.razao_social;
+  const clientName = profile?.client_id
+    ? (clients.find((c) => c.id === profile.client_id)?.razao_social ?? linkedClientName)
+    : undefined;
 
   const exportColumns: ExportColumn[] = [
     { key: 'os_number', label: 'OS' },
@@ -486,9 +516,9 @@ export default function ServiceOrdersPage() {
               ) : (
                 filtered.map((o) => (
                   <tr key={o.id} className="table-row-hover">
-                    <td className="px-5 py-3 font-mono text-xs text-cyan-300 font-semibold">{o.os_number}</td>
-                    <td className="px-5 py-3 font-medium text-fog-100 max-w-xs truncate">{o.title}</td>
-                    <td className="px-5 py-3 text-steel-400">{o.clients?.razao_social ?? '-'}</td>
+                    <td className="px-5 py-3 font-mono text-xs text-brass-500 font-semibold">{o.os_number}</td>
+                    <td className="px-5 py-3 font-medium text-ink max-w-xs truncate">{o.title}</td>
+                    <td className="px-5 py-3 text-ink-muted">{o.clients?.razao_social ?? '-'}</td>
                     <td className="px-5 py-3">
                       <span className={`badge ${o.maintenance_type === 'preventiva' ? 'bg-chart-5/10 text-cyan-300' : 'bg-amber-500/10 text-amber-300'}`}>
                         {o.maintenance_type === 'preventiva' ? 'Preventiva' : 'Corretiva'}
@@ -497,8 +527,8 @@ export default function ServiceOrdersPage() {
                     <td className="px-5 py-3">
                       <span className={`badge ${OS_STATUS_COLORS[o.status] ?? 'bg-navy-800 text-steel-400'}`}>{OS_STATUS_LABELS[o.status]}</span>
                     </td>
-                    <td className="px-5 py-3 text-steel-400 text-xs">{formatDate(o.opened_at)}</td>
-                    <td className="px-5 py-3 text-right font-medium text-fog-200">
+                    <td className="px-5 py-3 text-ink-muted text-xs">{formatDate(o.opened_at)}</td>
+                    <td className="px-5 py-3 text-right font-medium text-ink">
                       {o.approved_value > 0 ? formatCurrency(o.approved_value) : '-'}
                     </td>
                     <td className="px-5 py-3">
@@ -527,8 +557,8 @@ export default function ServiceOrdersPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {isCliente ? (
               <div className="sm:col-span-2">
-                <label className="form-label">Cliente</label>
-                <input readOnly value={clientName ?? '—'} className="form-input bg-navy-800/50" />
+                <label className="form-label" htmlFor="chamado-cliente-readonly">Cliente</label>
+                <input id="chamado-cliente-readonly" readOnly value={clientName || '—'} className="form-input bg-canvas text-ink" />
               </div>
             ) : (
               <div>
@@ -541,10 +571,21 @@ export default function ServiceOrdersPage() {
             )}
             <div className={isCliente ? 'sm:col-span-2' : ''}>
               <label className="form-label">Contrato *</label>
-              <select value={form.contract_id} onChange={f('contract_id')} className="form-select" disabled={!form.client_id}>
-                <option value="">{!form.client_id ? 'Selecione o cliente primeiro...' : 'Selecione...'}</option>
+              <select value={form.contract_id} onChange={f('contract_id')} className="form-select" disabled={!form.client_id || fleetLoading}>
+                <option value="">
+                  {!form.client_id
+                    ? 'Selecione o cliente primeiro...'
+                    : fleetLoading
+                      ? 'Carregando contratos...'
+                      : filteredContracts.length === 0
+                        ? 'Nenhum contrato ativo'
+                        : 'Selecione...'}
+                </option>
                 {filteredContracts.map((c) => <option key={c.id} value={c.id}>{c.contract_number}</option>)}
               </select>
+              {form.client_id && !fleetLoading && filteredContracts.length === 0 && (
+                <p className="text-[11px] text-accent-orange mt-1">Não há contrato ativo vinculado. Peça ao gestor para regularizar antes de abrir o chamado.</p>
+              )}
             </div>
             <div className="sm:col-span-2">
               <label className="form-label">{isCliente ? 'Assunto do chamado *' : 'Título da OS *'}</label>
@@ -590,14 +631,16 @@ export default function ServiceOrdersPage() {
                     value={form.vehicle_id}
                     onChange={f('vehicle_id')}
                     className="form-select"
-                    disabled={!form.client_id}
+                    disabled={!form.client_id || fleetLoading}
                   >
                     <option value="">
                       {!form.client_id
                         ? 'Selecione o cliente primeiro...'
-                        : filteredVehicles.length === 0
-                          ? 'Nenhum veículo deste cliente'
-                          : 'Nenhum'}
+                        : fleetLoading
+                          ? 'Carregando frota...'
+                          : filteredVehicles.length === 0
+                            ? 'Nenhum veículo ativo deste cliente'
+                            : 'Selecione...'}
                     </option>
                     {filteredVehicles.map((v) => (
                       <option key={v.id} value={v.id}>{v.plate} - {v.brand} {v.model}</option>
@@ -611,14 +654,16 @@ export default function ServiceOrdersPage() {
                     value={form.vessel_id}
                     onChange={f('vessel_id')}
                     className="form-select"
-                    disabled={!form.client_id}
+                    disabled={!form.client_id || fleetLoading}
                   >
                     <option value="">
                       {!form.client_id
                         ? 'Selecione o cliente primeiro...'
-                        : filteredVessels.length === 0
-                          ? 'Nenhuma embarcação deste cliente'
-                          : 'Nenhuma'}
+                        : fleetLoading
+                          ? 'Carregando frota...'
+                          : filteredVessels.length === 0
+                            ? 'Nenhuma embarcação ativa deste cliente'
+                            : 'Selecione...'}
                     </option>
                     {filteredVessels.map((v) => (
                       <option key={v.id} value={v.id}>{v.name}</option>
