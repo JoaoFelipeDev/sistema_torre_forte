@@ -120,22 +120,24 @@ export default function Sidebar({ activeModule, onNavigate }: SidebarProps) {
     : 'bg-accent-purple';
 
   return (
-    <div className="theme-dark w-64 bg-navy-950 flex flex-col h-full flex-shrink-0 border-r border-steel-600/20">
-      <div className="px-5 py-5 border-b border-steel-600/20">
+    <aside className="theme-sidebar w-64 h-full flex-shrink-0 flex flex-col bg-sidebar border-r border-white/10">
+      <div className="px-5 py-5 border-b border-white/10">
         <div className="flex items-center gap-3">
-          <img
-            src="/logo-torre-forte.jpeg"
-            alt="Torre Forte"
-            className="w-10 h-10 rounded-xl object-cover flex-shrink-0 border border-steel-600/30"
-          />
+          <div className="w-10 h-10 rounded-xl overflow-hidden flex-shrink-0 bg-sidebar">
+            <img
+              src="/logo-torre-forte.jpeg"
+              alt="Torre Forte"
+              className="w-full h-full object-cover sidebar-logo-img"
+            />
+          </div>
           <div>
-            <p className="text-fog-100 font-display font-semibold text-sm leading-tight">Torre Forte</p>
-            <p className="text-steel-600 text-xs leading-tight">Gestão de Frotas</p>
+            <p className="text-white font-display font-semibold text-sm leading-tight">Torre Forte</p>
+            <p className="text-white/65 text-xs leading-tight">Gestão de Frotas</p>
           </div>
         </div>
       </div>
 
-      <div className="px-4 py-3 border-b border-steel-600/20">
+      <div className="px-4 py-3 border-b border-white/10">
         <div className="flex items-center gap-3">
           <div className={`w-8 h-8 ${roleColor} rounded-full flex items-center justify-center flex-shrink-0`}>
             <span className="text-white text-xs font-semibold">
@@ -143,13 +145,13 @@ export default function Sidebar({ activeModule, onNavigate }: SidebarProps) {
             </span>
           </div>
           <div className="min-w-0">
-            <p className="text-fog-100 text-xs font-medium truncate">{profile?.full_name ?? 'Usuário'}</p>
-            <p className="text-steel-600 text-xs">{roleLabel}</p>
+            <p className="text-white text-xs font-medium truncate">{profile?.full_name ?? 'Usuário'}</p>
+            <p className="text-white/65 text-xs">{roleLabel}</p>
           </div>
         </div>
       </div>
 
-      <nav className="flex-1 px-3 py-4 space-y-0.5 overflow-y-auto scrollbar-hide">
+      <nav className="flex-1 px-3 py-4 space-y-0.5 overflow-y-auto scrollbar-hide bg-sidebar">
         {navEntries.map((entry) => {
           if (isGroup(entry)) {
             const isOpen = expanded[entry.id] ?? true;
@@ -170,7 +172,7 @@ export default function Sidebar({ activeModule, onNavigate }: SidebarProps) {
                   {isOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
                 </button>
                 {isOpen && (
-                  <div className="ml-3 mt-0.5 space-y-0.5 border-l border-steel-600/20 pl-2">
+                  <div className="ml-3 mt-0.5 space-y-0.5 border-l border-white/15 pl-2">
                     {entry.items.map((item) => (
                       <button
                         type="button"
@@ -206,12 +208,12 @@ export default function Sidebar({ activeModule, onNavigate }: SidebarProps) {
         })}
       </nav>
 
-      <div className="px-3 py-4 border-t border-steel-600/20">
+      <div className="px-3 py-4 border-t border-white/10 bg-sidebar">
         <button type="button" onClick={signOut} className="sidebar-item sidebar-item-inactive w-full text-left">
           <LogOut size={18} />
           <span>Sair</span>
         </button>
       </div>
-    </div>
+    </aside>
   );
 }

@@ -17,7 +17,7 @@
   --tf-shadow-panel: 0 1px 3px rgb(0 0 0 / 0.06), 0 8px 24px rgb(0 0 0 / 0.06);
 }
 
-/* ── Dark shell: sidebar + páginas institucionais/login ── */
+/* ── Dark shell: páginas institucionais/login ── */
 .theme-dark {
   --tf-navy-950: 11 13 17;
   --tf-navy-900: 22 24 29;
@@ -30,6 +30,27 @@
   --tf-surface: 27 30 35;
   --tf-surface-raised: 35 39 44;
   --tf-shadow-panel: 0 4px 24px rgb(0 0 0 / 0.35);
+}
+
+/* ── Menu lateral: cinza da marca (#60696C) no lugar do preto ── */
+.theme-sidebar {
+  --tf-navy-950: 96 105 108;   /* #60696C */
+  --tf-navy-900: 96 105 108;
+  --tf-navy-800: 120 129 132;  /* hover um pouco mais claro */
+  --tf-fog-100: 255 255 255;
+  --tf-fog-200: 236 239 240;
+  --tf-steel-600: 200 205 207;
+  --tf-steel-500: 210 214 216;
+  --tf-steel-400: 220 224 226;
+  --tf-surface: 96 105 108;
+  --tf-surface-raised: 120 129 132;
+  --tf-shadow-panel: none;
+  background-color: #60696C;
+}
+
+/* Remove o preto da logo JPEG — fundo preto vira o cinza do menu */
+.theme-sidebar .sidebar-logo-img {
+  mix-blend-mode: lighten;
 }
 
 @layer base {
@@ -55,10 +76,10 @@
     @apply flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-150 cursor-pointer;
   }
   .sidebar-item-active {
-    @apply bg-brass-500/15 text-brass-500 border border-brass-500/40;
+    @apply bg-brass-500/25 text-brass-300 border border-brass-500/55;
   }
   .sidebar-item-inactive {
-    @apply text-steel-400 hover:bg-navy-800/80 hover:text-fog-100;
+    @apply text-white/75 hover:bg-white/10 hover:text-white;
   }
   .card {
     @apply panel;
