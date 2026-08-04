@@ -414,8 +414,8 @@ export default function GestorDashboard() {
       )}
 
       {/* Charts grid */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
-        <motion.div {...panelMotion} className="xl:col-span-7 dashboard-panel">
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 min-w-0">
+        <motion.div {...panelMotion} className="xl:col-span-7 dashboard-panel min-w-0">
           <div className="flex items-center justify-between mb-4">
             <h3 className="text-xs font-display font-semibold text-fog-100 uppercase tracking-wider">Evolução Mensal de OS</h3>
             <div className="flex gap-3 text-[10px] text-steel-400">
@@ -512,18 +512,18 @@ export default function GestorDashboard() {
           </div>
         </motion.div>
 
-        <motion.div {...panelMotion} transition={{ delay: 0.16 }} className="xl:col-span-8 dashboard-panel">
+        <motion.div {...panelMotion} transition={{ delay: 0.16 }} className="xl:col-span-7 dashboard-panel min-w-0">
           <h3 className="text-xs font-display font-semibold text-fog-100 uppercase tracking-wider mb-4">Volume por Credenciado</h3>
           <CredenciadoBarChart data={credenciadoBars} />
         </motion.div>
 
-        <motion.div {...panelMotion} transition={{ delay: 0.18 }} className="xl:col-span-4 dashboard-panel space-y-4">
-          <div className="flex items-center justify-between">
+        <motion.div {...panelMotion} transition={{ delay: 0.18 }} className="xl:col-span-5 dashboard-panel space-y-4 min-w-0 overflow-hidden">
+          <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
             <h3 className="text-xs font-display font-semibold text-fog-100 uppercase tracking-wider flex items-center gap-2">
-              <DollarSign size={14} className="text-brass-500" />
+              <DollarSign size={14} className="text-brass-500 shrink-0" />
               Funil Financeiro
             </h3>
-            <div className="flex items-center bg-navy-800 rounded-lg p-0.5 gap-0.5 border border-steel-600/20">
+            <div className="flex items-center bg-navy-800 rounded-lg p-0.5 gap-0.5 border border-steel-600/20 shrink-0">
               <button
                 onClick={() => { setViewMode('global'); setSelectedContract(null); }}
                 className={`px-2 py-1 rounded text-[10px] font-medium transition-all ${viewMode === 'global' ? 'bg-brass-500 text-white' : 'text-steel-400'}`}
