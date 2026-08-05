@@ -29,6 +29,42 @@ test.describe('Contratos — Empenhos', () => {
     await expect(modal.getByText('Anexar PDF do Contrato')).toBeVisible();
   });
 
+  test('lista de empenhos tem contraste legível no tema claro', async ({ page }) => {
+    await openFirstContractDetail(page);
+    const modal = page.locator('.fixed.inset-0').filter({ has: page.getByRole('heading', { name: /Contrato / }) });
+    await modal.getByRole('button', { name: 'Empenhos', exact: true }).click();
+
+    await expect(modal.getByText(/Total em NEs cadastradas/i)).toBeVisible();
+    const noteNumber = modal.getByTestId('empenho-note-number').first();
+    const empty = modal.getByText('Nenhuma nota de empenho cadastrada');
+    if (await empty.isVisible().catch(() => false)) {
+      test.skip(true, 'Contrato sem NEs — cadastre uma NE para validar contraste.');
+    }
+
+    await expect(noteNumber).toBeVisible();
+    const luminance = await noteNumber.evaluate((el) => {
+      const c = getComputedStyle(el).color;
+      const m = c.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
+      if (!m) return 255;
+      const r = Number(m[1]);
+      const g = Number(m[2]);
+      const b = Number(m[3]);
+      return 0.299 * r + 0.587 * g + 0.114 * b;
+    });
+    // Cores claras (cyan/amber-300) ficam ~200+; texto legível no fundo branco deve ser mais escuro.
+    expect(luminance).toBeLessThan(170);
+
+    const value = modal.getByTestId('empenho-note-value').first();
+    await expect(value).toBeVisible();
+    const valueLuminance = await value.evaluate((el) => {
+      const c = getComputedStyle(el).color;
+      const m = c.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
+      if (!m) return 255;
+      return 0.299 * Number(m[1]) + 0.587 * Number(m[2]) + 0.114 * Number(m[3]);
+    });
+    expect(valueLuminance).toBeLessThan(190);
+  });
+
   test('cadastro de NE incrementa empenhado', async ({ page }) => {
     await openFirstContractDetail(page);
     const modal = page.locator('.fixed.inset-0').filter({ has: page.getByRole('heading', { name: /Contrato / }) });

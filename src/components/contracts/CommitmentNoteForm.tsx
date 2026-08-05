@@ -132,7 +132,7 @@ export default function CommitmentNoteForm({ contract, onSaved, onCancel }: Comm
     <div className="space-y-5">
       {/* Cabeçalho */}
       <section className="card p-4">
-        <h3 className="text-sm font-semibold text-fog-100 mb-3">Cabeçalho</h3>
+        <h3 className="text-sm font-semibold text-ink mb-3">Cabeçalho</h3>
         <div className="grid grid-cols-3 gap-3">
           <div>
             <label className="form-label">Ano *</label>
@@ -151,7 +151,7 @@ export default function CommitmentNoteForm({ contract, onSaved, onCancel }: Comm
 
       {/* Dados da NE */}
       <section className="card p-4">
-        <h3 className="text-sm font-semibold text-fog-100 mb-3">Dados da NE</h3>
+        <h3 className="text-sm font-semibold text-ink mb-3">Dados da NE</h3>
         <div className="grid grid-cols-2 gap-3">
           <div>
             <label className="form-label">Cliente *</label>
@@ -190,7 +190,7 @@ export default function CommitmentNoteForm({ contract, onSaved, onCancel }: Comm
 
       {/* Célula Orçamentária */}
       <section className="card p-4">
-        <h3 className="text-sm font-semibold text-fog-100 mb-3">Célula Orçamentária</h3>
+        <h3 className="text-sm font-semibold text-ink mb-3">Célula Orçamentária</h3>
         <div className="grid grid-cols-3 gap-3">
           <div>
             <label className="form-label">PTRES</label>
@@ -217,7 +217,7 @@ export default function CommitmentNoteForm({ contract, onSaved, onCancel }: Comm
 
       {/* Itens da NE */}
       <section className="card p-4">
-        <h3 className="text-sm font-semibold text-fog-100 mb-3">Itens da NE</h3>
+        <h3 className="text-sm font-semibold text-ink mb-3">Itens da NE</h3>
         <div className="hidden sm:grid grid-cols-12 gap-2 text-[10px] uppercase tracking-wide text-steel-400 font-semibold mb-2 px-1">
           <span className="col-span-5">Descrição</span>
           <span className="col-span-2">Quantidade</span>
@@ -272,14 +272,14 @@ export default function CommitmentNoteForm({ contract, onSaved, onCancel }: Comm
         <div className="flex justify-end mt-4 pt-3 border-t border-steel-600/20">
           <div className="text-right">
             <p className="text-xs text-steel-400">Total Geral</p>
-            <p className="text-xl font-bold text-fog-100">{formatCurrency(totalGeral)}</p>
+            <p className="text-xl font-bold text-ink">{formatCurrency(totalGeral)}</p>
           </div>
         </div>
       </section>
 
       {/* Informações Adicionais */}
       <section className="card p-4">
-        <h3 className="text-sm font-semibold text-fog-100 mb-3">Informações Adicionais</h3>
+        <h3 className="text-sm font-semibold text-ink mb-3">Informações Adicionais</h3>
         <div className="space-y-3">
           <div>
             <label className="form-label">Local de Entrega</label>

@@ -183,7 +183,7 @@ export default function ContractDetailModal({
         {display.block_overdraft !== false ? (
           <span className="text-xs text-steel-500">Estouro de saldo bloqueado na aprovação</span>
         ) : (
-          <span className="text-xs text-amber-300/90">Estouro de saldo permitido (somente alerta)</span>
+          <span className="text-xs text-amber-700">Estouro de saldo permitido (somente alerta)</span>
         )}
       </div>
 

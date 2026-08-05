@@ -27,7 +27,7 @@ export default function PdfUploadField({
       {existingPath && !file && (
         <div className="flex items-center gap-2 mb-2 p-2 fin-tile fin-tile-info rounded-lg">
           <FileText size={16} className="text-brass-500 flex-shrink-0" />
-          <span className="text-sm text-cyan-300 flex-1 truncate">PDF anexado</span>
+          <span className="text-sm text-brass-500 flex-1 truncate">PDF anexado</span>
           {onViewExisting && (
             <button type="button" onClick={onViewExisting} className="text-xs text-brass-500 hover:underline">
               Visualizar

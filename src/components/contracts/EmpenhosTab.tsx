@@ -51,8 +51,11 @@ export default function EmpenhosTab({ contract, canEdit, onCommittedChange }: Em
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <div>
-          <p className="text-sm text-steel-400">
-            Total em NEs cadastradas: <span className="font-semibold text-amber-300">{formatCurrency(totalEmpenhos)}</span>
+          <p className="text-sm text-ink-muted">
+            Total em NEs cadastradas:{' '}
+            <span className="font-semibold text-accent-orange" data-testid="empenhos-total">
+              {formatCurrency(totalEmpenhos)}
+            </span>
           </p>
           <p className="text-xs text-steel-500 mt-0.5">
             Valores somam no empenhado (item laranja) do contrato
@@ -76,22 +79,26 @@ export default function EmpenhosTab({ contract, canEdit, onCommittedChange }: Em
       ) : (
         <div className="space-y-2">
           {notes.map((note) => (
-            <div key={note.id} className="card p-4">
+            <div key={note.id} className="card p-4" data-testid="empenho-note-card">
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <div className="flex items-center gap-2 mb-1">
-                    <span className="font-mono text-sm font-semibold text-cyan-300">{note.number}</span>
-                    <span className="badge bg-amber-500/10 text-amber-300">{note.type}</span>
-                    <span className="text-xs text-steel-500">{note.year}</span>
+                    <span className="font-mono text-sm font-semibold text-brass-500" data-testid="empenho-note-number">
+                      {note.number}
+                    </span>
+                    <span className="badge bg-amber-500/15 text-amber-700">{note.type}</span>
+                    <span className="text-xs text-ink-muted">{note.year}</span>
                   </div>
-                  <p className="text-xs text-steel-400">
+                  <p className="text-xs text-ink-muted">
                     Emissão: {formatDate(note.issue_date)}
                     {note.validity_date && ` · Validade: ${formatDate(note.validity_date)}`}
                   </p>
-                  {note.favorecido && <p className="text-xs text-steel-400 mt-1">Favorecido: {note.favorecido}</p>}
+                  {note.favorecido && <p className="text-xs text-ink-muted mt-1">Favorecido: {note.favorecido}</p>}
                 </div>
                 <div className="text-right flex-shrink-0">
-                  <p className="text-lg font-bold text-amber-300">{formatCurrency(note.total_value)}</p>
+                  <p className="text-lg font-bold text-accent-orange" data-testid="empenho-note-value">
+                    {formatCurrency(note.total_value)}
+                  </p>
                   {note.pdf_url && (
                     <button
                       type="button"
@@ -105,18 +112,20 @@ export default function EmpenhosTab({ contract, canEdit, onCommittedChange }: Em
               </div>
               {note.commitment_note_items && note.commitment_note_items.length > 0 && (
                 <div className="mt-3 pt-3 border-t border-steel-600/20">
-                  <p className="text-[10px] uppercase tracking-wide text-steel-500 font-semibold mb-2">
+                  <p className="text-[10px] uppercase tracking-wide text-ink-muted font-semibold mb-2">
                     {note.commitment_note_items.length} item(ns)
                   </p>
-                  <ul className="text-xs text-steel-400 space-y-1">
+                  <ul className="text-xs text-ink space-y-1">
                     {note.commitment_note_items.slice(0, 3).map((item) => (
-                      <li key={item.id} className="flex justify-between">
-                        <span className="truncate mr-2">{item.description}</span>
-                        <span className="font-medium flex-shrink-0">{formatCurrency(item.total_price ?? item.quantity * item.unit_price)}</span>
+                      <li key={item.id} className="flex justify-between gap-2">
+                        <span className="truncate">{item.description}</span>
+                        <span className="font-medium text-ink-muted flex-shrink-0">
+                          {formatCurrency(item.total_price ?? item.quantity * item.unit_price)}
+                        </span>
                       </li>
                     ))}
                     {note.commitment_note_items.length > 3 && (
-                      <li className="text-steel-500">+ {note.commitment_note_items.length - 3} itens...</li>
+                      <li className="text-ink-muted">+ {note.commitment_note_items.length - 3} itens...</li>
                     )}
                   </ul>
                 </div>

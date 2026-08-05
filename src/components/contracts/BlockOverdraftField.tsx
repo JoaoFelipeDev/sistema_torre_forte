@@ -23,7 +23,7 @@ export default function BlockOverdraftField({
         className="mt-0.5 w-4 h-4 rounded border-steel-600/30 text-brass-500 focus:ring-brass-500 disabled:opacity-50"
       />
       <div>
-        <label htmlFor={id} className={`text-sm font-medium ${disabled ? 'text-steel-400' : 'text-fog-100'}`}>
+        <label htmlFor={id} className={`text-sm font-medium ${disabled ? 'text-ink-muted' : 'text-ink'}`}>
           Bloquear estouro de saldo
         </label>
         <p className="text-xs text-steel-500 mt-0.5">
@@ -38,7 +38,7 @@ export default function BlockOverdraftField({
 export function BlockOverdraftBadge({ blockOverdraft }: { blockOverdraft?: boolean }) {
   if (blockOverdraft !== false) return null;
   return (
-    <span className="badge bg-amber-500/10 text-amber-300" title="Aprovações podem exceder o saldo contratual">
+    <span className="badge bg-amber-500/15 text-amber-700" title="Aprovações podem exceder o saldo contratual">
       Estouro permitido
     </span>
   );
