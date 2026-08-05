@@ -1,14 +1,9 @@
 import { ArrowRight, Mail, MapPin, Phone } from 'lucide-react';
 import { Logo } from './Logo';
+import { FOOTER_SOLUTIONS, NAV_LINKS } from './content';
 
-const nav = [
-  { label: 'Início', href: '#inicio' },
-  { label: 'Soluções', href: '#solucoes' },
-  { label: 'Resultados', href: '#resultados' },
-  { label: 'Quem somos', href: '#quem-somos' },
-  { label: 'Contato', href: '#contato' },
-];
-const sols = ['Rastreamento', 'Abastecimento', 'Manutenção', 'Motoristas', 'Financeiro', 'Relatórios'];
+const nav = NAV_LINKS;
+const sols = FOOTER_SOLUTIONS;
 
 export function SiteFooter() {
   return (
@@ -16,8 +11,8 @@ export function SiteFooter() {
       <div className="mx-auto grid max-w-[1180px] gap-12 px-6 py-16 lg:grid-cols-[1.2fr_.7fr_.7fr_1fr_1.1fr]">
         <div>
           <Logo tone="light" className="h-16" />
-          <p className="mt-5 max-w-[24ch] text-sm text-inst-ink-fg/55">
-            Tecnologia e inteligência para mover o que importa.
+          <p className="mt-5 max-w-[28ch] text-sm text-inst-ink-fg/55">
+            Sistema de gestão de manutenção de frotas e embarcações — com controle financeiro contratual e rede credenciada.
           </p>
         </div>
 

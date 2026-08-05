@@ -1,13 +1,7 @@
 import { motion } from 'motion/react';
-import { CalendarCheck, Crosshair, ShieldCheck, BarChart3, ClipboardList } from 'lucide-react';
+import { CalendarCheck } from 'lucide-react';
 import heroImage from '../../assets/institutional/hero-fleet.jpg';
-
-const pillars = [
-  { icon: Crosshair, title: 'Monitore', text: 'Acompanhe sua frota em tempo real de onde estiver.' },
-  { icon: ShieldCheck, title: 'Proteja', text: 'Mais segurança para motoristas, cargas e veículos.' },
-  { icon: BarChart3, title: 'Otimize', text: 'Reduza custos e aumente a produtividade da operação.' },
-  { icon: ClipboardList, title: 'Gerencie', text: 'Relatórios completos e dados para melhores decisões.' },
-];
+import { HERO, PILLARS } from './content';
 
 export function Hero({ onEnter }: { onEnter: () => void }) {
   return (
@@ -15,7 +9,7 @@ export function Hero({ onEnter }: { onEnter: () => void }) {
       <div className="pointer-events-none absolute inset-y-0 right-0 w-full lg:w-[62%]">
         <img
           src={heroImage}
-          alt="Caminhão, automóvel, iate e jet ski gerenciados pela plataforma Torre Forte"
+          alt="Frota terrestre e náutica gerenciada pela plataforma Torre Forte"
           width={1600}
           height={1104}
           className="h-full w-full object-cover object-left"
@@ -31,11 +25,11 @@ export function Hero({ onEnter }: { onEnter: () => void }) {
           transition={{ duration: 0.6, delay: 0.1 }}
           className="eyebrow text-inst-primary"
         >
-          Gestão de frota · desde 2014
+          {HERO.eyebrow}
         </motion.p>
 
         <h1 className="mt-5 max-w-[16ch] font-archivo text-[13vw] font-extrabold uppercase leading-[0.92] sm:text-6xl lg:text-7xl">
-          {['Controle total.', 'Gestão inteligente.'].map((line, i) => (
+          {HERO.lines.map((line, i) => (
             <span key={line} className="block overflow-hidden">
               <motion.span
                 initial={{ y: '110%' }}
@@ -55,8 +49,7 @@ export function Hero({ onEnter }: { onEnter: () => void }) {
           transition={{ duration: 0.7, delay: 0.45 }}
           className="mt-6 max-w-md text-[17px] leading-relaxed text-inst-muted-fg"
         >
-          Tecnologia completa para gerenciar sua frota com segurança, eficiência e economia.
-          Informações em tempo real para decisões mais assertivas.
+          {HERO.copy}
         </motion.p>
 
         <motion.div
@@ -89,7 +82,7 @@ export function Hero({ onEnter }: { onEnter: () => void }) {
           transition={{ duration: 0.8, delay: 0.65, ease: [0.16, 1, 0.3, 1] }}
           className="grid grid-cols-1 bg-inst-ink text-inst-ink-fg sm:grid-cols-2 lg:grid-cols-4"
         >
-          {pillars.map(({ icon: Icon, title, text }, i) => (
+          {PILLARS.map(({ icon: Icon, title, text }, i) => (
             <div
               key={title}
               className={`group px-8 py-9 transition-colors duration-300 hover:bg-inst-ink-soft ${

@@ -1,13 +1,7 @@
 import { CalendarCheck, CheckCircle2 } from 'lucide-react';
 import dashboard from '../../assets/institutional/dashboard-mockup.png';
 import { Reveal } from './Reveal';
-
-const perks = [
-  'Implantação rápida e segura',
-  'Suporte especializado',
-  'Tecnologia 100% nacional',
-  'Soluções personalizadas para seu negócio',
-];
+import { CLOSING_PERKS } from './content';
 
 export function ClosingCta({ onEnter }: { onEnter: () => void }) {
   return (
@@ -16,11 +10,11 @@ export function ClosingCta({ onEnter }: { onEnter: () => void }) {
         <div className="grid items-center gap-10 bg-inst-muted px-8 py-12 lg:grid-cols-3 lg:px-12">
           <div id="quem-somos">
             <h2 className="font-archivo text-3xl font-extrabold uppercase leading-[1.08] text-inst-fg">
-              Pronto para levar sua gestão de frota <span className="text-inst-primary">a outro nível?</span>
+              Menos planilhas. <span className="text-inst-primary">Mais controle.</span>
             </h2>
             <p className="mt-5 text-sm leading-relaxed text-inst-muted-fg">
-              Fale com um de nossos especialistas e descubra como a Torre Forte pode transformar
-              seus resultados.
+              Transparência total do contrato, rede credenciada integrada e histórico completo de
+              cada ativo — em uma única plataforma.
             </p>
           </div>
           <img
@@ -33,7 +27,7 @@ export function ClosingCta({ onEnter }: { onEnter: () => void }) {
           />
           <div>
             <ul className="space-y-4">
-              {perks.map((p) => (
+              {CLOSING_PERKS.map((p) => (
                 <li key={p} className="flex items-start gap-3 text-sm text-inst-fg">
                   <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-inst-primary" strokeWidth={1.6} />
                   {p}

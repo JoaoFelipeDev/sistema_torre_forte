@@ -2,14 +2,7 @@ import { motion } from 'motion/react';
 import { CalendarCheck, LogIn } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Logo } from './Logo';
-
-const links = [
-  { label: 'Início', href: '#inicio' },
-  { label: 'Soluções', href: '#solucoes' },
-  { label: 'Resultados', href: '#resultados' },
-  { label: 'Quem somos', href: '#quem-somos' },
-  { label: 'Contato', href: '#contato' },
-];
+import { NAV_LINKS } from './content';
 
 export function Nav({ onEnter }: { onEnter: () => void }) {
   const [scrolled, setScrolled] = useState(false);
@@ -35,7 +28,7 @@ export function Nav({ onEnter }: { onEnter: () => void }) {
           <Logo />
         </a>
         <nav className="hidden items-center gap-8 lg:flex">
-          {links.map((l) => (
+          {NAV_LINKS.map((l) => (
             <a
               key={l.href}
               href={l.href}
