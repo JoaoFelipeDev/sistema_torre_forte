@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Download, Edit2, Loader2, MapPin, Plus, Search, Send } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
-import { AssetType, ClientSummary, Contract, Credenciado, MaintenanceType, OsStatus, ServiceOrder, Vehicle, Vessel } from '../../types';
+import { AssetType, ClientSummary, Contract, Credenciado, MaintenanceType, OsAttachmentCategory, OsStatus, ServiceOrder, Vehicle, Vessel } from '../../types';
 import Modal from '../../components/Modal';
 import OsAttachmentsPanel from '../../components/service-orders/OsAttachmentsPanel';
 import ExportModal from '../../components/ExportModal';
@@ -11,6 +11,7 @@ import { formatDistanceKm, sortCredenciadosByProximity, type GeoPoint } from '..
 import { useAuth } from '../../contexts/AuthContext';
 import { consumeOpenChamadoRequest, consumeOpenPreventiveOsDraft, type PreventiveOsDraft } from '../../contexts/NavigationContext';
 import { useConfirm } from '../../components/ConfirmDialog';
+import { pickDefaultAssetId, pickDefaultAssetType } from '../../lib/os-attachments';
 import {
   ALL_OS_STATUSES,
   notifyChamadoAberto,
@@ -18,6 +19,8 @@ import {
   notifyOsEncaminhada,
   notifyOsStatusChange,
 } from '../../lib/os-workflow';
+
+const CLIENT_ATTACHMENT_CATEGORIES: OsAttachmentCategory[] = ['outro', 'diagnostico', 'execucao', 'finalizacao'];
 
 type OSWithRels = ServiceOrder & {
   clients?: ClientSummary;
@@ -69,16 +72,27 @@ export default function ServiceOrdersPage() {
   }, [profile?.id, profile?.role, profile?.client_id]);
 
   useEffect(() => {
-    if (!form.client_id) {
-      setFilteredContracts([]);
-      setFilteredVehicles([]);
-      setFilteredVessels([]);
-      return;
-    }
+    if (!form.client_id || modalOpen) return;
     setFilteredContracts(contracts.filter((c) => c.client_id === form.client_id));
     setFilteredVehicles(vehicles.filter((v) => v.client_id === form.client_id));
     setFilteredVessels(vessels.filter((v) => v.client_id === form.client_id));
-  }, [form.client_id, contracts, vehicles, vessels]);
+  }, [form.client_id, contracts, vehicles, vessels, modalOpen]);
+
+  function applyFleetDefaults(
+    fleet: { contracts: Contract[]; vehicles: Vehicle[]; vessels: Vessel[] },
+    base: Partial<typeof form> = {},
+  ) {
+    const assetType = pickDefaultAssetType(fleet.vehicles.length, fleet.vessels.length);
+    const assetIds = pickDefaultAssetId(assetType, fleet.vehicles, fleet.vessels);
+    setForm((prev) => ({
+      ...prev,
+      ...base,
+      asset_type: assetType,
+      contract_id: fleet.contracts.length === 1 ? fleet.contracts[0].id : (base.contract_id ?? prev.contract_id ?? ''),
+      vehicle_id: assetIds.vehicle_id,
+      vessel_id: assetIds.vessel_id,
+    }));
+  }
 
   useEffect(() => {
     if (!loading && profile) {
@@ -133,10 +147,16 @@ export default function ServiceOrdersPage() {
   }
 
   function handleClientChange(clientId: string) {
-    setForm((prev) => ({ ...prev, client_id: clientId, contract_id: '', vehicle_id: '', vessel_id: '' }));
-    setFilteredContracts(contracts.filter((c) => c.client_id === clientId));
-    setFilteredVehicles(vehicles.filter((v) => v.client_id === clientId));
-    setFilteredVessels(vessels.filter((v) => v.client_id === clientId));
+    const contractList = contracts.filter((c) => c.client_id === clientId);
+    const vehicleList = vehicles.filter((v) => v.client_id === clientId);
+    const vesselList = vessels.filter((v) => v.client_id === clientId);
+    setFilteredContracts(contractList);
+    setFilteredVehicles(vehicleList);
+    setFilteredVessels(vesselList);
+    applyFleetDefaults(
+      { contracts: contractList, vehicles: vehicleList, vessels: vesselList },
+      { client_id: clientId, contract_id: '', vehicle_id: '', vessel_id: '' },
+    );
   }
 
   async function openCreateWithDraft(draft: PreventiveOsDraft) {
@@ -180,7 +200,8 @@ export default function ServiceOrdersPage() {
     if (clientId) {
       setFleetLoading(true);
       try {
-        await loadFleetForClient(clientId);
+        const fleet = await loadFleetForClient(clientId);
+        applyFleetDefaults(fleet, { client_id: clientId });
       } finally {
         setFleetLoading(false);
       }
@@ -226,6 +247,14 @@ export default function ServiceOrdersPage() {
     if (!form.title.trim()) { setError('Título é obrigatório.'); return; }
     if (!form.client_id) { setError('Selecione o cliente.'); return; }
     if (!form.contract_id) { setError('Selecione o contrato.'); return; }
+    if (form.asset_type === 'veiculo' && !form.vehicle_id) {
+      setError(filteredVessels.length > 0 ? 'Selecione o veículo ou troque o tipo de ativo para Embarcação.' : 'Selecione o veículo.');
+      return;
+    }
+    if (form.asset_type === 'embarcacao' && !form.vessel_id) {
+      setError(filteredVehicles.length > 0 ? 'Selecione a embarcação ou troque o tipo de ativo para Veículo.' : 'Selecione a embarcação.');
+      return;
+    }
     if (isCliente && !form.description.trim()) { setError('Descreva o problema ou serviço solicitado.'); return; }
     setSaving(true);
     setError('');
@@ -258,7 +287,7 @@ export default function ServiceOrdersPage() {
       const { data: created, error: e } = await supabase
         .from('service_orders')
         .insert({ ...payload, created_by: user?.id })
-        .select('id, os_number, title, client_id, credenciado_id')
+        .select('*, clients(razao_social), credenciados(razao_social), vehicles(plate, brand, model), vessels(name)')
         .maybeSingle();
       if (e || !created) { setError('Erro ao criar chamado.'); setSaving(false); return; }
 
@@ -268,6 +297,15 @@ export default function ServiceOrdersPage() {
         const cred = credenciados.find((c) => c.id === payload.credenciado_id);
         await notifyOsEncaminhada(created, cred?.razao_social);
       }
+
+      setSaving(false);
+      setModalOpen(false);
+      await loadData();
+      if (isCliente) {
+        setSelectedOS(created as OSWithRels);
+        setDetailOpen(true);
+      }
+      return;
     }
 
     setSaving(false);
@@ -610,14 +648,18 @@ export default function ServiceOrdersPage() {
               <label className="form-label">Tipo de Ativo</label>
               <select
                 value={form.asset_type}
-                onChange={(e) => setForm((prev) => ({
-                  ...prev,
-                  asset_type: e.target.value,
-                  vehicle_id: '',
-                  vessel_id: '',
-                }))}
+                onChange={(e) => {
+                  const assetType = e.target.value as AssetType;
+                  const assetIds = pickDefaultAssetId(assetType, filteredVehicles, filteredVessels);
+                  setForm((prev) => ({
+                    ...prev,
+                    asset_type: assetType,
+                    vehicle_id: assetIds.vehicle_id,
+                    vessel_id: assetIds.vessel_id,
+                  }));
+                }}
                 className="form-select"
-                disabled={!form.client_id}
+                disabled={!form.client_id || fleetLoading}
               >
                 <option value="veiculo">Veículo</option>
                 <option value="embarcacao">Embarcação</option>
@@ -680,6 +722,16 @@ export default function ServiceOrdersPage() {
                   {' '}· {form.asset_type === 'veiculo' ? filteredVehicles.length : filteredVessels.length} ativo(s)
                 </p>
               )}
+              {form.client_id && !fleetLoading && form.asset_type === 'veiculo' && filteredVehicles.length === 0 && filteredVessels.length > 0 && (
+                <p className="text-[11px] text-accent-orange mt-1">
+                  Este cliente possui embarcações ativas. Troque o tipo de ativo para Embarcação.
+                </p>
+              )}
+              {form.client_id && !fleetLoading && form.asset_type === 'embarcacao' && filteredVessels.length === 0 && filteredVehicles.length > 0 && (
+                <p className="text-[11px] text-accent-orange mt-1">
+                  Este cliente possui veículos ativos. Troque o tipo de ativo para Veículo.
+                </p>
+              )}
             </div>
             {!isCliente && (
               <>
@@ -710,8 +762,8 @@ export default function ServiceOrdersPage() {
             )}
           </div>
           {isCliente && (
-            <p className="text-xs text-steel-600 bg-navy-800 rounded-lg px-3 py-2">
-              Após abrir o chamado, o gestor será notificado e encaminhará a solicitação ao credenciado responsável.
+            <p className="text-xs text-steel-600 bg-canvas rounded-lg px-3 py-2">
+              Após confirmar, você poderá anexar fotos do problema na tela de detalhes do chamado. O gestor será notificado em seguida.
             </p>
           )}
           {error && <p className="form-error">{error}</p>}
@@ -801,10 +853,19 @@ export default function ServiceOrdersPage() {
               </div>
             )}
 
+            {isCliente && selectedOS.status === 'aberta' && (
+              <p className="text-xs text-brass-500 bg-brass-500/10 border border-brass-500/20 rounded-lg px-3 py-2">
+                Você pode anexar fotos do problema abaixo para ajudar no diagnóstico.
+              </p>
+            )}
+
             <OsAttachmentsPanel
               serviceOrderId={selectedOS.id}
-              canUpload={isGestor}
+              canUpload={isGestor || isCliente}
               canDelete={isGestor}
+              defaultCategory={isCliente ? 'outro' : 'diagnostico'}
+              allowedCategories={isCliente ? CLIENT_ATTACHMENT_CATEGORIES : undefined}
+              emptyHint={isCliente ? ' Use o botão Adicionar para enviar fotos ou PDFs.' : undefined}
             />
 
             {isGestor && (

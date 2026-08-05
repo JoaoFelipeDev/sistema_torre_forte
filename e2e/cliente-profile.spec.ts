@@ -48,6 +48,15 @@ test.describe('Cliente — perfil e navegação', () => {
     await expect(page.getByText('Carregando frota...')).toBeHidden({ timeout: 15_000 });
 
     await expect(page.locator('option', { hasText: /CT-/ })).toHaveCount(1);
+    await expect(page.getByText(/anexar fotos do problema na tela de detalhes/i)).toBeVisible();
+  });
+
+  test('Chamados — detalhe permite anexar fotos', async ({ page }) => {
+    await navigateSidebar(page, 'Chamados');
+    await expectPageHeading(page, 'Meus Chamados');
+    await page.getByRole('button', { name: 'Ver' }).first().click();
+    await expect(page.getByTestId('os-attachments-panel')).toBeVisible();
+    await expect(page.getByTestId('os-attachment-upload')).toBeVisible();
   });
 
   test('Meu Contrato — listagem ou aviso vazio', async ({ page }) => {

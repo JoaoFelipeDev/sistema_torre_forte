@@ -3,8 +3,29 @@ import { supabase } from './supabase';
 const BUCKET = 'contract-documents';
 const OS_BUCKET = 'os-attachments';
 
-const OS_ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
+const OS_ALLOWED_TYPES = [
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'image/heic',
+  'image/heif',
+  'application/pdf',
+];
 const OS_MAX_BYTES = 5 * 1024 * 1024;
+
+export function resolveOsAttachmentMime(file: File): string | null {
+  const normalized = file.type?.toLowerCase();
+  if (normalized && OS_ALLOWED_TYPES.includes(normalized)) return normalized;
+
+  const ext = file.name.split('.').pop()?.toLowerCase();
+  if (ext === 'jpg' || ext === 'jpeg') return 'image/jpeg';
+  if (ext === 'png') return 'image/png';
+  if (ext === 'webp') return 'image/webp';
+  if (ext === 'heic') return 'image/heic';
+  if (ext === 'heif') return 'image/heif';
+  if (ext === 'pdf') return 'application/pdf';
+  return null;
+}
 
 export async function uploadContractDocument(
   contractId: string,
@@ -51,6 +72,8 @@ function extensionForMime(mime: string): string {
   if (mime === 'image/jpeg') return 'jpg';
   if (mime === 'image/png') return 'png';
   if (mime === 'image/webp') return 'webp';
+  if (mime === 'image/heic') return 'heic';
+  if (mime === 'image/heif') return 'heif';
   if (mime === 'application/pdf') return 'pdf';
   return 'bin';
 }
@@ -58,27 +81,28 @@ function extensionForMime(mime: string): string {
 export async function uploadOsAttachment(
   serviceOrderId: string,
   file: File,
-): Promise<{ path: string } | { error: string }> {
-  if (!OS_ALLOWED_TYPES.includes(file.type)) {
-    return { error: 'Formato não permitido. Use JPG, PNG, WebP ou PDF.' };
+): Promise<{ path: string; mimeType: string } | { error: string }> {
+  const mimeType = resolveOsAttachmentMime(file);
+  if (!mimeType) {
+    return { error: 'Formato não permitido. Use JPG, PNG, WebP, HEIC ou PDF.' };
   }
   if (file.size > OS_MAX_BYTES) {
     return { error: 'Arquivo deve ter no máximo 5 MB.' };
   }
 
   const attachmentId = crypto.randomUUID();
-  const ext = extensionForMime(file.type);
+  const ext = extensionForMime(mimeType);
   const fileName = `${serviceOrderId}/${attachmentId}.${ext}`;
 
   const { error: uploadError } = await supabase.storage
     .from(OS_BUCKET)
-    .upload(fileName, file, { upsert: false, contentType: file.type });
+    .upload(fileName, file, { upsert: false, contentType: mimeType });
 
   if (uploadError) {
     return { error: uploadError.message };
   }
 
-  return { path: fileName };
+  return { path: fileName, mimeType };
 }
 
 export async function getSignedOsAttachmentUrl(path: string): Promise<string | null> {

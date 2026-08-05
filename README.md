@@ -54,6 +54,7 @@ No SQL Editor do Supabase, execute as migrations em ordem:
 16. `supabase/migrations/00000000000016_preventive_plans_extended.sql` — planos preventivos para máquinas/aeronaves + colunas `machine_id`/`aircraft_id`
 17. `supabase/migrations/00000000000017_os_invoice_closing.sql` — fechamento da OS com NF (categoria `nota_fiscal` + RPC `submit_os_invoice`)
 18. `supabase/migrations/00000000000018_contract_payment_terms.sql` — prazo de recebimento do contrato + margem para pagamento ao credenciado
+19. `supabase/migrations/00000000000019_client_os_attachments.sql` — cliente pode anexar fotos/PDFs nas OS + bucket aceita HEIC
 
 Opcional — usuários de teste:
 

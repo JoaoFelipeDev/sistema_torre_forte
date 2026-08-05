@@ -19,7 +19,15 @@ interface OsAttachmentsPanelProps {
   canUpload?: boolean;
   canDelete?: boolean;
   defaultCategory?: OsAttachmentCategory;
+  allowedCategories?: OsAttachmentCategory[];
+  emptyHint?: string;
   onAttachmentsChange?: () => void;
+}
+
+const ALL_CATEGORIES = Object.keys(CATEGORY_LABELS) as OsAttachmentCategory[];
+
+function isPreviewableImage(mime: string) {
+  return mime === 'image/jpeg' || mime === 'image/png' || mime === 'image/webp';
 }
 
 export default function OsAttachmentsPanel({
@@ -27,6 +35,8 @@ export default function OsAttachmentsPanel({
   canUpload = false,
   canDelete = false,
   defaultCategory = 'diagnostico',
+  allowedCategories,
+  emptyHint,
   onAttachmentsChange,
 }: OsAttachmentsPanelProps) {
   const [attachments, setAttachments] = useState<ServiceOrderAttachment[]>([]);
@@ -37,9 +47,13 @@ export default function OsAttachmentsPanel({
   const [previewName, setPreviewName] = useState('');
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  const categories = allowedCategories ?? ALL_CATEGORIES;
+
   useEffect(() => {
-    setCategory(defaultCategory);
-  }, [defaultCategory]);
+    setCategory((current) => (
+      categories.includes(current) ? current : (categories.includes(defaultCategory) ? defaultCategory : categories[0] ?? 'outro')
+    ));
+  }, [defaultCategory, serviceOrderId, allowedCategories]);
 
   const loadAttachments = useCallback(async () => {
     setLoading(true);
@@ -80,7 +94,7 @@ export default function OsAttachmentsPanel({
         service_order_id: serviceOrderId,
         file_path: upload.path,
         file_name: file.name,
-        mime_type: file.type,
+        mime_type: upload.mimeType,
         file_size: file.size,
         category,
         uploaded_by: userId,
@@ -110,7 +124,7 @@ export default function OsAttachmentsPanel({
       toast.error('Não foi possível abrir o arquivo.');
       return;
     }
-    if (att.mime_type.startsWith('image/')) {
+    if (isPreviewableImage(att.mime_type)) {
       setPreviewUrl(url);
       setPreviewName(att.file_name);
     } else {
@@ -141,14 +155,16 @@ export default function OsAttachmentsPanel({
               onChange={(e) => setCategory(e.target.value as OsAttachmentCategory)}
               className="form-select text-xs py-1.5 w-auto"
             >
-              {Object.entries(CATEGORY_LABELS).map(([k, v]) => (
+              {Object.entries(CATEGORY_LABELS)
+                .filter(([k]) => categories.includes(k as OsAttachmentCategory))
+                .map(([k, v]) => (
                 <option key={k} value={k}>{v}</option>
               ))}
             </select>
             <input
               ref={fileInputRef}
               type="file"
-              accept="image/jpeg,image/png,image/webp,application/pdf"
+              accept="image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf,.heic,.heif"
               multiple
               className="hidden"
               onChange={(e) => handleFilesSelected(e.target.files)}
@@ -173,7 +189,8 @@ export default function OsAttachmentsPanel({
         </div>
       ) : attachments.length === 0 ? (
         <p className="text-xs text-steel-500 bg-navy-800/40 rounded-lg px-3 py-4 text-center">
-          Nenhum anexo ainda.{canUpload ? ' Envie fotos do diagnóstico, execução ou finalização.' : ''}
+          Nenhum anexo ainda.
+          {canUpload && (emptyHint ?? ' Envie fotos do diagnóstico, execução ou finalização.')}
         </p>
       ) : (
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
@@ -187,7 +204,7 @@ export default function OsAttachmentsPanel({
                 onClick={() => handlePreview(att)}
                 className="w-full aspect-square flex flex-col items-center justify-center p-2 hover:bg-navy-800 transition-colors"
               >
-                {att.mime_type.startsWith('image/') ? (
+                {isPreviewableImage(att.mime_type) ? (
                   <AttachmentThumb path={att.file_path} alt={att.file_name} />
                 ) : (
                   <FileText size={32} className="text-brass-500" />
