@@ -6,6 +6,8 @@ export default {
       fontFamily: {
         sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
         display: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+        archivo: ['Archivo', 'Inter', 'system-ui', 'sans-serif'],
+        barlow: ['Barlow', 'Inter', 'system-ui', 'sans-serif'],
         mono: ['JetBrains Mono', 'ui-monospace', 'monospace'],
       },
       colors: {
@@ -51,6 +53,20 @@ export default {
           DEFAULT: 'rgb(26 26 26 / <alpha-value>)',
           muted: 'rgb(75 85 99 / <alpha-value>)',
         },
+        // Institutional landing (creative-motion-page)
+        inst: {
+          bg: '#F9F9F7',
+          fg: '#1C1E22',
+          primary: '#A3E000',
+          'primary-fg': '#152200',
+          muted: '#F0F1ED',
+          'muted-fg': '#6B7280',
+          border: '#E5E7EB',
+          card: '#FFFFFF',
+          ink: '#14171B',
+          'ink-fg': '#F7F7F7',
+          'ink-soft': '#1F2429',
+        },
         signal: {
           red: { 600: 'rgb(230 67 67 / <alpha-value>)' },
           green: { 600: 'rgb(145 175 0 / <alpha-value>)' },
@@ -69,6 +85,8 @@ export default {
       boxShadow: {
         panel: 'var(--tf-shadow-panel)',
         glow: '0 0 20px rgb(145 175 0 / 0.18)',
+        instCard: '0 1px 0 0 #E5E7EB, 0 18px 40px -32px rgba(20, 23, 27, 0.35)',
+        instLift: '0 24px 60px -30px rgba(20, 23, 27, 0.3)',
       },
     },
   },

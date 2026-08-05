@@ -123,11 +123,11 @@ export default function Sidebar({ activeModule, onNavigate }: SidebarProps) {
     <aside className="theme-sidebar w-64 h-full flex-shrink-0 flex flex-col bg-sidebar border-r border-white/10">
       <div className="px-5 py-5 border-b border-white/10">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl overflow-hidden flex-shrink-0 bg-sidebar">
+          <div className="w-10 h-10 rounded-xl overflow-hidden flex-shrink-0 bg-white border border-white/20">
             <img
-              src="/logo-torre-forte.jpeg"
+              src="/logo-torre-forte.png"
               alt="Torre Forte"
-              className="w-full h-full object-cover sidebar-logo-img"
+              className="w-full h-full object-contain sidebar-logo-img"
             />
           </div>
           <div>

@@ -2,6 +2,19 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Institutional landing — typography helper from creative-motion-page */
+.institutional {
+  font-family: Barlow, Inter, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+.institutional .eyebrow {
+  font-family: Barlow, Inter, system-ui, sans-serif;
+  font-weight: 600;
+  font-size: 0.72rem;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+}
+
 /* ── Light app (default): fundo #EAEAEA / cards #FFFFFF ── */
 :root {
   --tf-navy-950: 234 234 234; /* #EAEAEA */
@@ -49,11 +62,6 @@
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
-}
-
-/* Remove o preto da logo JPEG — fundo preto vira o cinza do menu */
-.theme-sidebar .sidebar-logo-img {
-  mix-blend-mode: lighten;
 }
 
 .theme-sidebar .sidebar-brand-subtitle,

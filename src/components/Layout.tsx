@@ -44,7 +44,7 @@ export default function Layout({ activeModule, onNavigate, children }: LayoutPro
             </button>
             <div className="flex items-center gap-2 lg:hidden">
               <img
-                src="/logo-torre-forte.jpeg"
+                src="/logo-torre-forte.png"
                 alt="Torre Forte"
                 className="w-7 h-7 rounded-lg object-cover border border-accent-gray"
               />

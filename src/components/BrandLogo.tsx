@@ -7,8 +7,8 @@ type BrandLogoProps = {
 
 const SIZES = {
   sm: 'w-8 h-8',
-  md: 'w-9 h-9',
-  lg: 'w-12 h-12',
+  md: 'w-10 h-10',
+  lg: 'w-14 h-14',
 } as const;
 
 export default function BrandLogo({
@@ -20,9 +20,9 @@ export default function BrandLogo({
   return (
     <div className={`flex items-center gap-3 ${className}`}>
       <img
-        src="/logo-torre-forte.jpeg"
+        src="/logo-torre-forte.png"
         alt="Torre Forte"
-        className={`${SIZES[size]} rounded-xl object-cover flex-shrink-0 border border-steel-600/30`}
+        className={`${SIZES[size]} rounded-xl object-contain bg-white flex-shrink-0 border border-steel-600/20`}
       />
       {showWordmark && <span className={wordmarkClassName}>Torre Forte</span>}
     </div>

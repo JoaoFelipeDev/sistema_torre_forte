@@ -45,7 +45,7 @@ function AppContent() {
       <div className="min-h-screen flex items-center justify-center bg-canvas">
         <div className="flex flex-col items-center gap-3">
           <img
-            src="/logo-torre-forte.jpeg"
+            src="/logo-torre-forte.png"
             alt="Torre Forte"
             className="w-14 h-14 rounded-2xl object-cover border border-accent-gray"
           />
