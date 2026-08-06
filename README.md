@@ -55,6 +55,7 @@ No SQL Editor do Supabase, execute as migrations em ordem:
 17. `supabase/migrations/00000000000017_os_invoice_closing.sql` — fechamento da OS com NF (categoria `nota_fiscal` + RPC `submit_os_invoice`)
 18. `supabase/migrations/00000000000018_contract_payment_terms.sql` — prazo de recebimento do contrato + margem para pagamento ao credenciado
 19. `supabase/migrations/00000000000019_client_os_attachments.sql` — cliente pode anexar fotos/PDFs nas OS + bucket aceita HEIC
+20. `supabase/migrations/00000000000020_delete_commitment_note.sql` — RPC para excluir NE e estornar o empenhado do contrato
 
 Opcional — usuários de teste:
 

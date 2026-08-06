@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
-import { FileText, Loader2, Plus } from 'lucide-react';
+import { FileText, Loader2, Plus, Trash2 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { Client, CommitmentNote, Contract } from '../../types';
 import { formatCurrency, formatDate } from '../../lib/utils';
+import { useConfirm } from '../ConfirmDialog';
+import { toast } from '../../lib/toast';
 import CommitmentNoteForm, { openCommitmentPdf } from './CommitmentNoteForm';
 
 interface EmpenhosTabProps {
@@ -12,9 +14,11 @@ interface EmpenhosTabProps {
 }
 
 export default function EmpenhosTab({ contract, canEdit, onCommittedChange }: EmpenhosTabProps) {
+  const { confirm } = useConfirm();
   const [notes, setNotes] = useState<CommitmentNote[]>([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   useEffect(() => { loadNotes(); }, [contract.id]);
 
@@ -35,6 +39,31 @@ export default function EmpenhosTab({ contract, canEdit, onCommittedChange }: Em
     loadNotes();
   }
 
+  async function handleDelete(note: CommitmentNote) {
+    const ok = await confirm({
+      title: `Excluir NE ${note.number}?`,
+      description: `O valor ${formatCurrency(note.total_value)} será estornado do empenhado do contrato.`,
+      confirmLabel: 'Excluir empenho',
+      cancelLabel: 'Cancelar',
+      destructive: true,
+    });
+    if (!ok) return;
+
+    setDeletingId(note.id);
+    const { data, error } = await supabase.rpc('delete_commitment_note', { p_note_id: note.id });
+    setDeletingId(null);
+
+    if (error) {
+      toast.error(error.message || 'Não foi possível excluir a nota de empenho.');
+      return;
+    }
+
+    const committed = Number((data as { committed_value?: number } | null)?.committed_value);
+    if (!Number.isNaN(committed)) onCommittedChange(committed);
+    toast.success(`NE ${note.number} excluída.`);
+    await loadNotes();
+  }
+
   if (showForm && canEdit) {
     return (
       <CommitmentNoteForm
@@ -49,7 +78,7 @@ export default function EmpenhosTab({ contract, canEdit, onCommittedChange }: Em
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-3 flex-wrap">
         <div>
           <p className="text-sm text-ink-muted">
             Total em NEs cadastradas:{' '}
@@ -95,19 +124,34 @@ export default function EmpenhosTab({ contract, canEdit, onCommittedChange }: Em
                   </p>
                   {note.favorecido && <p className="text-xs text-ink-muted mt-1">Favorecido: {note.favorecido}</p>}
                 </div>
-                <div className="text-right flex-shrink-0">
+                <div className="text-right flex-shrink-0 space-y-2">
                   <p className="text-lg font-bold text-accent-orange" data-testid="empenho-note-value">
                     {formatCurrency(note.total_value)}
                   </p>
-                  {note.pdf_url && (
-                    <button
-                      type="button"
-                      onClick={() => openCommitmentPdf(note.pdf_url!)}
-                      className="text-xs text-brass-500 hover:underline flex items-center gap-1 mt-1 ml-auto"
-                    >
-                      <FileText size={12} /> Ver PDF
-                    </button>
-                  )}
+                  <div className="flex items-center justify-end gap-2">
+                    {note.pdf_url && (
+                      <button
+                        type="button"
+                        onClick={() => openCommitmentPdf(note.pdf_url!)}
+                        className="text-xs text-brass-500 hover:underline flex items-center gap-1"
+                      >
+                        <FileText size={12} /> Ver PDF
+                      </button>
+                    )}
+                    {canEdit && (
+                      <button
+                        type="button"
+                        data-testid="empenho-delete"
+                        disabled={deletingId === note.id}
+                        onClick={() => void handleDelete(note)}
+                        className="inline-flex items-center gap-1 text-xs font-medium text-signal-red-600 hover:underline disabled:opacity-50"
+                        title="Excluir empenho"
+                      >
+                        {deletingId === note.id ? <Loader2 size={12} className="animate-spin" /> : <Trash2 size={12} />}
+                        Excluir
+                      </button>
+                    )}
+                  </div>
                 </div>
               </div>
               {note.commitment_note_items && note.commitment_note_items.length > 0 && (
