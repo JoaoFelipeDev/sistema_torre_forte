@@ -15,6 +15,11 @@
   text-transform: uppercase;
 }
 
+/* Shell largo: evita faixa vazia em monitores wide */
+.institutional .site-shell {
+  @apply mx-auto w-full max-w-[1600px] px-5 sm:px-8 xl:px-12;
+}
+
 /* ── Light app (default): fundo #EAEAEA / cards #FFFFFF ── */
 :root {
   --tf-navy-950: 234 234 234; /* #EAEAEA */

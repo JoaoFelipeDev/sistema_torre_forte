@@ -5,7 +5,7 @@ import { CLOSING_PERKS } from './content';
 
 export function ClosingCta({ onEnter }: { onEnter: () => void }) {
   return (
-    <section id="contato" className="mx-auto max-w-[1180px] px-6 py-24">
+    <section id="contato" className="site-shell py-24">
       <Reveal>
         <div className="grid items-center gap-10 bg-inst-muted px-8 py-12 lg:grid-cols-3 lg:px-12">
           <div id="quem-somos">

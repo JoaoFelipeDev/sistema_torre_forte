@@ -8,7 +8,7 @@ const sols = FOOTER_SOLUTIONS;
 export function SiteFooter() {
   return (
     <footer className="bg-inst-ink text-inst-ink-fg">
-      <div className="mx-auto grid max-w-[1180px] gap-12 px-6 py-16 lg:grid-cols-[1.2fr_.7fr_.7fr_1fr_1.1fr]">
+      <div className="site-shell grid gap-12 py-16 lg:grid-cols-[1.2fr_.7fr_.7fr_1fr_1.1fr]">
         <div>
           <Logo tone="light" className="h-16" />
           <p className="mt-5 max-w-[28ch] text-sm text-inst-ink-fg/55">
@@ -94,7 +94,7 @@ export function SiteFooter() {
       </div>
 
       <div className="border-t border-inst-ink-fg/10">
-        <div className="mx-auto flex max-w-[1180px] flex-wrap items-center justify-between gap-3 px-6 py-6 text-xs text-inst-ink-fg/45">
+        <div className="site-shell flex flex-wrap items-center justify-between gap-3 py-6 text-xs text-inst-ink-fg/45">
           <span>© {new Date().getFullYear()} Torre Forte. Todos os direitos reservados.</span>
           <span className="flex gap-6">
             <a href="#inicio" className="hover:text-inst-primary">

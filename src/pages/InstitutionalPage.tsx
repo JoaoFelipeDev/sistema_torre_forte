@@ -2,7 +2,6 @@ import { Nav } from '../components/site/Nav';
 import { Hero } from '../components/site/Hero';
 import { Solutions } from '../components/site/Solutions';
 import { Workflow } from '../components/site/Workflow';
-import { Results } from '../components/site/Results';
 import { ClosingCta } from '../components/site/ClosingCta';
 import { SiteFooter } from '../components/site/SiteFooter';
 
@@ -17,7 +16,6 @@ export default function InstitutionalPage({ onEnter }: InstitutionalPageProps) {
       <Hero onEnter={onEnter} />
       <Solutions />
       <Workflow />
-      <Results />
       <ClosingCta onEnter={onEnter} />
       <SiteFooter />
     </main>

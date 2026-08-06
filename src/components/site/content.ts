@@ -1,20 +1,16 @@
 import {
   Anchor,
   BarChart3,
-  Bell,
   Car,
   CheckCircle2,
   ClipboardList,
   FileText,
   Fuel,
-  Lock,
-  Map,
   Plane,
   Search,
   ShieldCheck,
   Stethoscope,
   Truck,
-  Users,
   Wallet,
   Wrench,
 } from 'lucide-react';
@@ -23,7 +19,6 @@ export const NAV_LINKS = [
   { label: 'Início', href: '#inicio' },
   { label: 'Soluções', href: '#solucoes' },
   { label: 'Fluxo', href: '#fluxo' },
-  { label: 'Resultados', href: '#resultados' },
   { label: 'Contato', href: '#contato' },
 ];
 
@@ -91,8 +86,8 @@ export const SOLUTIONS = [
 ];
 
 export const WORKFLOW = [
-  { n: '01', title: 'Solicitação', desc: 'Cliente ou gestor abre o chamado de manutenção no sistema.', icon: FileText },
-  { n: '02', title: 'Triagem', desc: 'Gestor analisa o ativo e encaminha aos credenciados ideais.', icon: Search },
+  { n: '01', title: 'Solicitação', desc: 'Cliente abre o chamado de manutenção no sistema.', icon: FileText },
+  { n: '02', title: 'Triagem', desc: 'A operação analisa o ativo e encaminha aos credenciados ideais.', icon: Search },
   { n: '03', title: 'Diagnóstico', desc: 'Credenciado registra laudo, fotos, peças e mão de obra.', icon: Stethoscope },
   { n: '04', title: 'Orçamento', desc: 'Propostas entram em cotação para escolha do cliente.', icon: ClipboardList },
   { n: '05', title: 'Aprovação', desc: 'Cliente aprova conforme as regras do contrato.', icon: CheckCircle2 },
@@ -100,13 +95,6 @@ export const WORKFLOW = [
   { n: '07', title: 'Execução', desc: 'Credenciado executa o serviço e atualiza o status em campo.', icon: Wrench },
   { n: '08', title: 'Finalização', desc: 'Fotos finais, nota fiscal e histórico permanente do ativo.', icon: FileText },
   { n: '09', title: 'Rastreabilidade', desc: 'Relatórios, auditoria e KPIs disponíveis a qualquer momento.', icon: ShieldCheck },
-];
-
-export const STATS = [
-  { icon: Users, prefix: '', value: 3, suffix: '', label: 'Perfis: gestor, cliente e credenciado' },
-  { icon: Truck, prefix: '', value: 4, suffix: '', label: 'Tipos de ativo na mesma frota' },
-  { icon: ClipboardList, prefix: '', value: 9, suffix: '', label: 'Etapas do fluxo de manutenção' },
-  { icon: ShieldCheck, prefix: '', value: 100, suffix: '%', label: 'Ações relevantes auditadas' },
 ];
 
 export const CLOSING_PERKS = [
@@ -130,11 +118,4 @@ export const ASSET_TYPES = [
   { icon: Anchor, label: 'Embarcações' },
   { icon: Truck, label: 'Máquinas' },
   { icon: Plane, label: 'Aeronaves' },
-];
-
-export const SECURITY = [
-  { icon: Lock, title: 'Permissões por perfil', desc: 'Cada usuário vê só o que sua função permite — cliente, credenciado e gestor separados.' },
-  { icon: ShieldCheck, title: 'Auditoria completa', desc: 'Logs com usuário, data, hora e registro anterior/novo em ações relevantes.' },
-  { icon: Bell, title: 'Notificações', desc: 'Chamado aberto, orçamento, liberação, NF e alertas de contrato/preventiva.' },
-  { icon: Map, title: 'Rede credenciada', desc: 'Mapa e proximidade para encaminhar solicitações aos prestadores certos.' },
 ];

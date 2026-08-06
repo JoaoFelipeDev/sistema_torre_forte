@@ -7,7 +7,7 @@ import { test, expect } from '@playwright/test';
 import { openLogin } from './helpers/auth';
 
 test.describe('Institucional — conteúdo do produto', () => {
-  test('exibe módulos, fluxo e métricas reais do sistema', async ({ page }) => {
+  test('exibe módulos, fluxo e CTA do produto', async ({ page }) => {
     await page.goto('/');
 
     await expect(page.getByRole('heading', { name: /Controle total/i })).toBeVisible();
@@ -28,16 +28,16 @@ test.describe('Institucional — conteúdo do produto', () => {
     await expect(page.getByRole('heading', { name: 'Abatimento' })).toBeVisible();
     await expect(page.getByText(/atualiza o saldo e o dashboard na hora/i)).toBeVisible();
 
-    await page.locator('#resultados').scrollIntoViewIfNeeded();
-    await expect(page.getByText(/Perfis: gestor, cliente e credenciado/i)).toBeVisible();
-    await expect(page.getByText(/Tipos de ativo na mesma frota/i)).toBeVisible();
-    await expect(page.getByRole('heading', { name: /Permissões por perfil/i })).toBeVisible();
-
     await expect(page.getByText(/Saldo do contrato debitado na aprovação/i)).toBeVisible();
   });
 
-  test('botão Acessar o sistema abre o login', async ({ page }) => {
+  test('botão Acessar o sistema abre escolha de perfil e login', async ({ page }) => {
     await openLogin(page);
+    await expect(page.getByTestId('login-role-cliente')).toBeVisible();
+    await expect(page.getByTestId('login-role-credenciado')).toBeVisible();
+    await expect(page.getByTestId('login-role-gestor')).toBeVisible();
+    await page.getByTestId('login-role-gestor').click();
     await expect(page.getByRole('heading', { name: 'Entrar' })).toBeVisible();
+    await expect(page.getByText('Gestor', { exact: true }).first()).toBeVisible();
   });
 });

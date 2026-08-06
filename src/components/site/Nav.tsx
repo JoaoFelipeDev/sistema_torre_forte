@@ -23,11 +23,11 @@ export function Nav({ onEnter }: { onEnter: () => void }) {
         scrolled ? 'border-b border-inst-border bg-inst-bg/90 backdrop-blur-md' : 'bg-inst-bg'
       }`}
     >
-      <div className="mx-auto flex h-20 max-w-[1180px] items-center justify-between gap-4 px-6">
-        <a href="#inicio" aria-label="Torre Forte">
+      <div className="site-shell flex h-[5.5rem] items-center justify-between gap-4 sm:h-24">
+        <a href="#inicio" aria-label="Torre Forte" className="shrink-0">
           <Logo />
         </a>
-        <nav className="hidden items-center gap-8 lg:flex">
+        <nav className="hidden items-center gap-6 xl:gap-8 lg:flex">
           {NAV_LINKS.map((l) => (
             <a
               key={l.href}
@@ -39,10 +39,10 @@ export function Nav({ onEnter }: { onEnter: () => void }) {
             </a>
           ))}
         </nav>
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           <a
             href="#contato"
-            className="hidden sm:inline-flex items-center gap-2 bg-inst-primary px-5 py-3 text-[12px] font-bold uppercase tracking-[0.14em] text-inst-primary-fg transition-transform duration-200 hover:-translate-y-0.5"
+            className="hidden sm:inline-flex items-center gap-2 bg-inst-primary px-4 py-3 text-[11px] font-bold uppercase tracking-[0.14em] text-inst-primary-fg transition-transform duration-200 hover:-translate-y-0.5 xl:px-5 xl:text-[12px]"
           >
             <CalendarCheck className="h-4 w-4" />
             Solicitar demonstração
@@ -50,7 +50,7 @@ export function Nav({ onEnter }: { onEnter: () => void }) {
           <button
             type="button"
             onClick={onEnter}
-            className="inline-flex items-center gap-2 border border-inst-fg/15 bg-inst-bg px-4 py-3 text-[12px] font-bold uppercase tracking-[0.14em] text-inst-fg transition-colors hover:border-inst-fg/40"
+            className="inline-flex items-center gap-2 border border-inst-fg/15 bg-inst-bg px-3 py-3 text-[11px] font-bold uppercase tracking-[0.14em] text-inst-fg transition-colors hover:border-inst-fg/40 xl:px-4 xl:text-[12px]"
           >
             <LogIn className="h-4 w-4" />
             Acessar o sistema

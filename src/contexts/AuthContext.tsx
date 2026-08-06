@@ -1,8 +1,14 @@
 import { createContext, useContext, useEffect, useState, ReactNode } from 'react';
 import { User, Session, AuthError } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
-import { Profile } from '../types';
+import { Profile, UserRole } from '../types';
 import { getAuthErrorMessage } from '../lib/auth-errors';
+
+const ROLE_LOGIN_LABELS: Record<UserRole, string> = {
+  gestor: 'Gestor',
+  cliente: 'Cliente',
+  credenciado: 'Credenciado',
+};
 
 interface AuthContextType {
   user: User | null;
@@ -10,7 +16,7 @@ interface AuthContextType {
   session: Session | null;
   loading: boolean;
   inactiveAccountError: string | null;
-  signIn: (email: string, password: string) => Promise<{ error: Error | null }>;
+  signIn: (email: string, password: string, expectedRole?: UserRole) => Promise<{ error: Error | null }>;
   signUp: (email: string, password: string, fullName: string, role: string) => Promise<{ error: Error | null; needsEmailConfirmation?: boolean }>;
   signOut: () => Promise<void>;
   refreshProfile: () => Promise<void>;
@@ -26,7 +32,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [inactiveAccountError, setInactiveAccountError] = useState<string | null>(null);
 
-  async function fetchProfile(userId: string): Promise<'ok' | 'inactive' | 'not_found'> {
+  async function fetchProfile(userId: string): Promise<{ status: 'ok' | 'inactive' | 'not_found'; profile?: Profile }> {
     const { data, error } = await supabase
       .from('profiles')
       .select('*')
@@ -40,13 +46,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setProfile(null);
         setUser(null);
         setSession(null);
-        return 'inactive';
+        return { status: 'inactive' };
       }
-      setProfile(data as Profile);
+      const p = data as Profile;
+      setProfile(p);
       setInactiveAccountError(null);
-      return 'ok';
+      return { status: 'ok', profile: p };
     }
-    return 'not_found';
+    return { status: 'not_found' };
   }
 
   function clearInactiveError() {
@@ -85,7 +92,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => subscription.unsubscribe();
   }, []);
 
-  async function signIn(email: string, password: string) {
+  async function signIn(email: string, password: string, expectedRole?: UserRole) {
     setInactiveAccountError(null);
     const { data, error } = await supabase.auth.signInWithPassword({ email, password });
     if (error) {
@@ -93,11 +100,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     if (data.user) {
       const result = await fetchProfile(data.user.id);
-      if (result === 'inactive') {
+      if (result.status === 'inactive') {
         return { error: new Error('Sua conta está desativada. Contate o gestor do sistema.') };
       }
-      if (result === 'not_found') {
+      if (result.status === 'not_found') {
         return { error: new Error('Perfil não encontrado.') };
+      }
+      if (expectedRole && result.profile && result.profile.role !== expectedRole) {
+        await supabase.auth.signOut();
+        setProfile(null);
+        setUser(null);
+        setSession(null);
+        const expected = ROLE_LOGIN_LABELS[expectedRole];
+        const actual = ROLE_LOGIN_LABELS[result.profile.role];
+        return {
+          error: new Error(
+            `Esta conta é de ${actual}. Para entrar, selecione o perfil ${actual} (você escolheu ${expected}).`,
+          ),
+        };
       }
     }
     return { error: null };

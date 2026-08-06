@@ -9,6 +9,8 @@ import {
   loginAsGestor,
   logout,
   openLogin,
+  selectLoginRole,
+  type LoginRole,
 } from './helpers/auth';
 import {
   clientChooseFirstProposal,
@@ -21,13 +23,17 @@ const DEMO_PASSWORD = process.env.SEED_DEMO_PASSWORD ?? process.env.E2E_PASSWORD
 const DEMO_CLIENT = process.env.E2E_DEMO_CLIENT_EMAIL ?? 'sim.cliente1@torreforte.test';
 const DEMO_CRED = process.env.E2E_DEMO_CRED_EMAIL ?? 'sim.cred01@torreforte.test';
 
-async function loginDemo(page: import('@playwright/test').Page, email: string) {
-  const onLogin = await page.getByRole('heading', { name: 'Entrar' }).isVisible().catch(() => false);
-  if (!onLogin) {
+async function loginDemo(page: import('@playwright/test').Page, email: string, role: LoginRole) {
+  const onForm = await page.getByRole('heading', { name: 'Entrar' }).isVisible().catch(() => false);
+  const onRoles = await page.getByTestId('login-role-select').isVisible().catch(() => false);
+  if (!onForm && !onRoles) {
     await openLogin(page);
+    await selectLoginRole(page, role);
+  } else if (onRoles) {
+    await selectLoginRole(page, role);
   } else {
-    await page.getByPlaceholder('seunome@gmail.com').fill('');
-    await page.getByPlaceholder('••••••••').fill('');
+    await page.getByRole('button', { name: 'Trocar perfil' }).click();
+    await selectLoginRole(page, role);
   }
   await page.getByPlaceholder('seunome@gmail.com').fill(email);
   await page.getByPlaceholder('••••••••').fill(DEMO_PASSWORD);
@@ -108,14 +114,14 @@ test.describe('Simulação demo — fluxo licitação (cliente 1 + cred 01)', ()
     await expect(modal).not.toBeVisible({ timeout: 5_000 });
     await logout(page);
 
-    await loginDemo(page, DEMO_CRED);
+    await loginDemo(page, DEMO_CRED, 'credenciado');
     await expect(page.getByText('Credenciado').first()).toBeVisible({ timeout: 20_000 });
 
     const submitted = await credenciadoSubmitProposal(page, osLabel || undefined);
     expect(submitted, `Credenciado ${DEMO_CRED} deve enviar proposta`).toBe(true);
     await logout(page);
 
-    await loginDemo(page, DEMO_CLIENT);
+    await loginDemo(page, DEMO_CLIENT, 'cliente');
     await expect(page.getByText('Cliente').first()).toBeVisible({ timeout: 20_000 });
 
     const chosen = await clientChooseFirstProposal(page, osLabel);

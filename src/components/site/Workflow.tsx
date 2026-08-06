@@ -4,14 +4,14 @@ import { WORKFLOW } from './content';
 export function Workflow() {
   return (
     <section id="fluxo" className="border-y border-inst-border bg-inst-muted/50">
-      <div className="mx-auto max-w-[1180px] px-6 py-24">
+      <div className="site-shell py-24">
         <Reveal>
           <p className="eyebrow text-inst-primary">Fluxo operacional</p>
           <h2 className="mt-5 max-w-2xl font-archivo text-3xl font-extrabold uppercase leading-[1.1] text-inst-fg sm:text-4xl">
             Da solicitação à entrega, em <span className="text-inst-primary">9 etapas</span>
           </h2>
           <p className="mt-5 max-w-2xl text-sm leading-relaxed text-inst-muted-fg">
-            Cliente, gestor e rede credenciada no mesmo fluxo — com responsável, data e documentos
+            Cliente e rede credenciada no mesmo fluxo — com responsável, data e documentos
             em cada etapa, alimentando o histórico do ativo.
           </p>
         </Reveal>

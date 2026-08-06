@@ -4,7 +4,7 @@ import { ASSET_TYPES, SOLUTIONS } from './content';
 
 export function Solutions() {
   return (
-    <section id="solucoes" className="mx-auto max-w-[1180px] px-6 py-24 lg:py-32">
+    <section id="solucoes" className="site-shell py-24 lg:py-32">
       <div className="grid gap-14 lg:grid-cols-[minmax(0,340px)_1fr] lg:gap-16">
         <Reveal>
           <p className="eyebrow text-inst-primary">Nossas soluções</p>

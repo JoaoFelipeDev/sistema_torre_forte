@@ -3,7 +3,7 @@ import logoLight from '../../assets/institutional/logo-light.png';
 
 export function Logo({
   tone = 'dark',
-  className = 'h-11',
+  className = 'h-[4.25rem] sm:h-[4.75rem]',
 }: {
   tone?: 'dark' | 'light';
   className?: string;
@@ -14,7 +14,7 @@ export function Logo({
       alt="Torre Forte — Sistema de gestão de frota"
       width={1280}
       height={853}
-      className={`w-auto ${className}`}
+      className={`w-auto max-w-[min(280px,42vw)] object-contain object-left ${className}`}
     />
   );
 }

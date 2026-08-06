@@ -1,23 +1,53 @@
 import { useEffect, useState } from 'react';
-import { Anchor, ArrowLeft, Car, Eye, EyeOff, Loader2, Wrench } from 'lucide-react';
+import { ArrowLeft, Building2, Eye, EyeOff, Loader2, Shield, Store, type LucideIcon } from 'lucide-react';
 import BrandLogo from '../components/BrandLogo';
 import { useAuth } from '../contexts/AuthContext';
+import { UserRole } from '../types';
 
 interface LoginPageProps {
   onBack?: () => void;
 }
 
+const LOGIN_ROLES: {
+  role: UserRole;
+  title: string;
+  description: string;
+  icon: LucideIcon;
+}[] = [
+  {
+    role: 'cliente',
+    title: 'Cliente',
+    description: 'Empresas e frota sob contrato',
+    icon: Building2,
+  },
+  {
+    role: 'credenciado',
+    title: 'Credenciado',
+    description: 'Oficinas e rede de serviços',
+    icon: Store,
+  },
+  {
+    role: 'gestor',
+    title: 'Gestor',
+    description: 'Operação da plataforma',
+    icon: Shield,
+  },
+];
+
 export default function LoginPage({ onBack }: LoginPageProps) {
   const { signIn, signUp, inactiveAccountError, clearInactiveError } = useAuth();
+  const [step, setStep] = useState<'role' | 'auth'>('role');
+  const [selectedRole, setSelectedRole] = useState<UserRole | null>(null);
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [fullName, setFullName] = useState('');
-  const [role, setRole] = useState<'gestor' | 'cliente' | 'credenciado'>('gestor');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+
+  const roleMeta = LOGIN_ROLES.find((r) => r.role === selectedRole);
 
   useEffect(() => {
     if (inactiveAccountError) {
@@ -25,15 +55,34 @@ export default function LoginPage({ onBack }: LoginPageProps) {
     }
   }, [inactiveAccountError]);
 
+  function selectRole(role: UserRole) {
+    setSelectedRole(role);
+    setStep('auth');
+    setMode('login');
+    setError('');
+    setSuccess('');
+    clearInactiveError();
+  }
+
+  function backToRoles() {
+    setStep('role');
+    setSelectedRole(null);
+    setError('');
+    setSuccess('');
+    clearInactiveError();
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (!selectedRole) return;
+
     setError('');
     setSuccess('');
     clearInactiveError();
     setLoading(true);
 
     if (mode === 'login') {
-      const { error: signInError } = await signIn(email, password);
+      const { error: signInError } = await signIn(email, password, selectedRole);
       if (signInError) {
         setError(signInError.message);
       }
@@ -43,7 +92,12 @@ export default function LoginPage({ onBack }: LoginPageProps) {
         setLoading(false);
         return;
       }
-      const { error: signUpError, needsEmailConfirmation } = await signUp(email, password, fullName, role);
+      const { error: signUpError, needsEmailConfirmation } = await signUp(
+        email,
+        password,
+        fullName,
+        selectedRole,
+      );
       if (signUpError) {
         setError(signUpError.message);
       } else if (needsEmailConfirmation) {
@@ -52,7 +106,7 @@ export default function LoginPage({ onBack }: LoginPageProps) {
       } else {
         setSuccess('Conta criada. Entrando...');
         setTimeout(async () => {
-          const { error: signInError } = await signIn(email, password);
+          const { error: signInError } = await signIn(email, password, selectedRole);
           if (signInError) setError(signInError.message);
         }, 800);
       }
@@ -61,70 +115,105 @@ export default function LoginPage({ onBack }: LoginPageProps) {
     setLoading(false);
   }
 
-  return (
-    <div className="theme-dark min-h-screen bg-navy-950 flex">
-      <div className="hidden lg:flex flex-1 flex-col justify-between p-12 relative overflow-hidden">
-        <div className="absolute inset-0 opacity-20">
-          <div className="absolute bottom-0 left-0 right-0 h-1/3 bg-gradient-to-t from-brass-500/20 to-transparent" />
-          <div className="absolute top-1/4 left-1/4 w-64 h-64 rounded-full bg-brass-500/5 blur-3xl" />
-        </div>
-
-        <BrandLogo
-          size="lg"
-          showWordmark
-          wordmarkClassName="text-fog-100 font-display font-bold text-xl"
-        />
-
-        <div className="relative">
-          <h1 className="text-4xl font-display font-bold text-fog-100 leading-tight mb-4">
-            Gestão de manutenção<br />de frotas e embarcações
-          </h1>
-          <p className="text-steel-400 text-lg leading-relaxed mb-10 max-w-lg">
-            Controle contratual, ordens de serviço e orçamentos — com instrumentação financeira em tempo real.
-          </p>
-
-          <div className="grid grid-cols-2 gap-4 max-w-lg">
-            {[
-              { icon: <Car size={20} className="text-brass-500" />, title: 'Veículos', desc: 'Frota automotiva' },
-              { icon: <Anchor size={20} className="text-brass-500" />, title: 'Embarcações', desc: 'Gestão náutica' },
-              { icon: <Wrench size={20} className="text-brass-500" />, title: 'Manutenção', desc: 'Preventiva e corretiva' },
-              { icon: <Wrench size={20} className="text-brass-500" />, title: 'Financeiro', desc: 'Ledger contratual' },
-            ].map((item, i) => (
-              <div key={i} className="bg-navy-900/50 backdrop-blur rounded-xl p-4 border border-steel-600/20">
-                <div className="mb-2">{item.icon}</div>
-                <p className="text-fog-100 font-display font-medium text-sm">{item.title}</p>
-                <p className="text-steel-600 text-xs">{item.desc}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <p className="relative text-steel-600 text-sm">
-          &copy; {new Date().getFullYear()} Torre Forte
-        </p>
-      </div>
-
-      <div className="flex-1 lg:max-w-md flex items-center justify-center p-6 lg:p-12 bg-navy-800">
-        <div className="w-full max-w-sm">
+  if (step === 'role') {
+    return (
+      <div className="theme-dark flex min-h-screen flex-col bg-navy-950" data-testid="login-role-select">
+        <header className="flex items-center justify-between border-b border-white/10 bg-navy-900 px-5 py-4 sm:px-8">
+          <BrandLogo
+            size="md"
+            showWordmark
+            wordmarkClassName="text-fog-100 font-display font-bold text-lg"
+          />
           {onBack && (
             <button
+              type="button"
               onClick={onBack}
-              className="inline-flex items-center gap-1.5 text-sm text-steel-600 hover:text-fog-100 font-medium transition-colors mb-6"
+              className="inline-flex items-center gap-1.5 text-sm font-medium text-steel-400 transition-colors hover:text-fog-100"
             >
               <ArrowLeft size={15} /> Voltar ao site
             </button>
           )}
-          <div className="lg:hidden mb-8">
+        </header>
+
+        <div className="flex flex-1 flex-col">
+          <div className="px-5 py-8 text-center sm:px-8">
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-brass-400">Acesso ao sistema</p>
+            <h1 className="mt-2 font-display text-2xl font-bold text-fog-100 sm:text-3xl">
+              Quem está entrando?
+            </h1>
+            <p className="mx-auto mt-2 max-w-md text-sm text-steel-400">
+              Escolha o perfil de acesso para continuar ao login.
+            </p>
+          </div>
+
+          <div className="grid flex-1 grid-cols-1 sm:grid-cols-3">
+            {LOGIN_ROLES.map(({ role, title, description, icon: Icon }) => (
+              <button
+                key={role}
+                type="button"
+                data-testid={`login-role-${role}`}
+                onClick={() => selectRole(role)}
+                className="group relative flex min-h-[220px] flex-col items-center justify-center gap-4 border border-white/10 bg-brass-500 px-6 py-10 text-center transition-colors duration-300 hover:bg-[#2A2E36] sm:min-h-0"
+              >
+                <Icon
+                  className="h-14 w-14 text-white transition-transform duration-300 group-hover:scale-110"
+                  strokeWidth={1.4}
+                />
+                <div>
+                  <p className="font-display text-xl font-bold uppercase tracking-[0.08em] text-white">
+                    {title}
+                  </p>
+                  <p className="mt-2 text-sm text-white/80 group-hover:hidden">{description}</p>
+                  <div className="mt-3 hidden group-hover:block">
+                    <span className="mx-auto mb-3 block h-px w-16 bg-white/50" />
+                    <span className="text-sm font-semibold uppercase tracking-[0.16em] text-white">
+                      Acessar
+                    </span>
+                  </div>
+                </div>
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="theme-dark flex min-h-screen bg-navy-950">
+      <div className="relative hidden min-h-screen flex-1 overflow-hidden lg:block">
+        <img
+          src="/logo_torre_svg.svg"
+          alt="Torre Forte"
+          className="absolute inset-0 h-full w-full object-cover object-center"
+        />
+      </div>
+
+      <div className="flex min-h-screen flex-1 items-center justify-center bg-navy-800 p-6 lg:max-w-md lg:flex-none lg:p-12">
+        <div className="w-full max-w-sm">
+          <button
+            type="button"
+            onClick={backToRoles}
+            className="mb-6 inline-flex items-center gap-1.5 text-sm font-medium text-steel-600 transition-colors hover:text-fog-100"
+          >
+            <ArrowLeft size={15} /> Trocar perfil
+          </button>
+          <div className="mb-8 lg:hidden">
             <BrandLogo showWordmark />
           </div>
 
           <div className="panel p-8 shadow-lg">
             <div className="mb-6">
-              <h2 className="text-2xl font-display font-bold text-fog-100">
+              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-brass-500">
+                {roleMeta?.title ?? 'Acesso'}
+              </p>
+              <h2 className="mt-1 text-2xl font-display font-bold text-fog-100">
                 {mode === 'login' ? 'Entrar' : 'Criar conta'}
               </h2>
-              <p className="text-steel-600 text-sm mt-1">
-                {mode === 'login' ? 'Acesse sua conta para continuar' : 'Preencha os dados para criar sua conta'}
+              <p className="mt-1 text-sm text-steel-600">
+                {mode === 'login'
+                  ? `Acesse sua conta de ${roleMeta?.title?.toLowerCase() ?? 'usuário'}`
+                  : `Cadastro como ${roleMeta?.title?.toLowerCase() ?? 'usuário'}`}
               </p>
             </div>
 
@@ -132,15 +221,29 @@ export default function LoginPage({ onBack }: LoginPageProps) {
               {mode === 'register' && (
                 <div>
                   <label className="form-label">Nome completo</label>
-                  <input type="text" value={fullName} onChange={(e) => setFullName(e.target.value)} className="form-input" placeholder="Seu nome completo" required />
+                  <input
+                    type="text"
+                    value={fullName}
+                    onChange={(e) => setFullName(e.target.value)}
+                    className="form-input"
+                    placeholder="Seu nome completo"
+                    required
+                  />
                 </div>
               )}
 
               <div>
                 <label className="form-label">E-mail</label>
-                <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="form-input" placeholder="seunome@gmail.com" required />
+                <input
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="form-input"
+                  placeholder="seunome@gmail.com"
+                  required
+                />
                 {mode === 'register' && (
-                  <p className="text-[11px] text-steel-600 mt-1.5">
+                  <p className="mt-1.5 text-[11px] text-steel-600">
                     Use um e-mail real. O Supabase não aceita @exemplo.com ou domínios de teste.
                   </p>
                 )}
@@ -158,38 +261,33 @@ export default function LoginPage({ onBack }: LoginPageProps) {
                     minLength={6}
                     required
                   />
-                  <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-3 top-1/2 -translate-y-1/2 text-steel-600">
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-steel-600"
+                  >
                     {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                   </button>
                 </div>
               </div>
 
-              {mode === 'register' && (
-                <div>
-                  <label className="form-label">Perfil de acesso</label>
-                  <select value={role} onChange={(e) => setRole(e.target.value as typeof role)} className="form-select">
-                    <option value="gestor">Gestor</option>
-                    <option value="cliente">Cliente</option>
-                    <option value="credenciado">Credenciado</option>
-                  </select>
-                </div>
-              )}
-
               {error && (
-                <div className="bg-signal-red-600/5 border border-signal-red-600/20 text-signal-red-600 text-sm rounded-lg px-4 py-3">
+                <div className="rounded-lg border border-signal-red-600/20 bg-signal-red-600/5 px-4 py-3 text-sm text-signal-red-600">
                   {error}
                 </div>
               )}
 
               {success && (
-                <div className="bg-signal-green-600/5 border border-signal-green-600/20 text-signal-green-600 text-sm rounded-lg px-4 py-3">
+                <div className="rounded-lg border border-signal-green-600/20 bg-signal-green-600/5 px-4 py-3 text-sm text-signal-green-600">
                   {success}
                 </div>
               )}
 
               <button type="submit" disabled={loading} className="btn-primary w-full justify-center py-2.5">
                 {loading ? (
-                  <><Loader2 size={16} className="animate-spin" /> Aguarde...</>
+                  <>
+                    <Loader2 size={16} className="animate-spin" /> Aguarde...
+                  </>
                 ) : mode === 'login' ? (
                   'Entrar'
                 ) : (
@@ -200,8 +298,12 @@ export default function LoginPage({ onBack }: LoginPageProps) {
 
             <div className="mt-5 text-center">
               <button
-                onClick={() => { setMode(mode === 'login' ? 'register' : 'login'); setError(''); }}
-                className="text-sm text-brass-500 hover:text-brass-400 font-medium transition-colors"
+                type="button"
+                onClick={() => {
+                  setMode(mode === 'login' ? 'register' : 'login');
+                  setError('');
+                }}
+                className="text-sm font-medium text-brass-500 transition-colors hover:text-brass-400"
               >
                 {mode === 'login' ? 'Não tem conta? Cadastre-se' : 'Já tem conta? Faça login'}
               </button>
