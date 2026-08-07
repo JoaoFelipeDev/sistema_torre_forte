@@ -4,10 +4,10 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
-        display: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
-        archivo: ['Archivo', 'Inter', 'system-ui', 'sans-serif'],
-        barlow: ['Barlow', 'Inter', 'system-ui', 'sans-serif'],
+        sans: ['Roboto', 'system-ui', '-apple-system', 'sans-serif'],
+        display: ['Roboto', 'system-ui', '-apple-system', 'sans-serif'],
+        archivo: ['Roboto', 'system-ui', 'sans-serif'],
+        barlow: ['Roboto', 'system-ui', 'sans-serif'],
         mono: ['JetBrains Mono', 'ui-monospace', 'monospace'],
       },
       colors: {

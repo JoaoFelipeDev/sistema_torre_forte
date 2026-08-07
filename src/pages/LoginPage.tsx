@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { ArrowLeft, Building2, Eye, EyeOff, Loader2, Shield, Store, type LucideIcon } from 'lucide-react';
 import BrandLogo from '../components/BrandLogo';
 import { useAuth } from '../contexts/AuthContext';
+import { toast } from '../lib/toast';
 import { UserRole } from '../types';
 
 interface LoginPageProps {
@@ -13,24 +14,46 @@ const LOGIN_ROLES: {
   title: string;
   description: string;
   icon: LucideIcon;
+  /** Fundo do card na seleção */
+  tileClass: string;
+  hoverClass: string;
+  /** Accent no formulário */
+  accentText: string;
+  accentBar: string;
+  accentBtn: string;
 }[] = [
   {
     role: 'cliente',
     title: 'Cliente',
     description: 'Empresas e frota sob contrato',
     icon: Building2,
+    tileClass: 'bg-brass-500',
+    hoverClass: 'hover:bg-[#6f8600]',
+    accentText: 'text-brass-500',
+    accentBar: 'bg-brass-500',
+    accentBtn: 'bg-brass-500 hover:bg-brass-400 border-brass-500',
   },
   {
     role: 'credenciado',
     title: 'Credenciado',
     description: 'Oficinas e rede de serviços',
     icon: Store,
+    tileClass: 'bg-accent-orange',
+    hoverClass: 'hover:bg-[#d4621a]',
+    accentText: 'text-accent-orange',
+    accentBar: 'bg-accent-orange',
+    accentBtn: 'bg-accent-orange hover:bg-[#d4621a] border-accent-orange',
   },
   {
     role: 'gestor',
     title: 'Gestor',
     description: 'Operação da plataforma',
     icon: Shield,
+    tileClass: 'bg-[#2A2E36]',
+    hoverClass: 'hover:bg-[#1a1d22]',
+    accentText: 'text-brass-400',
+    accentBar: 'bg-brass-500',
+    accentBtn: 'bg-brass-500 hover:bg-brass-400 border-brass-500',
   },
 ];
 
@@ -46,6 +69,7 @@ export default function LoginPage({ onBack }: LoginPageProps) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const [roleNotice, setRoleNotice] = useState('');
 
   const roleMeta = LOGIN_ROLES.find((r) => r.role === selectedRole);
 
@@ -55,12 +79,14 @@ export default function LoginPage({ onBack }: LoginPageProps) {
     }
   }, [inactiveAccountError]);
 
-  function selectRole(role: UserRole) {
+  function selectRole(role: UserRole, notice = '') {
     setSelectedRole(role);
     setStep('auth');
     setMode('login');
     setError('');
     setSuccess('');
+    setRoleNotice(notice);
+    setPassword('');
     clearInactiveError();
   }
 
@@ -69,6 +95,7 @@ export default function LoginPage({ onBack }: LoginPageProps) {
     setSelectedRole(null);
     setError('');
     setSuccess('');
+    setRoleNotice('');
     clearInactiveError();
   }
 
@@ -78,11 +105,26 @@ export default function LoginPage({ onBack }: LoginPageProps) {
 
     setError('');
     setSuccess('');
+    setRoleNotice('');
     clearInactiveError();
     setLoading(true);
 
     if (mode === 'login') {
-      const { error: signInError } = await signIn(email, password, selectedRole);
+      const { error: signInError, roleMismatch } = await signIn(email, password, selectedRole);
+      if (roleMismatch) {
+        const correct = LOGIN_ROLES.find((r) => r.role === roleMismatch);
+        const wrong = LOGIN_ROLES.find((r) => r.role === selectedRole);
+        const msg =
+          signInError?.message ??
+          `Esta conta é de ${correct?.title}. Abrimos o login correto para você.`;
+        toast.warning(msg);
+        selectRole(
+          roleMismatch,
+          `Você tentou entrar como ${wrong?.title}, mas esta conta é de ${correct?.title}. Continue o login abaixo.`,
+        );
+        setLoading(false);
+        return;
+      }
       if (signInError) {
         setError(signInError.message);
       }
@@ -106,7 +148,11 @@ export default function LoginPage({ onBack }: LoginPageProps) {
       } else {
         setSuccess('Conta criada. Entrando...');
         setTimeout(async () => {
-          const { error: signInError } = await signIn(email, password, selectedRole);
+          const { error: signInError, roleMismatch } = await signIn(email, password, selectedRole);
+          if (roleMismatch) {
+            selectRole(roleMismatch, signInError?.message ?? '');
+            return;
+          }
           if (signInError) setError(signInError.message);
         }, 800);
       }
@@ -147,18 +193,23 @@ export default function LoginPage({ onBack }: LoginPageProps) {
           </div>
 
           <div className="grid flex-1 grid-cols-1 sm:grid-cols-3">
-            {LOGIN_ROLES.map(({ role, title, description, icon: Icon }) => (
+            {LOGIN_ROLES.map(({ role, title, description, icon: Icon, tileClass, hoverClass }) => (
               <button
                 key={role}
                 type="button"
                 data-testid={`login-role-${role}`}
                 onClick={() => selectRole(role)}
-                className="group relative flex min-h-[220px] flex-col items-center justify-center gap-4 border border-white/10 bg-brass-500 px-6 py-10 text-center transition-colors duration-300 hover:bg-[#2A2E36] sm:min-h-0"
+                className={`group relative flex min-h-[220px] flex-col items-center justify-center gap-4 border border-white/10 px-6 py-10 text-center transition-colors duration-300 sm:min-h-0 ${tileClass} ${hoverClass}`}
               >
-                <Icon
-                  className="h-14 w-14 text-white transition-transform duration-300 group-hover:scale-110"
-                  strokeWidth={1.4}
-                />
+                {role === 'gestor' && (
+                  <span className="absolute inset-x-0 top-0 h-1 bg-brass-500" />
+                )}
+                <div className={`grid h-16 w-16 place-items-center rounded-2xl bg-white/15 ${role === 'gestor' ? 'ring-1 ring-brass-500/50' : ''}`}>
+                  <Icon
+                    className="h-9 w-9 text-white transition-transform duration-300 group-hover:scale-110"
+                    strokeWidth={1.4}
+                  />
+                </div>
                 <div>
                   <p className="font-display text-xl font-bold uppercase tracking-[0.08em] text-white">
                     {title}
@@ -202,11 +253,22 @@ export default function LoginPage({ onBack }: LoginPageProps) {
             <BrandLogo showWordmark />
           </div>
 
-          <div className="panel p-8 shadow-lg">
+          <div className="panel relative overflow-hidden p-8 shadow-lg">
+            <span className={`absolute inset-x-0 top-0 h-1 ${roleMeta?.accentBar ?? 'bg-brass-500'}`} />
             <div className="mb-6">
-              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-brass-500">
-                {roleMeta?.title ?? 'Acesso'}
-              </p>
+              <div className="mb-3 flex items-center gap-2">
+                {roleMeta && (() => {
+                  const RoleIcon = roleMeta.icon;
+                  return (
+                    <span className={`grid h-9 w-9 place-items-center rounded-xl bg-navy-950/40 ${roleMeta.accentText}`}>
+                      <RoleIcon size={18} strokeWidth={1.6} />
+                    </span>
+                  );
+                })()}
+                <p className={`text-xs font-semibold uppercase tracking-[0.18em] ${roleMeta?.accentText ?? 'text-brass-500'}`}>
+                  {roleMeta?.title ?? 'Acesso'}
+                </p>
+              </div>
               <h2 className="mt-1 text-2xl font-display font-bold text-fog-100">
                 {mode === 'login' ? 'Entrar' : 'Criar conta'}
               </h2>
@@ -216,6 +278,15 @@ export default function LoginPage({ onBack }: LoginPageProps) {
                   : `Cadastro como ${roleMeta?.title?.toLowerCase() ?? 'usuário'}`}
               </p>
             </div>
+
+            {roleNotice && (
+              <div
+                className="mb-4 rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-200"
+                data-testid="login-role-mismatch"
+              >
+                {roleNotice}
+              </div>
+            )}
 
             <form onSubmit={handleSubmit} className="space-y-4">
               {mode === 'register' && (
@@ -283,7 +354,11 @@ export default function LoginPage({ onBack }: LoginPageProps) {
                 </div>
               )}
 
-              <button type="submit" disabled={loading} className="btn-primary w-full justify-center py-2.5">
+              <button
+                type="submit"
+                disabled={loading}
+                className={`inline-flex w-full items-center justify-center gap-2 rounded-lg border px-4 py-2.5 text-sm font-semibold text-white transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${roleMeta?.accentBtn ?? 'btn-primary'}`}
+              >
                 {loading ? (
                   <>
                     <Loader2 size={16} className="animate-spin" /> Aguarde...
@@ -302,8 +377,9 @@ export default function LoginPage({ onBack }: LoginPageProps) {
                 onClick={() => {
                   setMode(mode === 'login' ? 'register' : 'login');
                   setError('');
+                  setRoleNotice('');
                 }}
-                className="text-sm font-medium text-brass-500 transition-colors hover:text-brass-400"
+                className={`text-sm font-medium transition-colors ${roleMeta?.accentText ?? 'text-brass-500'} hover:opacity-80`}
               >
                 {mode === 'login' ? 'Não tem conta? Cadastre-se' : 'Já tem conta? Faça login'}
               </button>

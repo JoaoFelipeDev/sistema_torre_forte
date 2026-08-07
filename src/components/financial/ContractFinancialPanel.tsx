@@ -1,12 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Contract, FinancialTransaction } from '../../types';
 import { supabase } from '../../lib/supabase';
 import { getContractFinancials, ALERT_THRESHOLD } from '../../lib/finance';
-import BalanceGauge from './BalanceGauge';
 import FinancialWaterfall from './FinancialWaterfall';
 import LedgerTimeline from './LedgerTimeline';
 import LedgerExportControls from './LedgerExportControls';
 import AnimatedCurrency from './AnimatedCurrency';
+import DonutChart from '../dashboard/DonutChart';
 
 interface ContractFinancialPanelProps {
   contract: Contract;
@@ -26,6 +26,18 @@ export default function ContractFinancialPanel({
   const [loadingLedger, setLoadingLedger] = useState(false);
   const isAlert = financials.pctCommitted >= ALERT_THRESHOLD;
 
+  const consumptionDonut = useMemo(() => {
+    const committed = Math.max(0, financials.committed);
+    const available = Math.max(0, financials.availableBalance);
+    if (committed <= 0 && available <= 0) {
+      return [{ label: 'Sem dados', value: 1, color: '#E5E7EB' }];
+    }
+    return [
+      { label: 'Empenhado', value: committed || 0.0001, color: '#91AF00' },
+      { label: 'Saldo', value: available || 0.0001, color: '#D4D4D4' },
+    ];
+  }, [financials.committed, financials.availableBalance]);
+
   useEffect(() => {
     if (!showLedger) return;
     setLoadingLedger(true);
@@ -42,9 +54,9 @@ export default function ContractFinancialPanel({
   }, [contract.id, showLedger]);
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       {isAlert && (
-        <div className="flex items-center gap-2 px-4 py-2.5 rounded-lg border border-signal-red-600/30 bg-signal-red-600/5">
+        <div className="flex items-center gap-2 px-4 py-2.5 rounded-xl border border-signal-red-600/30 bg-signal-red-600/5">
           <span className="w-2 h-2 rounded-full bg-signal-red-600 animate-pulse" />
           <p className="text-xs text-signal-red-600 font-medium">
             Contrato consumiu {financials.pctCommitted.toFixed(1)}% do valor — acima do limiar de {ALERT_THRESHOLD}%
@@ -52,32 +64,50 @@ export default function ContractFinancialPanel({
         </div>
       )}
 
-      <div className={`grid ${compact ? 'grid-cols-1' : 'grid-cols-1 lg:grid-cols-3'} gap-4`}>
-        <div className="panel p-5 flex flex-col items-center justify-center">
-          <BalanceGauge pctCommitted={financials.pctCommitted} label="Consumo do contrato" />
-          <div className="mt-3 text-center">
-            <p className="text-xs text-steel-600">Saldo disponível</p>
-            <AnimatedCurrency
-              value={financials.availableBalance}
-              className={`text-lg font-bold ${financials.availableBalance < 0 ? 'text-signal-red-600' : 'text-signal-green-600'}`}
-            />
-          </div>
+      <div className={`grid gap-5 ${compact ? 'grid-cols-1' : 'grid-cols-1 lg:grid-cols-12'}`}>
+        <div className={`${compact ? '' : 'lg:col-span-4'} flex flex-col items-center justify-center rounded-xl border border-accent-gray/70 bg-navy-800/40 px-4 py-6`}>
+          <DonutChart
+            data={consumptionDonut}
+            size={compact ? 120 : 140}
+            strokeWidth={compact ? 16 : 18}
+            centerValue={`${financials.pctCommitted.toFixed(0)}%`}
+            centerLabel="Consumido"
+          />
+          <p className="mt-4 text-[10px] font-display font-semibold uppercase tracking-wider text-steel-500">
+            Saldo disponível
+          </p>
+          <AnimatedCurrency
+            value={financials.availableBalance}
+            className={`mt-1 text-xl font-display font-bold tabular-nums ${
+              financials.availableBalance < 0 ? 'text-signal-red-600' : 'text-brass-500'
+            }`}
+          />
+          <p className="mt-1 text-[11px] text-steel-500">
+            de <span className="font-mono text-fog-100">{new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }).format(financials.total)}</span> contratados
+          </p>
         </div>
 
-        <div className={compact ? '' : 'lg:col-span-2'}>
-          <FinancialWaterfall data={financials} compact={compact} />
+        <div className={compact ? '' : 'lg:col-span-8'}>
+          <h4 className="mb-3 text-xs font-display font-semibold uppercase tracking-wider text-fog-100">
+            Fluxo financeiro
+          </h4>
+          <FinancialWaterfall data={financials} compact={compact} bare hideTitle />
         </div>
       </div>
 
       {showLedger && (
-        <>
+        <div className="space-y-3 border-t border-accent-gray/60 pt-4">
+          <h4 className="text-xs font-display font-semibold uppercase tracking-wider text-fog-100">
+            Movimentações
+          </h4>
           <LedgerExportControls
             contractId={contract.id}
             contractNumber={contract.contract_number}
             clientName={clientName}
+            compact
           />
           <LedgerTimeline transactions={transactions} loading={loadingLedger} />
-        </>
+        </div>
       )}
     </div>
   );

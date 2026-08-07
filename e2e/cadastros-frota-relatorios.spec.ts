@@ -60,7 +60,9 @@ test.describe('Cadastros — Usuários', () => {
     await expect(page.getByRole('columnheader', { name: 'Perfil' })).toBeVisible();
     await expect(page.getByRole('columnheader', { name: 'Vínculo' })).toBeVisible();
     await expect(page.getByRole('columnheader', { name: 'Status' })).toBeVisible();
-    await expect(page.getByPlaceholder('Buscar por nome, e-mail ou perfil...')).toBeVisible();
+    await expect(page.getByPlaceholder('Buscar por nome, e-mail, perfil ou vínculo...')).toBeVisible();
+    await expect(page.getByTestId('users-filter-link')).toBeVisible();
+    await expect(page.getByTestId('users-filter-role')).toBeVisible();
   });
 
   test('abre modal de edição de perfil', async ({ page }) => {

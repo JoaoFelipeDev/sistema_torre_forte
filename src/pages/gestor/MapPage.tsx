@@ -195,7 +195,7 @@ export default function MapPage() {
       const kindLabel = e.kind === 'credenciado' ? 'Credenciado' : 'Posto de Combustível';
       const kindColor = e.kind === 'credenciado' ? '#2563eb' : '#d97706';
       marker.bindPopup(`
-        <div style="min-width:200px;font-family:Inter,system-ui,sans-serif;background:#0f2035;color:#edf1f4;padding:10px 12px;border-radius:8px">
+        <div style="min-width:200px;font-family:Roboto,system-ui,sans-serif;background:#0f2035;color:#edf1f4;padding:10px 12px;border-radius:8px">
           <div style="display:flex;align-items:center;gap:6px;margin-bottom:8px">
             <span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${kindColor};flex-shrink:0"></span>
             <span style="font-size:10px;text-transform:uppercase;letter-spacing:.05em;color:${kindColor};font-weight:600">${kindLabel}</span>

@@ -1,6 +1,9 @@
-import { useEffect, useState, useRef } from 'react';
-import { Anchor, Car, CheckCircle, ClipboardList, Clock, FileText, Plane, Plus, Truck, Wrench } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Anchor, Calendar, Car, CheckCircle, Clock, DollarSign, FileText, Plane, Plus, Radio, Truck, TrendingUp, Wrench,
+} from 'lucide-react';
 import gsap from 'gsap';
+import { motion } from 'motion/react';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../contexts/AuthContext';
 import { requestOpenChamado, useNavigation } from '../../contexts/NavigationContext';
@@ -8,9 +11,17 @@ import { Aircraft, Contract, Machine, PreventivePlan, ServiceOrder, Vehicle, Ves
 import { formatCurrency, formatDate, OS_STATUS_COLORS, OS_STATUS_LABELS } from '../../lib/utils';
 import {
   formatDueSummary, getPlanAssetLabel, getPlanCurrentMeter, getPreventiveUrgency, urgencyBadgeClass, urgencyLabel,
+  countByUrgency,
 } from '../../lib/preventive';
 import ContractFinancialPanel from '../../components/financial/ContractFinancialPanel';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
+import KpiCard from '../../components/dashboard/KpiCard';
+import DonutChart from '../../components/dashboard/DonutChart';
+import OsTrendChart from '../../components/dashboard/OsTrendChart';
+import {
+  OPEN_STATUSES, INVOICED_STATUSES,
+  buildOsTrendData, buildStatusDonut, buildFleetDonut, completionPercent, computeLeadOrCompletion,
+} from '../../lib/dashboard-charts';
 
 export default function ClienteDashboard() {
   const { profile } = useAuth();
@@ -21,7 +32,7 @@ export default function ClienteDashboard() {
   const [machines, setMachines] = useState<Machine[]>([]);
   const [aircraft, setAircraft] = useState<Aircraft[]>([]);
   const [orders, setOrders] = useState<ServiceOrder[]>([]);
-  const [preventiveAlerts, setPreventiveAlerts] = useState<Array<PreventivePlan & { urgency: ReturnType<typeof getPreventiveUrgency>; assetLabel: string }>>([]);
+  const [preventivePlans, setPreventivePlans] = useState<PreventivePlan[]>([]);
   const [loading, setLoading] = useState(true);
   const kpiRef = useRef<HTMLDivElement>(null);
   const reduced = useReducedMotion();
@@ -36,11 +47,11 @@ export default function ClienteDashboard() {
   }, [profile]);
 
   useEffect(() => {
-    if (reduced || !kpiRef.current) return;
+    if (reduced || loading || !kpiRef.current) return;
     gsap.fromTo(
       kpiRef.current.children,
-      { opacity: 0, y: 16 },
-      { opacity: 1, y: 0, duration: 0.5, stagger: 0.08, ease: 'power2.out' }
+      { opacity: 0, y: 24 },
+      { opacity: 1, y: 0, duration: 0.6, stagger: 0.08, ease: 'power3.out' },
     );
   }, [loading, reduced]);
 
@@ -55,7 +66,7 @@ export default function ClienteDashboard() {
       supabase.from('aircraft').select('*').eq('client_id', clientId).order('created_at', { ascending: false }),
       supabase.from('service_orders').select('*, credenciados(razao_social)').eq('client_id', clientId).order('created_at', { ascending: false }),
       supabase.from('preventive_plans').select(`
-        id, title, interval_type, interval_value, next_due_value, next_due_date, active, asset_type,
+        id, title, interval_type, interval_value, next_due_value, next_due_date, active, asset_type, client_id,
         vehicles(plate, brand, model, current_km),
         vessels(name, vessel_type, hour_meter),
         machines(name, machine_type, current_hours, current_km),
@@ -68,17 +79,54 @@ export default function ClienteDashboard() {
     setMachines(mc.data ?? []);
     setAircraft(ac.data ?? []);
     setOrders((os.data ?? []) as ServiceOrder[]);
-    const alerts = ((pp.data ?? []) as unknown as PreventivePlan[])
+    setPreventivePlans((pp.data ?? []) as unknown as PreventivePlan[]);
+    setLoading(false);
+  }
+
+  const fleet = useMemo(() => ({
+    vehicles: vehicles.length,
+    vessels: vessels.length,
+    machines: machines.length,
+    aircraft: aircraft.length,
+  }), [vehicles, vessels, machines, aircraft]);
+
+  const frotaTotal = fleet.vehicles + fleet.vessels + fleet.machines + fleet.aircraft;
+
+  const preventiveStats = useMemo(() => {
+    const enriched = preventivePlans.map((p) => ({
+      urgency: getPreventiveUrgency(p, getPlanCurrentMeter(p)),
+    }));
+    return countByUrgency(enriched);
+  }, [preventivePlans]);
+
+  const preventiveAlerts = useMemo(() => (
+    preventivePlans
       .map((plan) => {
-        const currentMeter = getPlanCurrentMeter(plan);
-        const urgency = getPreventiveUrgency(plan, currentMeter);
+        const urgency = getPreventiveUrgency(plan, getPlanCurrentMeter(plan));
         return { ...plan, urgency, assetLabel: getPlanAssetLabel(plan) };
       })
       .filter((p) => p.urgency === 'overdue' || p.urgency === 'due_soon')
-      .sort((a, b) => (a.urgency === 'overdue' ? -1 : 0) - (b.urgency === 'overdue' ? -1 : 0));
-    setPreventiveAlerts(alerts);
-    setLoading(false);
-  }
+      .sort((a, b) => (a.urgency === 'overdue' ? -1 : 0) - (b.urgency === 'overdue' ? -1 : 0))
+  ), [preventivePlans]);
+
+  const kpis = useMemo(() => {
+    const osAbertas = orders.filter((o) => OPEN_STATUSES.includes(o.status)).length;
+    const osFaturadas = orders.filter((o) => INVOICED_STATUSES.includes(o.status)).length;
+    const valorFaturado = orders
+      .filter((o) => INVOICED_STATUSES.includes(o.status))
+      .reduce((s, o) => s + (o.approved_value ?? 0), 0);
+    const lead = computeLeadOrCompletion(orders);
+    return { osAbertas, frotaTotal, osFaturadas, valorFaturado, lead };
+  }, [orders, frotaTotal]);
+
+  const trendData = useMemo(() => buildOsTrendData(orders), [orders]);
+  const osStatusDonut = useMemo(() => buildStatusDonut(orders), [orders]);
+  const fleetDonut = useMemo(() => buildFleetDonut(fleet), [fleet]);
+  const completionPct = useMemo(() => completionPercent(orders), [orders]);
+
+  const panelMotion = reduced
+    ? {}
+    : { initial: { opacity: 0, y: 16 }, animate: { opacity: 1, y: 0 }, transition: { duration: 0.45 } };
 
   if (!profile?.client_id) {
     return (
@@ -99,33 +147,19 @@ export default function ClienteDashboard() {
     );
   }
 
-  const osAberta = orders.filter((o) => ['aberta', 'em_analise', 'aguardando_diagnostico', 'aguardando_orcamento', 'aguardando_aprovacao'].includes(o.status)).length;
-  const osEmExecucao = orders.filter((o) => ['aprovada', 'em_execucao', 'aguardando_liberacao'].includes(o.status)).length;
-  const osFinalizada = orders.filter((o) => ['finalizada', 'faturada', 'paga'].includes(o.status)).length;
-  const totalAtivos = vehicles.length + vessels.length + machines.length + aircraft.length;
-
-  const fleetKpis = [
-    { label: 'Veículos', value: vehicles.length, icon: <Car size={18} />, color: 'text-brass-500 bg-brass-500/10' },
-    { label: 'Embarcações', value: vessels.length, icon: <Anchor size={18} />, color: 'text-steel-600 bg-steel-600/10' },
-    { label: 'Máquinas', value: machines.length, icon: <Truck size={18} />, color: 'text-orange-400 bg-orange-500/15' },
-    { label: 'Aeronaves', value: aircraft.length, icon: <Plane size={18} />, color: 'text-cyan-300 bg-chart-5/10' },
-  ];
-
-  const osKpis = [
-    { label: 'OS em Aberto', value: osAberta, icon: <Clock size={18} />, color: 'text-brass-500 bg-brass-500/10' },
-    { label: 'Em Execução', value: osEmExecucao, icon: <ClipboardList size={18} />, color: 'text-steel-600 bg-steel-600/10' },
-    { label: 'Concluídas', value: osFinalizada, icon: <CheckCircle size={18} />, color: 'text-signal-green-600 bg-signal-green-600/10' },
-  ];
-
   return (
-    <div className="p-6 space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+    <div className="p-4 md:p-6 space-y-6 min-h-full bg-navy-950">
+      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
         <div>
-          <h1 className="page-title">Meu Painel</h1>
+          <div className="flex items-center gap-2 mb-1">
+            <Radio size={16} className="text-brass-500 animate-pulse" />
+            <span className="text-[11px] uppercase tracking-[0.2em] text-brass-500 font-medium">Painel do Cliente</span>
+          </div>
+          <h1 className="page-title text-glow-lime">Meu Painel</h1>
           <p className="page-subtitle">
-            Visão geral do seu contrato e operação
-            {totalAtivos > 0 && (
-              <span className="text-steel-500"> · {totalAtivos} ativo{totalAtivos !== 1 ? 's' : ''} na frota</span>
+            Visão em tempo real do contrato, frota e ordens de serviço
+            {frotaTotal > 0 && (
+              <span className="text-steel-500"> · {frotaTotal} ativo{frotaTotal !== 1 ? 's' : ''} na frota</span>
             )}
           </p>
         </div>
@@ -138,59 +172,118 @@ export default function ClienteDashboard() {
         </button>
       </div>
 
+      <div ref={kpiRef} className="grid grid-cols-2 lg:grid-cols-5 gap-3 md:gap-4" data-testid="cliente-os-kpis">
+        <KpiCard label="OS em Andamento" value={kpis.osAbertas} icon={<Clock size={18} />} accent="lime" />
+        <KpiCard label="Frota Total" value={kpis.frotaTotal} icon={<Truck size={18} />} accent="steel" />
+        <KpiCard label="OS Faturadas" value={kpis.osFaturadas} icon={<CheckCircle size={18} />} accent="green" />
+        <KpiCard label="Valor Faturado" value={kpis.valorFaturado} icon={<DollarSign size={18} />} format="currency" accent="purple" />
+        <KpiCard
+          label={kpis.lead.label}
+          value={kpis.lead.value}
+          icon={<TrendingUp size={18} />}
+          format={kpis.lead.format}
+          suffix={kpis.lead.suffix}
+          accent="lime"
+        />
+      </div>
+
+      {(preventiveStats.overdue > 0 || preventiveStats.due_soon > 0) && (
+        <div className="grid grid-cols-2 gap-3 md:gap-4">
+          <KpiCard label="Preventiva Atrasada" value={preventiveStats.overdue} icon={<Wrench size={18} />} accent="steel" />
+          <KpiCard label="Preventiva Vencendo" value={preventiveStats.due_soon} icon={<Calendar size={18} />} accent="lime" />
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 min-w-0">
+        <motion.div {...panelMotion} className="xl:col-span-7 dashboard-panel min-w-0">
+          <div className="flex items-center justify-between mb-4">
+            <h3 className="text-xs font-display font-semibold text-fog-100 uppercase tracking-wider">Evolução Mensal de OS</h3>
+            <div className="flex gap-3 text-[10px] text-steel-400">
+              <span className="flex items-center gap-1"><span className="w-3 h-0.5 bg-brass-500 inline-block" /> Concluídas</span>
+              <span className="flex items-center gap-1"><span className="w-3 h-0.5 bg-accent-purple inline-block" /> Total</span>
+            </div>
+          </div>
+          <OsTrendChart data={trendData} />
+        </motion.div>
+
+        <motion.div {...panelMotion} className="xl:col-span-5 dashboard-panel">
+          <h3 className="text-xs font-display font-semibold text-fog-100 uppercase tracking-wider mb-4">SLA / Conclusão</h3>
+          <div className="flex items-center justify-around gap-4">
+            <DonutChart data={osStatusDonut} centerValue={`${completionPct}%`} centerLabel="Concluídas" />
+          </div>
+        </motion.div>
+
+        <motion.div {...panelMotion} className="xl:col-span-4 dashboard-panel">
+          <h3 className="text-xs font-display font-semibold text-fog-100 uppercase tracking-wider mb-4">OS por Status</h3>
+          <DonutChart data={osStatusDonut} size={120} strokeWidth={18} />
+        </motion.div>
+
+        <motion.div {...panelMotion} className="xl:col-span-4 dashboard-panel" data-testid="cliente-frota-kpis">
+          <h3 className="text-xs font-display font-semibold text-fog-100 uppercase tracking-wider mb-4">Mix de Frota</h3>
+          <DonutChart
+            data={fleetDonut}
+            size={120}
+            strokeWidth={18}
+            centerValue={String(frotaTotal)}
+            centerLabel="Ativos"
+          />
+          <div className="mt-4 grid grid-cols-2 gap-2 text-xs">
+            {[
+              { label: 'Veículos', value: fleet.vehicles, icon: Car },
+              { label: 'Embarcações', value: fleet.vessels, icon: Anchor },
+              { label: 'Máquinas', value: fleet.machines, icon: Truck },
+              { label: 'Aeronaves', value: fleet.aircraft, icon: Plane },
+            ].map(({ label, value, icon: Icon }) => (
+              <div key={label} className="flex items-center gap-2 text-steel-400">
+                <Icon size={13} className="text-brass-500" />
+                <span>{label}</span>
+                <span className="ml-auto font-mono text-fog-100">{value}</span>
+              </div>
+            ))}
+          </div>
+        </motion.div>
+
+        <motion.div {...panelMotion} className="xl:col-span-4 dashboard-panel">
+          <h3 className="text-xs font-display font-semibold text-fog-100 uppercase tracking-wider mb-4">OS Concluídas</h3>
+          <DonutChart
+            data={osStatusDonut}
+            size={120}
+            strokeWidth={18}
+            centerValue={`${completionPct}%`}
+            centerLabel="Taxa"
+          />
+          <p className="mt-4 text-center text-xs text-steel-500">
+            {orders.filter((o) => ['finalizada', 'faturada', 'paga'].includes(o.status)).length} de {orders.length} ordens
+          </p>
+        </motion.div>
+      </div>
+
       {contract ? (
-        <div className="panel p-6">
-          <div className="flex items-center gap-2 mb-4">
+        <motion.div {...panelMotion} className="dashboard-panel">
+          <div className="mb-5 flex flex-wrap items-center gap-2 border-b border-accent-gray/60 pb-4">
             <FileText size={16} className="text-brass-500" />
-            <span className="font-mono text-sm text-brass-500 font-semibold">{contract.contract_number}</span>
+            <h3 className="text-xs font-display font-semibold uppercase tracking-wider text-fog-100">
+              Funil do contrato
+            </h3>
+            <span className="font-mono text-sm font-semibold text-brass-500">{contract.contract_number}</span>
             <span className="badge bg-signal-green-600/10 text-signal-green-600">Ativo</span>
-            <span className="text-xs text-steel-600 ml-auto">
+            <span className="ml-auto text-xs text-steel-500">
               {formatDate(contract.start_date)} — {formatDate(contract.end_date)}
             </span>
           </div>
           <ContractFinancialPanel contract={contract} showLedger />
-        </div>
+        </motion.div>
       ) : (
-        <div className="panel p-8 text-center">
-          <p className="text-steel-600 text-sm">Nenhum contrato ativo. Cadastre o primeiro contrato com o gestor.</p>
+        <div className="dashboard-panel py-10 text-center text-sm text-steel-500">
+          Nenhum contrato ativo. Cadastre o primeiro contrato com o gestor.
         </div>
       )}
 
-      <div>
-        <p className="text-xs font-semibold text-steel-500 uppercase tracking-wide mb-3">Frota</p>
-        <div ref={kpiRef} className="grid grid-cols-2 lg:grid-cols-4 gap-4" data-testid="cliente-frota-kpis">
-          {fleetKpis.map((s) => (
-            <div key={s.label} className="panel p-4 flex items-center gap-3">
-              <div className={`w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 ${s.color}`}>{s.icon}</div>
-              <div>
-                <p className="text-2xl font-mono font-bold text-fog-100">{s.value}</p>
-                <p className="text-xs text-steel-600">{s.label}</p>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      <div>
-        <p className="text-xs font-semibold text-steel-500 uppercase tracking-wide mb-3">Ordens de Serviço</p>
-        <div className="grid grid-cols-3 gap-4" data-testid="cliente-os-kpis">
-          {osKpis.map((s) => (
-            <div key={s.label} className="panel p-4 flex items-center gap-3">
-              <div className={`w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 ${s.color}`}>{s.icon}</div>
-              <div>
-                <p className="text-2xl font-mono font-bold text-fog-100">{s.value}</p>
-                <p className="text-xs text-steel-600">{s.label}</p>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-
       {preventiveAlerts.length > 0 && (
-        <div className="panel overflow-hidden" data-testid="cliente-preventive-alerts">
+        <div className="dashboard-panel overflow-hidden !p-0" data-testid="cliente-preventive-alerts">
           <div className="px-5 py-4 border-b border-steel-600/10 flex items-center gap-2">
             <Wrench size={16} className="text-amber-400" />
-            <h3 className="text-sm font-display font-semibold text-fog-100">Manutenção Preventiva</h3>
+            <h3 className="text-xs font-display font-semibold text-fog-100 uppercase tracking-wider">Manutenção Preventiva</h3>
             <button
               type="button"
               onClick={() => navigate('preventive-plans')}
@@ -215,124 +308,20 @@ export default function ClienteDashboard() {
         </div>
       )}
 
-      {(vehicles.length > 0 || vessels.length > 0 || machines.length > 0 || aircraft.length > 0) && (
-        <div className="grid lg:grid-cols-2 gap-5">
-          {vehicles.length > 0 && (
-            <div className="panel overflow-hidden">
-              <div className="px-5 py-4 border-b border-steel-600/10 flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <Car size={16} className="text-brass-500" />
-                  <h3 className="text-sm font-display font-semibold text-fog-100">Frota de Veículos</h3>
-                </div>
-                <span className="text-xs text-steel-600">{vehicles.length} total</span>
-              </div>
-              <div className="divide-y divide-steel-600/5">
-                {vehicles.slice(0, 6).map((v) => (
-                  <div key={v.id} className="px-5 py-3 flex items-center justify-between">
-                    <div>
-                      <p className="font-mono font-semibold text-fog-100 text-sm">{v.plate}</p>
-                      <p className="text-xs text-steel-600">{v.brand} {v.model} · {v.year}</p>
-                    </div>
-                    <span className={`badge ${v.status === 'ativo' ? 'bg-signal-green-600/10 text-signal-green-600' : 'bg-steel-600/10 text-steel-600'}`}>
-                      {v.status === 'ativo' ? 'Ativo' : v.status}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-          {vessels.length > 0 && (
-            <div className="panel overflow-hidden">
-              <div className="px-5 py-4 border-b border-steel-600/10 flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <Anchor size={16} className="text-steel-600" />
-                  <h3 className="text-sm font-display font-semibold text-fog-100">Embarcações</h3>
-                </div>
-                <span className="text-xs text-steel-600">{vessels.length} total</span>
-              </div>
-              <div className="divide-y divide-steel-600/5">
-                {vessels.slice(0, 6).map((v) => (
-                  <div key={v.id} className="px-5 py-3 flex items-center justify-between">
-                    <div>
-                      <p className="font-semibold text-fog-100 text-sm">{v.name}</p>
-                      <p className="text-xs text-steel-600">{v.vessel_type} · {v.hour_meter}h</p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-          {machines.length > 0 && (
-            <div className="panel overflow-hidden">
-              <div className="px-5 py-4 border-b border-steel-600/10 flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <Truck size={16} className="text-orange-400" />
-                  <h3 className="text-sm font-display font-semibold text-fog-100">Máquinas e Caminhões</h3>
-                </div>
-                <span className="text-xs text-steel-600">{machines.length} total</span>
-              </div>
-              <div className="divide-y divide-steel-600/5">
-                {machines.slice(0, 6).map((m) => (
-                  <div key={m.id} className="px-5 py-3 flex items-center justify-between">
-                    <div>
-                      <p className="font-semibold text-fog-100 text-sm">{m.name}</p>
-                      <p className="text-xs text-steel-600">
-                        {[m.brand, m.model].filter(Boolean).join(' ')}
-                        {m.plate ? ` · ${m.plate}` : ''}
-                      </p>
-                    </div>
-                    <span className={`badge ${m.status === 'ativo' ? 'bg-signal-green-600/10 text-signal-green-600' : 'bg-steel-600/10 text-steel-600'}`}>
-                      {m.status === 'ativo' ? 'Ativo' : m.status}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-          {aircraft.length > 0 && (
-            <div className="panel overflow-hidden">
-              <div className="px-5 py-4 border-b border-steel-600/10 flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <Plane size={16} className="text-cyan-300" />
-                  <h3 className="text-sm font-display font-semibold text-fog-100">Aeronaves</h3>
-                </div>
-                <span className="text-xs text-steel-600">{aircraft.length} total</span>
-              </div>
-              <div className="divide-y divide-steel-600/5">
-                {aircraft.slice(0, 6).map((a) => (
-                  <div key={a.id} className="px-5 py-3 flex items-center justify-between">
-                    <div>
-                      <p className="font-mono font-semibold text-fog-100 text-sm">{a.registration}</p>
-                      <p className="text-xs text-steel-600">
-                        {[a.manufacturer, a.model].filter(Boolean).join(' ')}
-                        {a.flight_hours != null ? ` · ${a.flight_hours}h` : ''}
-                      </p>
-                    </div>
-                    <span className={`badge ${a.status === 'ativo' ? 'bg-signal-green-600/10 text-signal-green-600' : 'bg-steel-600/10 text-steel-600'}`}>
-                      {a.status === 'ativo' ? 'Ativo' : a.status}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
-      )}
-
-      <div className="panel overflow-hidden">
+      <div className="dashboard-panel overflow-hidden !p-0">
         <div className="px-5 py-4 border-b border-steel-600/10 flex items-center justify-between">
-          <h3 className="text-sm font-display font-semibold text-fog-100">Ordens de Serviço</h3>
+          <h3 className="text-xs font-display font-semibold text-fog-100 uppercase tracking-wider">Ordens de Serviço Recentes</h3>
           <span className="text-xs text-steel-600">{orders.length} total</span>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-sm table-divider">
             <thead>
               <tr className="bg-navy-800 border-b border-steel-600/10">
-                <th className="text-left px-5 py-3 text-xs font-semibold text-steel-600 uppercase">OS</th>
-                <th className="text-left px-5 py-3 text-xs font-semibold text-steel-600 uppercase">Serviço</th>
-                <th className="text-left px-5 py-3 text-xs font-semibold text-steel-600 uppercase">Status</th>
-                <th className="text-left px-5 py-3 text-xs font-semibold text-steel-600 uppercase">Abertura</th>
-                <th className="text-right px-5 py-3 text-xs font-semibold text-steel-600 uppercase">Valor</th>
+                <th className="text-left px-5 py-3 text-[10px] font-semibold text-steel-500 uppercase tracking-wider">OS</th>
+                <th className="text-left px-5 py-3 text-[10px] font-semibold text-steel-500 uppercase tracking-wider">Serviço</th>
+                <th className="text-left px-5 py-3 text-[10px] font-semibold text-steel-500 uppercase tracking-wider">Status</th>
+                <th className="text-left px-5 py-3 text-[10px] font-semibold text-steel-500 uppercase tracking-wider">Abertura</th>
+                <th className="text-right px-5 py-3 text-[10px] font-semibold text-steel-500 uppercase tracking-wider">Valor</th>
               </tr>
             </thead>
             <tbody>

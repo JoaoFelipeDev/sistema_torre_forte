@@ -2,14 +2,14 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Institutional landing — typography helper from creative-motion-page */
+/* Institutional landing — tipografia alinhada ao sistema */
 .institutional {
-  font-family: Barlow, Inter, system-ui, sans-serif;
+  font-family: Roboto, system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 .institutional .eyebrow {
-  font-family: Barlow, Inter, system-ui, sans-serif;
-  font-weight: 600;
+  font-family: Roboto, system-ui, sans-serif;
+  font-weight: 500;
   font-size: 0.72rem;
   letter-spacing: 0.22em;
   text-transform: uppercase;
@@ -88,9 +88,7 @@
 
 @layer base {
   body {
-    font-family: 'Inter', system-ui, -apple-system, sans-serif;
-    font-feature-settings: 'cv11', 'ss01', 'tnum';
-    font-variation-settings: 'opsz' 32;
+    font-family: Roboto, system-ui, -apple-system, sans-serif;
     @apply bg-canvas text-ink antialiased;
   }
   * {

@@ -1,9 +1,24 @@
-import { useEffect, useState } from 'react';
-import { AlertCircle, CheckCircle, ClipboardList, Clock, DollarSign, RefreshCw } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  AlertCircle, CheckCircle, ClipboardList, Clock, DollarSign, Radio, RefreshCw, TrendingUp,
+} from 'lucide-react';
+import gsap from 'gsap';
+import { motion } from 'motion/react';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../contexts/AuthContext';
 import { Budget, ServiceOrder } from '../../types';
-import { BUDGET_STATUS_COLORS, BUDGET_STATUS_LABELS, OS_STATUS_COLORS, OS_STATUS_LABELS, formatCurrency, formatDate } from '../../lib/utils';
+import {
+  BUDGET_STATUS_COLORS, BUDGET_STATUS_LABELS, OS_STATUS_COLORS, OS_STATUS_LABELS,
+  formatCurrency, formatDate,
+} from '../../lib/utils';
+import { useReducedMotion } from '../../hooks/useReducedMotion';
+import KpiCard from '../../components/dashboard/KpiCard';
+import DonutChart from '../../components/dashboard/DonutChart';
+import OsTrendChart from '../../components/dashboard/OsTrendChart';
+import {
+  OPEN_STATUSES, DONE_STATUSES,
+  buildOsTrendData, buildStatusDonut, buildLabeledDonut, completionPercent, computeLeadOrCompletion,
+} from '../../lib/dashboard-charts';
 
 export default function CredenciadoDashboard() {
   const { profile } = useAuth();
@@ -11,6 +26,8 @@ export default function CredenciadoDashboard() {
   const [budgets, setBudgets] = useState<Budget[]>([]);
   const [loading, setLoading] = useState(true);
   const [lastUpdated, setLastUpdated] = useState<Date>(new Date());
+  const kpiRef = useRef<HTMLDivElement>(null);
+  const reduced = useReducedMotion();
 
   useEffect(() => {
     if (!profile) return;
@@ -23,6 +40,15 @@ export default function CredenciadoDashboard() {
     return () => clearInterval(interval);
   }, [profile]);
 
+  useEffect(() => {
+    if (reduced || loading || !kpiRef.current) return;
+    gsap.fromTo(
+      kpiRef.current.children,
+      { opacity: 0, y: 24 },
+      { opacity: 1, y: 0, duration: 0.6, stagger: 0.08, ease: 'power3.out' },
+    );
+  }, [loading, reduced]);
+
   async function loadData() {
     const credenciadoId = profile?.credenciado_id;
     if (!credenciadoId) return;
@@ -31,8 +57,7 @@ export default function CredenciadoDashboard() {
         .from('service_orders')
         .select('*, clients(razao_social), vehicles(plate, brand, model), vessels(name)')
         .eq('credenciado_id', credenciadoId)
-        .order('created_at', { ascending: false })
-        .limit(20),
+        .order('created_at', { ascending: false }),
       supabase
         .from('budgets')
         .select('*, service_orders(os_number, title)')
@@ -44,6 +69,48 @@ export default function CredenciadoDashboard() {
     setLastUpdated(new Date());
     setLoading(false);
   }
+
+  const aguardandoOrcamento = useMemo(
+    () => orders.filter((o) => o.status === 'aguardando_orcamento'),
+    [orders],
+  );
+  const emExecucao = useMemo(
+    () => orders.filter((o) => ['aprovada', 'em_execucao', 'aguardando_liberacao'].includes(o.status)),
+    [orders],
+  );
+  const finalizadas = useMemo(
+    () => orders.filter((o) => DONE_STATUSES.includes(o.status)),
+    [orders],
+  );
+  const budgetsAprovados = useMemo(
+    () => budgets.filter((b) => b.status === 'aprovado'),
+    [budgets],
+  );
+  const totalAprovado = useMemo(
+    () => budgetsAprovados.reduce((s, b) => s + (b.total_value ?? 0), 0),
+    [budgetsAprovados],
+  );
+  const pendentes = useMemo(
+    () => budgets.filter((b) => b.status === 'pendente'),
+    [budgets],
+  );
+
+  const lead = useMemo(() => computeLeadOrCompletion(orders), [orders]);
+  const trendData = useMemo(() => buildOsTrendData(orders), [orders]);
+  const osStatusDonut = useMemo(() => buildStatusDonut(orders), [orders]);
+  const budgetDonut = useMemo(
+    () => buildLabeledDonut(budgets, BUDGET_STATUS_LABELS),
+    [budgets],
+  );
+  const completionPct = useMemo(() => completionPercent(orders), [orders]);
+  const osEmAndamento = useMemo(
+    () => orders.filter((o) => OPEN_STATUSES.includes(o.status)).length,
+    [orders],
+  );
+
+  const panelMotion = reduced
+    ? {}
+    : { initial: { opacity: 0, y: 16 }, animate: { opacity: 1, y: 0 }, transition: { duration: 0.45 } };
 
   if (!profile?.credenciado_id) {
     return (
@@ -67,29 +134,27 @@ export default function CredenciadoDashboard() {
     );
   }
 
-  const aguardandoOrcamento = orders.filter((o) => o.status === 'aguardando_orcamento');
-  const aprovadas = orders.filter((o) => ['aprovada', 'em_execucao'].includes(o.status));
-  const finalizadas = orders.filter((o) => ['finalizada', 'faturada', 'paga'].includes(o.status));
-  const budgetsAprovados = budgets.filter((b) => b.status === 'aprovado');
-  const totalAprovado = budgetsAprovados.reduce((s, b) => s + (b.total_value ?? 0), 0);
-  const pendentes = budgets.filter((b) => b.status === 'pendente');
-
   return (
-    <div className="p-6 space-y-6">
-      {/* Header */}
-      <div className="flex items-center justify-between flex-wrap gap-3">
+    <div className="p-4 md:p-6 space-y-6 min-h-full bg-navy-950">
+      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-fog-100">Meu Painel</h1>
-          <p className="text-steel-400 text-sm mt-0.5">
-            Atualizado às {lastUpdated.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
+          <div className="flex items-center gap-2 mb-1">
+            <Radio size={16} className="text-brass-500 animate-pulse" />
+            <span className="text-[11px] uppercase tracking-[0.2em] text-brass-500 font-medium">Painel do Credenciado</span>
+          </div>
+          <h1 className="page-title text-glow-lime">Meu Painel</h1>
+          <p className="page-subtitle">
+            Solicitações, orçamentos e execução em tempo real
+            <span className="text-steel-500">
+              {' '}· atualizado às {lastUpdated.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
+            </span>
           </p>
         </div>
-        <button onClick={loadData} className="btn-secondary gap-1.5 text-sm">
+        <button type="button" onClick={loadData} className="btn-secondary gap-1.5 text-sm shrink-0">
           <RefreshCw size={15} /> Atualizar
         </button>
       </div>
 
-      {/* Alerts */}
       {aguardandoOrcamento.length > 0 && (
         <div className="bg-amber-500/10 border border-amber-500/25 rounded-xl px-5 py-4 flex items-start gap-3">
           <AlertCircle size={18} className="text-amber-400 flex-shrink-0 mt-0.5" />
@@ -97,70 +162,102 @@ export default function CredenciadoDashboard() {
             <p className="text-sm font-semibold text-amber-200">
               {aguardandoOrcamento.length} OS aguardando seu orçamento
             </p>
-            <p className="text-xs text-amber-300 mt-0.5">
-              Acesse "Solicitações" para enviar os orçamentos pendentes.
+            <p className="text-xs text-amber-300/80 mt-0.5">
+              Acesse &quot;Solicitações&quot; para enviar os orçamentos pendentes.
             </p>
           </div>
         </div>
       )}
 
-      {aprovadas.length > 0 && (
-        <div className="bg-chart-5/10 border border-cyan-500/25 rounded-xl px-5 py-4 flex items-start gap-3">
+      {emExecucao.length > 0 && (
+        <div className="bg-brass-500/10 border border-brass-500/25 rounded-xl px-5 py-4 flex items-start gap-3">
           <CheckCircle size={18} className="text-brass-500 flex-shrink-0 mt-0.5" />
           <div>
-            <p className="text-sm font-semibold text-cyan-200">
-              {aprovadas.length} OS aprovada{aprovadas.length > 1 ? 's' : ''} — execute o serviço
+            <p className="text-sm font-semibold text-fog-100">
+              {emExecucao.length} OS aprovada{emExecucao.length > 1 ? 's' : ''} — execute o serviço
             </p>
-            <p className="text-xs text-cyan-300 mt-0.5">
-              Acesse "Solicitações" para iniciar ou finalizar a execução.
+            <p className="text-xs text-steel-400 mt-0.5">
+              Acesse &quot;Solicitações&quot; para iniciar ou finalizar a execução.
             </p>
           </div>
         </div>
       )}
 
-      {/* Stats */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        {[
-          { label: 'Solicitações Totais', value: orders.length, icon: <ClipboardList size={18} />, color: 'text-brass-500 bg-chart-5/10' },
-          { label: 'Aguard. Orçamento', value: aguardandoOrcamento.length, icon: <Clock size={18} />, color: 'text-amber-400 bg-amber-500/10' },
-          { label: 'Concluídas', value: finalizadas.length, icon: <CheckCircle size={18} />, color: 'text-emerald-400 bg-emerald-500/15' },
-          { label: 'Total Aprovado', value: formatCurrency(totalAprovado), icon: <DollarSign size={18} />, color: 'text-signal-green-600 bg-signal-green-600/10', isText: true as const },
-        ].map((s, i) => (
-          <div key={i} className="card p-4 flex items-center gap-3">
-            <div className={`w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 ${s.color}`}>{s.icon}</div>
-            <div>
-              <p className={`font-bold text-fog-100 ${s.isText ? 'text-base' : 'text-2xl'}`}>{s.value}</p>
-              <p className="text-xs text-steel-400">{s.label}</p>
-            </div>
-          </div>
-        ))}
+      <div ref={kpiRef} className="grid grid-cols-2 lg:grid-cols-5 gap-3 md:gap-4">
+        <KpiCard label="OS em Andamento" value={osEmAndamento} icon={<ClipboardList size={18} />} accent="lime" />
+        <KpiCard label="Aguard. Orçamento" value={aguardandoOrcamento.length} icon={<Clock size={18} />} accent="orange" />
+        <KpiCard label="Concluídas" value={finalizadas.length} icon={<CheckCircle size={18} />} accent="green" />
+        <KpiCard label="Total Aprovado" value={totalAprovado} icon={<DollarSign size={18} />} format="currency" accent="purple" />
+        <KpiCard
+          label={lead.label}
+          value={lead.value}
+          icon={<TrendingUp size={18} />}
+          format={lead.format}
+          suffix={lead.suffix}
+          accent="lime"
+        />
       </div>
 
-      {/* Orçamentos pendentes */}
       {pendentes.length > 0 && (
         <div className="bg-amber-500/10 border border-amber-500/25 rounded-xl px-5 py-4 flex items-center gap-3">
           <Clock size={18} className="text-amber-400 flex-shrink-0" />
           <p className="text-sm text-amber-200">
-            <span className="font-bold">{pendentes.length} orçamento{pendentes.length > 1 ? 's' : ''}</span> aguardando aprovação do gestor.
+            <span className="font-bold">{pendentes.length} orçamento{pendentes.length > 1 ? 's' : ''}</span>
+            {' '}aguardando aprovação.
           </p>
         </div>
       )}
 
-      {/* Recent OS table */}
-      <div className="card overflow-hidden">
-        <div className="px-5 py-4 border-b border-steel-600/20 flex items-center justify-between">
-          <h3 className="text-sm font-semibold text-fog-200">Solicitações Recentes</h3>
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 min-w-0">
+        <motion.div {...panelMotion} className="xl:col-span-7 dashboard-panel min-w-0">
+          <div className="flex items-center justify-between mb-4">
+            <h3 className="text-xs font-display font-semibold text-fog-100 uppercase tracking-wider">Evolução Mensal de OS</h3>
+            <div className="flex gap-3 text-[10px] text-steel-400">
+              <span className="flex items-center gap-1"><span className="w-3 h-0.5 bg-brass-500 inline-block" /> Concluídas</span>
+              <span className="flex items-center gap-1"><span className="w-3 h-0.5 bg-accent-purple inline-block" /> Total</span>
+            </div>
+          </div>
+          <OsTrendChart data={trendData} />
+        </motion.div>
+
+        <motion.div {...panelMotion} className="xl:col-span-5 dashboard-panel">
+          <h3 className="text-xs font-display font-semibold text-fog-100 uppercase tracking-wider mb-4">SLA / Conclusão</h3>
+          <div className="flex items-center justify-around gap-4">
+            <DonutChart data={osStatusDonut} centerValue={`${completionPct}%`} centerLabel="Concluídas" />
+          </div>
+        </motion.div>
+
+        <motion.div {...panelMotion} className="xl:col-span-6 dashboard-panel">
+          <h3 className="text-xs font-display font-semibold text-fog-100 uppercase tracking-wider mb-4">OS por Status</h3>
+          <DonutChart data={osStatusDonut} size={120} strokeWidth={18} />
+        </motion.div>
+
+        <motion.div {...panelMotion} className="xl:col-span-6 dashboard-panel">
+          <h3 className="text-xs font-display font-semibold text-fog-100 uppercase tracking-wider mb-4">Orçamentos por Status</h3>
+          <DonutChart
+            data={budgetDonut}
+            size={120}
+            strokeWidth={18}
+            centerValue={String(budgets.length)}
+            centerLabel="Total"
+          />
+        </motion.div>
+      </div>
+
+      <div className="dashboard-panel overflow-hidden !p-0">
+        <div className="px-5 py-4 border-b border-steel-600/10 flex items-center justify-between">
+          <h3 className="text-xs font-display font-semibold text-fog-100 uppercase tracking-wider">Solicitações Recentes</h3>
           <span className="text-xs text-steel-500">{orders.length} total</span>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-sm table-divider">
             <thead>
-              <tr className="bg-navy-800/50 border-b border-steel-600/20">
-                <th className="text-left px-5 py-3 text-xs font-semibold text-steel-400 uppercase">OS</th>
-                <th className="text-left px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Serviço</th>
-                <th className="text-left px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Status</th>
-                <th className="text-left px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Data</th>
-                <th className="text-right px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Valor</th>
+              <tr className="bg-navy-800 border-b border-steel-600/10">
+                <th className="text-left px-5 py-3 text-[10px] font-semibold text-steel-500 uppercase tracking-wider">OS</th>
+                <th className="text-left px-5 py-3 text-[10px] font-semibold text-steel-500 uppercase tracking-wider">Serviço</th>
+                <th className="text-left px-5 py-3 text-[10px] font-semibold text-steel-500 uppercase tracking-wider">Status</th>
+                <th className="text-left px-5 py-3 text-[10px] font-semibold text-steel-500 uppercase tracking-wider">Data</th>
+                <th className="text-right px-5 py-3 text-[10px] font-semibold text-steel-500 uppercase tracking-wider">Valor</th>
               </tr>
             </thead>
             <tbody>
@@ -169,11 +266,11 @@ export default function CredenciadoDashboard() {
               ) : (
                 orders.slice(0, 8).map((o) => (
                   <tr key={o.id} className="table-row-hover">
-                    <td className="px-5 py-3 font-mono text-xs text-cyan-300 font-semibold">{o.os_number}</td>
+                    <td className="px-5 py-3 font-mono text-xs text-brass-500 font-semibold">{o.os_number}</td>
                     <td className="px-5 py-3 font-medium text-fog-100 max-w-xs truncate">{o.title}</td>
                     <td className="px-5 py-3"><span className={`badge ${OS_STATUS_COLORS[o.status]}`}>{OS_STATUS_LABELS[o.status]}</span></td>
-                    <td className="px-5 py-3 text-steel-400 text-xs">{formatDate(o.opened_at)}</td>
-                    <td className="px-5 py-3 text-right font-medium text-fog-200">
+                    <td className="px-5 py-3 text-steel-500 text-xs">{formatDate(o.opened_at)}</td>
+                    <td className="px-5 py-3 text-right font-mono font-medium text-fog-100">
                       {(o.approved_value ?? 0) > 0 ? formatCurrency(o.approved_value) : '-'}
                     </td>
                   </tr>
@@ -184,20 +281,19 @@ export default function CredenciadoDashboard() {
         </div>
       </div>
 
-      {/* Budgets summary */}
-      <div className="card overflow-hidden">
-        <div className="px-5 py-4 border-b border-steel-600/20 flex items-center justify-between">
-          <h3 className="text-sm font-semibold text-fog-200">Orçamentos Recentes</h3>
+      <div className="dashboard-panel overflow-hidden !p-0">
+        <div className="px-5 py-4 border-b border-steel-600/10 flex items-center justify-between">
+          <h3 className="text-xs font-display font-semibold text-fog-100 uppercase tracking-wider">Orçamentos Recentes</h3>
           <span className="text-xs text-steel-500">{budgets.length} total</span>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-sm table-divider">
             <thead>
-              <tr className="bg-navy-800/50 border-b border-steel-600/20">
-                <th className="text-left px-5 py-3 text-xs font-semibold text-steel-400 uppercase">OS</th>
-                <th className="text-left px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Status</th>
-                <th className="text-left px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Enviado em</th>
-                <th className="text-right px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Total</th>
+              <tr className="bg-navy-800 border-b border-steel-600/10">
+                <th className="text-left px-5 py-3 text-[10px] font-semibold text-steel-500 uppercase tracking-wider">OS</th>
+                <th className="text-left px-5 py-3 text-[10px] font-semibold text-steel-500 uppercase tracking-wider">Status</th>
+                <th className="text-left px-5 py-3 text-[10px] font-semibold text-steel-500 uppercase tracking-wider">Enviado em</th>
+                <th className="text-right px-5 py-3 text-[10px] font-semibold text-steel-500 uppercase tracking-wider">Total</th>
               </tr>
             </thead>
             <tbody>
@@ -206,10 +302,10 @@ export default function CredenciadoDashboard() {
               ) : (
                 budgets.slice(0, 8).map((b) => (
                   <tr key={b.id} className="table-row-hover">
-                    <td className="px-5 py-3 font-mono text-xs text-cyan-300 font-semibold">{b.service_orders?.os_number ?? '-'}</td>
+                    <td className="px-5 py-3 font-mono text-xs text-brass-500 font-semibold">{b.service_orders?.os_number ?? '-'}</td>
                     <td className="px-5 py-3"><span className={`badge ${BUDGET_STATUS_COLORS[b.status]}`}>{BUDGET_STATUS_LABELS[b.status]}</span></td>
-                    <td className="px-5 py-3 text-steel-400 text-xs">{formatDate(b.submitted_at ?? b.created_at)}</td>
-                    <td className="px-5 py-3 text-right font-bold text-fog-100">{formatCurrency(b.total_value ?? 0)}</td>
+                    <td className="px-5 py-3 text-steel-500 text-xs">{formatDate(b.submitted_at ?? b.created_at)}</td>
+                    <td className="px-5 py-3 text-right font-mono font-bold text-fog-100">{formatCurrency(b.total_value ?? 0)}</td>
                   </tr>
                 ))
               )}

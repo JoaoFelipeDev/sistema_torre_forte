@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Edit2, Loader2, Plus, Search, UserCheck, UserX } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { Edit2, Loader2, Plus, Search, UserCheck, UserX, X } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { ClientSummary, Profile, UserRole } from '../../types';
 import Modal from '../../components/Modal';
@@ -15,6 +15,13 @@ const ROLE_LABELS: Record<UserRole, string> = {
   gestor: 'Gestor',
   cliente: 'Cliente',
   credenciado: 'Credenciado',
+};
+
+/** Contraste legível no tema claro */
+const ROLE_BADGE: Record<UserRole, string> = {
+  gestor: 'bg-brass-500/15 text-brass-500',
+  cliente: 'bg-steel-500/15 text-steel-400',
+  credenciado: 'bg-accent-orange/15 text-accent-orange',
 };
 
 const EMPTY_CREATE = {
@@ -33,6 +40,9 @@ export default function UsersPage() {
   const [clients, setClients] = useState<ClientSummary[]>([]);
   const [credenciados, setCredenciados] = useState<{ id: string; razao_social: string }[]>([]);
   const [search, setSearch] = useState('');
+  const [filterRole, setFilterRole] = useState<'all' | UserRole>('all');
+  const [filterLink, setFilterLink] = useState('all'); // client:<id> | credenciado:<id> | all
+  const [filterStatus, setFilterStatus] = useState<'all' | 'ativo' | 'inativo'>('all');
   const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
   const [createModalOpen, setCreateModalOpen] = useState(false);
@@ -194,17 +204,51 @@ export default function UsersPage() {
     loadData();
   }
 
-  const filtered = profiles.filter(
-    (p) =>
-      p.full_name.toLowerCase().includes(search.toLowerCase()) ||
-      p.email.toLowerCase().includes(search.toLowerCase()) ||
-      ROLE_LABELS[p.role].toLowerCase().includes(search.toLowerCase())
-  );
-
   function linkLabel(p: ProfileRow) {
     if (p.role === 'cliente') return p.clients?.razao_social ?? '—';
     if (p.role === 'credenciado') return p.credenciados?.razao_social ?? '—';
     return '—';
+  }
+
+  const linkOptions = useMemo(() => {
+    const opts: { value: string; label: string; group: string }[] = [];
+    clients.forEach((c) => {
+      opts.push({ value: `client:${c.id}`, label: c.razao_social, group: 'Clientes' });
+    });
+    credenciados.forEach((c) => {
+      opts.push({ value: `credenciado:${c.id}`, label: c.razao_social, group: 'Credenciados' });
+    });
+    return opts.sort((a, b) => a.label.localeCompare(b.label, 'pt-BR'));
+  }, [clients, credenciados]);
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return profiles.filter((p) => {
+      if (filterRole !== 'all' && p.role !== filterRole) return false;
+      if (filterStatus === 'ativo' && !p.active) return false;
+      if (filterStatus === 'inativo' && p.active) return false;
+      if (filterLink !== 'all') {
+        if (filterLink.startsWith('client:') && p.client_id !== filterLink.slice('client:'.length)) return false;
+        if (filterLink.startsWith('credenciado:') && p.credenciado_id !== filterLink.slice('credenciado:'.length)) return false;
+      }
+      if (!q) return true;
+      const haystack = [
+        p.full_name,
+        p.email,
+        ROLE_LABELS[p.role],
+        linkLabel(p),
+      ].join(' ').toLowerCase();
+      return haystack.includes(q);
+    });
+  }, [profiles, search, filterRole, filterLink, filterStatus]);
+
+  const hasAdvancedFilters = filterRole !== 'all' || filterLink !== 'all' || filterStatus !== 'all';
+
+  function clearFilters() {
+    setSearch('');
+    setFilterRole('all');
+    setFilterLink('all');
+    setFilterStatus('all');
   }
 
   return (
@@ -217,11 +261,82 @@ export default function UsersPage() {
         <button onClick={openCreate} className="btn-primary"><Plus size={16} /> Novo Usuário</button>
       </div>
 
-      <div className="card p-4">
+      <div className="card p-4 space-y-3" data-testid="users-filters">
         <div className="relative">
           <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-steel-500" />
-          <input value={search} onChange={(e) => setSearch(e.target.value)} className="form-input pl-9" placeholder="Buscar por nome, e-mail ou perfil..." />
+          <input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="form-input pl-9"
+            placeholder="Buscar por nome, e-mail, perfil ou vínculo..."
+            autoComplete="off"
+          />
         </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div>
+            <label className="text-[10px] uppercase tracking-wider text-steel-500 mb-1 block">Perfil</label>
+            <select
+              value={filterRole}
+              onChange={(e) => setFilterRole(e.target.value as 'all' | UserRole)}
+              className="form-select text-sm py-2"
+              data-testid="users-filter-role"
+            >
+              <option value="all">Todos os perfis</option>
+              <option value="gestor">Gestor</option>
+              <option value="cliente">Cliente</option>
+              <option value="credenciado">Credenciado</option>
+            </select>
+          </div>
+          <div className="sm:col-span-2 lg:col-span-1">
+            <label className="text-[10px] uppercase tracking-wider text-steel-500 mb-1 block">Vínculo</label>
+            <select
+              value={filterLink}
+              onChange={(e) => setFilterLink(e.target.value)}
+              className="form-select text-sm py-2"
+              data-testid="users-filter-link"
+            >
+              <option value="all">Todos os vínculos</option>
+              <optgroup label="Clientes">
+                {linkOptions.filter((o) => o.group === 'Clientes').map((o) => (
+                  <option key={o.value} value={o.value}>{o.label}</option>
+                ))}
+              </optgroup>
+              <optgroup label="Credenciados">
+                {linkOptions.filter((o) => o.group === 'Credenciados').map((o) => (
+                  <option key={o.value} value={o.value}>{o.label}</option>
+                ))}
+              </optgroup>
+            </select>
+          </div>
+          <div>
+            <label className="text-[10px] uppercase tracking-wider text-steel-500 mb-1 block">Status</label>
+            <select
+              value={filterStatus}
+              onChange={(e) => setFilterStatus(e.target.value as 'all' | 'ativo' | 'inativo')}
+              className="form-select text-sm py-2"
+              data-testid="users-filter-status"
+            >
+              <option value="all">Todos</option>
+              <option value="ativo">Ativo</option>
+              <option value="inativo">Inativo</option>
+            </select>
+          </div>
+          <div className="flex items-end">
+            {(hasAdvancedFilters || search) && (
+              <button
+                type="button"
+                onClick={clearFilters}
+                className="btn-secondary text-xs w-full justify-center"
+              >
+                <X size={14} /> Limpar filtros
+              </button>
+            )}
+          </div>
+        </div>
+        <p className="text-xs text-steel-500">
+          {filtered.length} usuário{filtered.length !== 1 ? 's' : ''}
+          {hasAdvancedFilters || search ? ' com os filtros atuais' : ''}
+        </p>
       </div>
 
       <div className="card overflow-hidden">
@@ -249,11 +364,11 @@ export default function UsersPage() {
                       <p className="text-xs text-steel-400">{p.email}</p>
                     </td>
                     <td className="px-5 py-3">
-                      <span className="badge bg-chart-5/10 text-cyan-300">{ROLE_LABELS[p.role]}</span>
+                      <span className={`badge ${ROLE_BADGE[p.role]}`}>{ROLE_LABELS[p.role]}</span>
                     </td>
-                    <td className="px-5 py-3 text-steel-400 text-xs">{linkLabel(p)}</td>
+                    <td className="px-5 py-3 text-ink text-xs font-medium">{linkLabel(p)}</td>
                     <td className="px-5 py-3">
-                      <span className={`badge ${p.active ? 'bg-emerald-500/15 text-emerald-400' : 'bg-signal-red-600/10 text-red-400'}`}>
+                      <span className={`badge ${p.active ? 'bg-signal-green-600/15 text-signal-green-600' : 'bg-signal-red-600/10 text-signal-red-600'}`}>
                         {p.active ? 'Ativo' : 'Inativo'}
                       </span>
                     </td>

@@ -36,7 +36,7 @@ import CredenciadoServiceOrders from './pages/credenciado/CredenciadoServiceOrde
 import CredenciadoFinancial from './pages/credenciado/CredenciadoFinancial';
 
 function AppContent() {
-  const { user, profile, loading } = useAuth();
+  const { user, profile, loading, verifyingLogin } = useAuth();
   const [activeModule, setActiveModule] = useState('dashboard');
   const [showLogin, setShowLogin] = useState(false);
 
@@ -56,7 +56,8 @@ function AppContent() {
     );
   }
 
-  if (!user || !profile) {
+  // Só entra no app depois da validação de perfil/role (evita flash do dashboard)
+  if (!user || !profile || verifyingLogin) {
     if (!showLogin) {
       return <InstitutionalPage onEnter={() => setShowLogin(true)} />;
     }
