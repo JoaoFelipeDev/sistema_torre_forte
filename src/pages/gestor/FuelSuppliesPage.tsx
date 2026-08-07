@@ -9,6 +9,7 @@ import type { ExportColumn, ExportSummaryItem } from '../../lib/export';
 import { notifyClientUsers } from '../../lib/notifications';
 import { useConfirm } from '../../components/ConfirmDialog';
 import { toast, getDeleteErrorMessage } from '../../lib/toast';
+import { computeFuelMetrics, meterDelta } from '../../lib/fuel-metrics';
 
 type AssetType = 'veiculo' | 'embarcacao';
 
@@ -23,6 +24,7 @@ interface FuelSupply {
   cost_center?: string;
   fuel_type: string;
   driver_name?: string;
+  odometer_start?: number | null;
   odometer_reading?: number;
   distance_traveled?: number;
   liters: number;
@@ -31,6 +33,8 @@ interface FuelSupply {
   fuel_station?: string;
   payment_method?: string;
   fuel_consumption?: number;
+  operating_cost_rate?: number | null;
+  tank_capacity_liters?: number | null;
   full_tank: boolean;
   supply_date: string;
   notes?: string;
@@ -51,12 +55,15 @@ const EMPTY_FORM: Partial<FuelSupply> = {
   cost_center: '',
   fuel_type: 'diesel',
   driver_name: '',
+  odometer_start: 0,
   odometer_reading: 0,
   distance_traveled: 0,
   liters: 0,
   price_per_liter: 0,
   fuel_station: '',
   payment_method: 'À Vista',
+  fuel_consumption: 0,
+  tank_capacity_liters: 0,
   full_tank: false,
   supply_date: new Date().toISOString().slice(0, 16),
   notes: '',
@@ -113,7 +120,15 @@ export default function FuelSuppliesPage() {
 
   function openEdit(s: FuelSupply) {
     setEditing(s);
-    setForm({ ...s, supply_date: s.supply_date.slice(0, 16) });
+    setForm({
+      ...s,
+      supply_date: s.supply_date.slice(0, 16),
+      odometer_start: s.odometer_start ?? 0,
+      odometer_reading: s.odometer_reading ?? 0,
+      distance_traveled: s.distance_traveled ?? 0,
+      tank_capacity_liters: s.tank_capacity_liters ?? 0,
+      fuel_consumption: s.fuel_consumption ?? 0,
+    });
     setError('');
     setModalOpen(true);
   }
@@ -149,44 +164,78 @@ export default function FuelSuppliesPage() {
     if ((form.price_per_liter ?? 0) <= 0) { setError('Preço por litro deve ser maior que zero.'); return; }
     if (form.asset_type === 'veiculo' && !form.vehicle_id) { setError('Selecione o veículo.'); return; }
     if (form.asset_type === 'embarcacao' && !form.vessel_id) { setError('Selecione a embarcação.'); return; }
+
+    const start = Number(form.odometer_start ?? 0);
+    const end = Number(form.odometer_reading ?? 0);
+    if (start > 0 && end > 0 && end <= start) {
+      setError(
+        form.asset_type === 'veiculo'
+          ? 'Hodômetro final deve ser maior que o inicial.'
+          : 'Horímetro final deve ser maior que o inicial.',
+      );
+      return;
+    }
+
     setSaving(true);
     setError('');
 
-    // Auto-calculate consumption if not manually informed
-    let consumption = form.fuel_consumption ?? 0;
-    if (consumption === 0 && (form.odometer_reading ?? 0) > 0 && (form.liters ?? 0) > 0) {
-      const eqId = form.asset_type === 'veiculo' ? form.vehicle_id : form.vessel_id;
+    const assetType = form.asset_type ?? 'veiculo';
+    let odometerStart = start > 0 ? start : null;
+    let odometerEnd = end > 0 ? end : null;
+    let distance = Number(form.distance_traveled ?? 0);
+
+    // Fallback legado: só leitura final → usa abastecimento anterior como inicial
+    if ((!odometerStart || odometerStart <= 0) && odometerEnd && odometerEnd > 0) {
+      const eqId = assetType === 'veiculo' ? form.vehicle_id : form.vessel_id;
       const prevSupplies = supplies
-        .filter((s) => s.asset_type === form.asset_type && (s.vehicle_id ?? s.vessel_id) === eqId && (s.odometer_reading ?? 0) > 0)
+        .filter((s) =>
+          s.id !== editing?.id
+          && s.asset_type === assetType
+          && (s.vehicle_id ?? s.vessel_id) === eqId
+          && (s.odometer_reading ?? 0) > 0,
+        )
         .sort((a, b) => new Date(b.supply_date).getTime() - new Date(a.supply_date).getTime());
       if (prevSupplies.length > 0) {
-        const prevReading = prevSupplies[0].odometer_reading ?? 0;
-        const diff = (form.odometer_reading ?? 0) - prevReading;
-        if (diff > 0) {
-          consumption = form.asset_type === 'veiculo'
-            ? (form.distance_traveled ?? diff) / (form.liters ?? 1)
-            : (form.liters ?? 0) / diff;
-        }
+        odometerStart = prevSupplies[0].odometer_reading ?? null;
       }
     }
+
+    if (assetType === 'veiculo') {
+      const delta = meterDelta(odometerStart, odometerEnd);
+      if (delta > 0 && !(distance > 0)) distance = delta;
+    }
+
+    const metrics = computeFuelMetrics({
+      assetType,
+      liters: form.liters ?? 0,
+      pricePerLiter: form.price_per_liter ?? 0,
+      odometerStart,
+      odometerEnd,
+      distanceTraveled: assetType === 'veiculo' ? distance : null,
+      tankCapacityLiters: form.tank_capacity_liters,
+      manualConsumption: form.fuel_consumption,
+    });
 
     const payload = {
       client_id: form.client_id,
       contract_id: form.contract_id || null,
-      asset_type: form.asset_type,
-      vehicle_id: form.asset_type === 'veiculo' ? form.vehicle_id : null,
-      vessel_id: form.asset_type === 'embarcacao' ? form.vessel_id : null,
+      asset_type: assetType,
+      vehicle_id: assetType === 'veiculo' ? form.vehicle_id : null,
+      vessel_id: assetType === 'embarcacao' ? form.vessel_id : null,
       equipment_name: form.equipment_name,
       cost_center: form.cost_center,
       fuel_type: form.fuel_type,
       driver_name: form.driver_name,
-      odometer_reading: form.odometer_reading,
-      distance_traveled: form.distance_traveled,
+      odometer_start: odometerStart,
+      odometer_reading: odometerEnd,
+      distance_traveled: assetType === 'veiculo' ? (distance || null) : null,
       liters: form.liters,
       price_per_liter: form.price_per_liter,
       fuel_station: form.fuel_station,
       payment_method: form.payment_method,
-      fuel_consumption: consumption || null,
+      fuel_consumption: metrics.consumption || null,
+      operating_cost_rate: metrics.costRate || null,
+      tank_capacity_liters: (form.tank_capacity_liters ?? 0) > 0 ? form.tank_capacity_liters : null,
       full_tank: form.full_tank ?? false,
       supply_date: form.supply_date ? new Date(form.supply_date).toISOString() : new Date().toISOString(),
       notes: form.notes,
@@ -251,11 +300,27 @@ export default function FuelSuppliesPage() {
     );
   }, [tabSupplies, search]);
 
+  const formMetrics = useMemo(
+    () =>
+      computeFuelMetrics({
+        assetType: form.asset_type ?? 'veiculo',
+        liters: form.liters ?? 0,
+        pricePerLiter: form.price_per_liter ?? 0,
+        odometerStart: form.odometer_start,
+        odometerEnd: form.odometer_reading,
+        distanceTraveled: form.asset_type === 'veiculo' ? form.distance_traveled : null,
+        tankCapacityLiters: form.tank_capacity_liters,
+        manualConsumption: form.fuel_consumption,
+      }),
+    [form],
+  );
+
   // ── Consumption calculations grouped by equipment ──────────────────────
   const consumptionStats = useMemo(() => {
     const unit = activeTab === 'veiculo' ? 'km/l' : 'l/h';
+    const costUnit = activeTab === 'veiculo' ? 'R$/km' : 'R$/h';
+    const autonomyUnit = activeTab === 'veiculo' ? 'km' : 'h';
 
-    // Build per-equipment map
     const equipMap = new Map<string, FuelSupply[]>();
     filtered.forEach((s) => {
       const key = s.vehicle_id ?? s.vessel_id ?? s.id;
@@ -267,8 +332,22 @@ export default function FuelSuppliesPage() {
     let totalCost = 0;
     let sumConsumption = 0;
     let consumptionMeasurements = 0;
+    let sumCostRate = 0;
+    let costRateMeasurements = 0;
+    let sumAutonomy = 0;
+    let autonomyMeasurements = 0;
 
-    const equipmentRows: { name: string; liters: number; cost: number; avgConsumption: number; unit: string }[] = [];
+    const equipmentRows: {
+      name: string;
+      liters: number;
+      cost: number;
+      avgConsumption: number;
+      avgCostRate: number;
+      avgAutonomy: number;
+      unit: string;
+      costUnit: string;
+      autonomyUnit: string;
+    }[] = [];
 
     equipMap.forEach((supplyList) => {
       const sorted = [...supplyList].sort((a, b) => new Date(a.supply_date).getTime() - new Date(b.supply_date).getTime());
@@ -280,32 +359,80 @@ export default function FuelSuppliesPage() {
 
       let sumEq = 0;
       let countEq = 0;
+      let sumRateEq = 0;
+      let countRateEq = 0;
+      let sumAutEq = 0;
+      let countAutEq = 0;
 
-      for (let i = 1; i < sorted.length; i++) {
-        const prev = sorted[i - 1];
-        const curr = sorted[i];
-        const prevReading = prev.odometer_reading ?? 0;
-        const currReading = curr.odometer_reading ?? 0;
-        const diff = currReading - prevReading;
-        if (diff > 0 && curr.liters > 0) {
-          const c = activeTab === 'veiculo'
-            ? (curr.distance_traveled ?? diff) / curr.liters
-            : curr.liters / diff;
-          sumEq += c;
+      for (const curr of sorted) {
+        const m = computeFuelMetrics({
+          assetType: activeTab,
+          liters: curr.liters,
+          pricePerLiter: curr.price_per_liter,
+          odometerStart: curr.odometer_start,
+          odometerEnd: curr.odometer_reading,
+          distanceTraveled: curr.distance_traveled,
+          tankCapacityLiters: curr.tank_capacity_liters,
+          manualConsumption: curr.fuel_consumption,
+        });
+
+        // Prefer stored values when present
+        const consumption = (curr.fuel_consumption ?? 0) > 0 ? curr.fuel_consumption! : m.consumption;
+        const costRate = (curr.operating_cost_rate ?? 0) > 0 ? curr.operating_cost_rate! : m.costRate;
+        const autonomy = m.autonomy;
+
+        if (consumption > 0) {
+          sumEq += consumption;
           countEq++;
+          sumConsumption += consumption;
+          consumptionMeasurements++;
+        }
+        if (costRate > 0) {
+          sumRateEq += costRate;
+          countRateEq++;
+          sumCostRate += costRate;
+          costRateMeasurements++;
+        }
+        if (autonomy != null && autonomy > 0) {
+          sumAutEq += autonomy;
+          countAutEq++;
+          sumAutonomy += autonomy;
+          autonomyMeasurements++;
         }
       }
 
-      const avgEq = countEq > 0 ? sumEq / countEq : 0;
-      sumConsumption += sumEq;
-      consumptionMeasurements += countEq;
-      equipmentRows.push({ name, liters: litros, cost: custo, avgConsumption: avgEq, unit });
+      equipmentRows.push({
+        name,
+        liters: litros,
+        cost: custo,
+        avgConsumption: countEq > 0 ? sumEq / countEq : 0,
+        avgCostRate: countRateEq > 0 ? sumRateEq / countRateEq : 0,
+        avgAutonomy: countAutEq > 0 ? sumAutEq / countAutEq : 0,
+        unit,
+        costUnit,
+        autonomyUnit,
+      });
     });
 
     const avgPrice = totalLiters > 0 ? totalCost / totalLiters : 0;
     const avgConsumption = consumptionMeasurements > 0 ? sumConsumption / consumptionMeasurements : 0;
+    const avgCostRate = costRateMeasurements > 0 ? sumCostRate / costRateMeasurements : 0;
+    const avgAutonomy = autonomyMeasurements > 0 ? sumAutonomy / autonomyMeasurements : 0;
 
-    return { totalLiters, totalCost, avgPrice, avgConsumption, unit, count: filtered.length, equipmentRows };
+    return {
+      totalLiters,
+      totalCost,
+      avgPrice,
+      avgConsumption,
+      avgCostRate,
+      avgAutonomy,
+      unit,
+      costUnit,
+      autonomyUnit,
+      count: filtered.length,
+      equipmentRows,
+      hasAutonomy: autonomyMeasurements > 0,
+    };
   }, [filtered, activeTab]);
 
   // Export
@@ -315,8 +442,13 @@ export default function FuelSuppliesPage() {
     { key: 'data', label: 'Data/Hora' },
     { key: 'equipamento', label: 'Equipamento' },
     { key: 'combustivel', label: 'Combustível' },
-    { key: 'horimetro', label: activeTab === 'veiculo' ? 'Hodômetro' : 'Horímetro', numeric: true },
+    { key: 'leitura_inicial', label: activeTab === 'veiculo' ? 'Hodômetro Inicial' : 'Horímetro Inicial', numeric: true },
+    { key: 'leitura_final', label: activeTab === 'veiculo' ? 'Hodômetro Final' : 'Horímetro Final', numeric: true },
+    { key: 'uso', label: activeTab === 'veiculo' ? 'Km Percorridos' : 'Horas Navegadas', numeric: true },
     { key: 'consumo', label: activeTab === 'veiculo' ? 'Consumo (km/l)' : 'Consumo (l/h)', numeric: true },
+    { key: 'custo_taxa', label: activeTab === 'veiculo' ? 'Custo (R$/km)' : 'Custo (R$/h)', currency: true },
+    { key: 'capacidade', label: 'Capacidade Tanque (L)', numeric: true },
+    { key: 'autonomia', label: activeTab === 'veiculo' ? 'Autonomia (km)' : 'Autonomia (h)', numeric: true },
     { key: 'motorista', label: 'Motorista' },
     { key: 'litros', label: 'Litros', numeric: true },
     { key: 'preco_litro', label: 'Preço/L', currency: true },
@@ -328,24 +460,45 @@ export default function FuelSuppliesPage() {
     let rows = search.trim() ? [...filtered] : [...tabSupplies];
     if (exportEquipment !== 'all')
       rows = rows.filter((s) => (activeTab === 'veiculo' ? s.vehicle_id : s.vessel_id) === exportEquipment);
-    return rows.map((s) => ({
-      data: formatDatetime(s.supply_date),
-      equipamento: s.equipment_name ?? '-',
-      combustivel: s.fuel_type,
-      horimetro: s.odometer_reading ?? 0,
-      consumo: s.fuel_consumption ?? 0,
-      motorista: s.driver_name ?? '-',
-      litros: s.liters,
-      preco_litro: s.price_per_liter,
-      custo_total: s.total_cost,
-      posto: s.fuel_station ?? '-',
-    }));
+    return rows.map((s) => {
+      const m = computeFuelMetrics({
+        assetType: activeTab,
+        liters: s.liters,
+        pricePerLiter: s.price_per_liter,
+        odometerStart: s.odometer_start,
+        odometerEnd: s.odometer_reading,
+        distanceTraveled: s.distance_traveled,
+        tankCapacityLiters: s.tank_capacity_liters,
+        manualConsumption: s.fuel_consumption,
+      });
+      return {
+        data: formatDatetime(s.supply_date),
+        equipamento: s.equipment_name ?? '-',
+        combustivel: s.fuel_type,
+        leitura_inicial: s.odometer_start ?? 0,
+        leitura_final: s.odometer_reading ?? 0,
+        uso: m.usageUnits,
+        consumo: s.fuel_consumption ?? m.consumption,
+        custo_taxa: s.operating_cost_rate ?? m.costRate,
+        capacidade: s.tank_capacity_liters ?? 0,
+        autonomia: m.autonomy ?? 0,
+        motorista: s.driver_name ?? '-',
+        litros: s.liters,
+        preco_litro: s.price_per_liter,
+        custo_total: s.total_cost,
+        posto: s.fuel_station ?? '-',
+      };
+    });
   }, [tabSupplies, filtered, search, exportEquipment, activeTab]);
 
   const exportSummary: ExportSummaryItem[] = [
     { label: 'Total Litros', value: consumptionStats.totalLiters.toLocaleString('pt-BR', { minimumFractionDigits: 2 }) },
     { label: 'Custo Total', value: formatCurrency(consumptionStats.totalCost) },
     { label: `Consumo Médio (${consumptionStats.unit})`, value: consumptionStats.avgConsumption > 0 ? consumptionStats.avgConsumption.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '-' },
+    { label: `Custo Médio (${consumptionStats.costUnit})`, value: consumptionStats.avgCostRate > 0 ? formatCurrency(consumptionStats.avgCostRate) : '-' },
+    ...(consumptionStats.hasAutonomy
+      ? [{ label: `Autonomia Média (${consumptionStats.autonomyUnit})`, value: consumptionStats.avgAutonomy.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }]
+      : []),
   ];
 
   const eqLabel = exportEquipment === 'all' ? 'Todos' : (equipmentOptions.find((e) => e.id === exportEquipment)?.label ?? 'Todos');
@@ -392,7 +545,7 @@ export default function FuelSuppliesPage() {
       </div>
 
       {/* Summary cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-7 gap-4">
         <div className="card p-4">
           <p className="text-xs text-steel-400 mb-1">Registros</p>
           <p className="text-2xl font-bold text-fog-100">{consumptionStats.count}</p>
@@ -419,16 +572,32 @@ export default function FuelSuppliesPage() {
               ? consumptionStats.avgConsumption.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
               : '-'}
           </p>
-          <p className="text-xs text-steel-500 mt-0.5">calculado pelo horímetro</p>
+        </div>
+        <div className="card p-4 border-l-4 border-brass-500">
+          <p className="text-xs text-steel-400 mb-1">Custo Médio ({consumptionStats.costUnit})</p>
+          <p className="text-2xl font-bold text-brass-500">
+            {consumptionStats.avgCostRate > 0 ? formatCurrency(consumptionStats.avgCostRate) : '-'}
+          </p>
+        </div>
+        <div className="card p-4 border-l-4 border-cyan-500">
+          <p className="text-xs text-steel-400 mb-1">Autonomia Média ({consumptionStats.autonomyUnit})</p>
+          <p className="text-2xl font-bold text-cyan-400">
+            {consumptionStats.hasAutonomy
+              ? consumptionStats.avgAutonomy.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+              : '-'}
+          </p>
+          {!consumptionStats.hasAutonomy && (
+            <p className="text-xs text-steel-500 mt-0.5">informe a capacidade do tanque</p>
+          )}
         </div>
       </div>
 
       {/* Per-equipment consumption breakdown */}
-      {consumptionStats.equipmentRows.some((r) => r.avgConsumption > 0) && (
+      {consumptionStats.equipmentRows.some((r) => r.avgConsumption > 0 || r.avgCostRate > 0) && (
         <div className="card p-4">
           <h3 className="text-sm font-semibold text-fog-200 mb-3 flex items-center gap-2">
             <TrendingDown size={16} className="text-emerald-400" />
-            Consumo Médio por Equipamento ({consumptionStats.unit})
+            Métricas por Equipamento
           </h3>
           <div className="overflow-x-auto">
             <table className="w-full text-sm table-divider">
@@ -437,7 +606,9 @@ export default function FuelSuppliesPage() {
                   <th className="text-left py-2 text-xs text-steel-400 font-semibold uppercase">Equipamento</th>
                   <th className="text-right py-2 text-xs text-steel-400 font-semibold uppercase">Litros</th>
                   <th className="text-right py-2 text-xs text-steel-400 font-semibold uppercase">Custo</th>
-                  <th className="text-right py-2 text-xs text-steel-400 font-semibold uppercase">Consumo Médio</th>
+                  <th className="text-right py-2 text-xs text-steel-400 font-semibold uppercase">Consumo ({consumptionStats.unit})</th>
+                  <th className="text-right py-2 text-xs text-steel-400 font-semibold uppercase">Custo ({consumptionStats.costUnit})</th>
+                  <th className="text-right py-2 text-xs text-steel-400 font-semibold uppercase">Autonomia ({consumptionStats.autonomyUnit})</th>
                 </tr>
               </thead>
               <tbody>
@@ -449,11 +620,19 @@ export default function FuelSuppliesPage() {
                     <td className="py-2 text-right">
                       {r.avgConsumption > 0 ? (
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-emerald-500/15 text-emerald-400 rounded-md font-semibold text-xs">
-                          {r.avgConsumption.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} {r.unit}
+                          {r.avgConsumption.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                         </span>
                       ) : (
-                        <span className="text-steel-500 text-xs">dados insuficientes</span>
+                        <span className="text-steel-500 text-xs">—</span>
                       )}
+                    </td>
+                    <td className="py-2 text-right text-fog-200 font-medium">
+                      {r.avgCostRate > 0 ? formatCurrency(r.avgCostRate) : '—'}
+                    </td>
+                    <td className="py-2 text-right text-cyan-400 font-medium">
+                      {r.avgAutonomy > 0
+                        ? r.avgAutonomy.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+                        : '—'}
                     </td>
                   </tr>
                 ))}
@@ -483,10 +662,10 @@ export default function FuelSuppliesPage() {
                   <th className="text-left px-4 py-3 text-xs font-semibold text-steel-400 uppercase">Data/Hora</th>
                   <th className="text-left px-4 py-3 text-xs font-semibold text-steel-400 uppercase">Equipamento</th>
                   <th className="text-left px-4 py-3 text-xs font-semibold text-steel-400 uppercase">Combustível</th>
-                  <th className="text-left px-4 py-3 text-xs font-semibold text-steel-400 uppercase">Motorista</th>
                   <th className="text-right px-4 py-3 text-xs font-semibold text-steel-400 uppercase">Litros</th>
                   <th className="text-right px-4 py-3 text-xs font-semibold text-steel-400 uppercase">Custo Total</th>
                   <th className="text-right px-4 py-3 text-xs font-semibold text-steel-400 uppercase">{activeTab === 'veiculo' ? 'Km/L' : 'L/H'}</th>
+                  <th className="text-right px-4 py-3 text-xs font-semibold text-steel-400 uppercase">{activeTab === 'veiculo' ? 'R$/Km' : 'R$/H'}</th>
                   <th className="text-left px-4 py-3 text-xs font-semibold text-steel-400 uppercase">Posto</th>
                   <th className="px-4 py-3" />
                 </tr>
@@ -495,37 +674,54 @@ export default function FuelSuppliesPage() {
                 {filtered.length === 0 ? (
                   <tr><td colSpan={9} className="px-4 py-10 text-center text-steel-500">{search ? 'Nenhum registro encontrado.' : 'Nenhum abastecimento registrado.'}</td></tr>
                 ) : (
-                  filtered.map((s) => (
-                    <tr key={s.id} className="table-row-hover">
-                      <td className="px-4 py-3 text-steel-400 whitespace-nowrap">{formatDatetime(s.supply_date)}</td>
-                      <td className="px-4 py-3">
-                        <div className="flex items-center gap-2">
-                          <div className={`w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 ${s.asset_type === 'veiculo' ? 'bg-chart-5/10' : 'bg-cyan-500/15'}`}>
-                            {s.asset_type === 'veiculo' ? <Car size={14} className="text-brass-500" /> : <Anchor size={14} className="text-cyan-400" />}
+                  filtered.map((s) => {
+                    const rate = s.operating_cost_rate
+                      ?? computeFuelMetrics({
+                        assetType: s.asset_type,
+                        liters: s.liters,
+                        pricePerLiter: s.price_per_liter,
+                        odometerStart: s.odometer_start,
+                        odometerEnd: s.odometer_reading,
+                        distanceTraveled: s.distance_traveled,
+                        tankCapacityLiters: s.tank_capacity_liters,
+                        manualConsumption: s.fuel_consumption,
+                      }).costRate;
+                    return (
+                      <tr key={s.id} className="table-row-hover">
+                        <td className="px-4 py-3 text-steel-400 whitespace-nowrap">{formatDatetime(s.supply_date)}</td>
+                        <td className="px-4 py-3">
+                          <div className="flex items-center gap-2">
+                            <div className={`w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 ${s.asset_type === 'veiculo' ? 'bg-chart-5/10' : 'bg-cyan-500/15'}`}>
+                              {s.asset_type === 'veiculo' ? <Car size={14} className="text-brass-500" /> : <Anchor size={14} className="text-cyan-400" />}
+                            </div>
+                            <span className="font-medium text-fog-100">{s.equipment_name ?? '-'}</span>
                           </div>
-                          <span className="font-medium text-fog-100">{s.equipment_name ?? '-'}</span>
-                        </div>
-                      </td>
-                      <td className="px-4 py-3 text-steel-400 capitalize">{s.fuel_type}</td>
-                      <td className="px-4 py-3 text-steel-400">{s.driver_name ?? '-'}</td>
-                      <td className="px-4 py-3 text-right text-fog-200 font-medium">{s.liters.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</td>
-                      <td className="px-4 py-3 text-right font-semibold text-fog-100">{formatCurrency(s.total_cost)}</td>
-                      <td className="px-4 py-3 text-right">
-                        {(s.fuel_consumption ?? 0) > 0 ? (
-                          <span className="text-emerald-400 font-semibold">
-                            {s.fuel_consumption!.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                          </span>
-                        ) : <span className="text-steel-600">-</span>}
-                      </td>
-                      <td className="px-4 py-3 text-steel-400 max-w-[120px] truncate">{s.fuel_station ?? '-'}</td>
-                      <td className="px-4 py-3">
-                        <div className="flex items-center justify-end gap-1">
-                          <button onClick={() => openEdit(s)} className="p-1.5 rounded hover:bg-navy-800 text-steel-400 hover:text-brass-500 transition-colors"><Edit2 size={15} /></button>
-                          <button onClick={() => handleDelete(s.id)} className="p-1.5 rounded hover:bg-navy-800 text-steel-400 hover:text-red-600 transition-colors"><Trash2 size={15} /></button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))
+                        </td>
+                        <td className="px-4 py-3 text-steel-400 capitalize">{s.fuel_type}</td>
+                        <td className="px-4 py-3 text-right text-fog-200 font-medium">{s.liters.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</td>
+                        <td className="px-4 py-3 text-right font-semibold text-fog-100">{formatCurrency(s.total_cost)}</td>
+                        <td className="px-4 py-3 text-right">
+                          {(s.fuel_consumption ?? 0) > 0 ? (
+                            <span className="text-emerald-400 font-semibold">
+                              {s.fuel_consumption!.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                            </span>
+                          ) : <span className="text-steel-600">-</span>}
+                        </td>
+                        <td className="px-4 py-3 text-right">
+                          {rate > 0 ? (
+                            <span className="text-brass-500 font-semibold">{formatCurrency(rate)}</span>
+                          ) : <span className="text-steel-600">-</span>}
+                        </td>
+                        <td className="px-4 py-3 text-steel-400 max-w-[120px] truncate">{s.fuel_station ?? '-'}</td>
+                        <td className="px-4 py-3">
+                          <div className="flex items-center justify-end gap-1">
+                            <button onClick={() => openEdit(s)} className="p-1.5 rounded hover:bg-navy-800 text-steel-400 hover:text-brass-500 transition-colors"><Edit2 size={15} /></button>
+                            <button onClick={() => handleDelete(s.id)} className="p-1.5 rounded hover:bg-navy-800 text-steel-400 hover:text-red-600 transition-colors"><Trash2 size={15} /></button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })
                 )}
               </tbody>
             </table>
@@ -554,7 +750,12 @@ export default function FuelSuppliesPage() {
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className="form-label">Cliente *</label>
-              <select value={form.client_id ?? ''} onChange={f('client_id')} className="form-select">
+              <select
+                value={form.client_id ?? ''}
+                onChange={f('client_id')}
+                className="form-select"
+                data-testid="fuel-client"
+              >
                 <option value="">Selecione...</option>
                 {clients.map((c) => <option key={c.id} value={c.id}>{c.razao_social}</option>)}
               </select>
@@ -580,7 +781,12 @@ export default function FuelSuppliesPage() {
             ) : (
               <div className="col-span-2">
                 <label className="form-label">Embarcação *</label>
-                <select value={form.vessel_id ?? ''} onChange={(e) => handleVesselSelect(e.target.value)} className="form-select">
+                <select
+                  value={form.vessel_id ?? ''}
+                  onChange={(e) => handleVesselSelect(e.target.value)}
+                  className="form-select"
+                  data-testid="fuel-vessel"
+                >
                   <option value="">Selecione...</option>
                   {vessels.filter((v) => !form.client_id || v.client_id === form.client_id).map((v) => (
                     <option key={v.id} value={v.id}>{v.name}</option>
@@ -607,25 +813,84 @@ export default function FuelSuppliesPage() {
 
             <div>
               <label className="form-label">
-                {form.asset_type === 'veiculo' ? 'Hodômetro (km) *' : 'Horímetro (h) *'}
+                {form.asset_type === 'veiculo' ? 'Hodômetro Inicial (km)' : 'Horímetro Inicial (h)'}
               </label>
-              <input type="number" step="0.01" value={form.odometer_reading ?? 0} onChange={f('odometer_reading')} className="form-input" min="0" />
-              <p className="text-xs text-steel-500 mt-1">Necessário para calcular consumo médio automaticamente</p>
+              <input
+                type="number"
+                step="0.01"
+                value={form.odometer_start ?? 0}
+                onChange={f('odometer_start')}
+                className="form-input"
+                min="0"
+                data-testid="fuel-odometer-start"
+              />
             </div>
+            <div>
+              <label className="form-label">
+                {form.asset_type === 'veiculo' ? 'Hodômetro Final (km)' : 'Horímetro Final (h)'}
+              </label>
+              <input
+                type="number"
+                step="0.01"
+                value={form.odometer_reading ?? 0}
+                onChange={f('odometer_reading')}
+                className="form-input"
+                min="0"
+                data-testid="fuel-odometer-end"
+              />
+              {formMetrics.usageUnits > 0 && (
+                <p className="text-xs text-emerald-500 mt-1" data-testid="fuel-usage-delta">
+                  {form.asset_type === 'veiculo'
+                    ? `${formMetrics.usageUnits.toLocaleString('pt-BR', { maximumFractionDigits: 2 })} km percorridos`
+                    : `${formMetrics.usageUnits.toLocaleString('pt-BR', { maximumFractionDigits: 2 })} h navegadas`}
+                </p>
+              )}
+            </div>
+
             {form.asset_type === 'veiculo' && (
               <div>
                 <label className="form-label">Distância Percorrida (km)</label>
                 <input type="number" step="0.01" value={form.distance_traveled ?? 0} onChange={f('distance_traveled')} className="form-input" min="0" />
+                <p className="text-xs text-steel-500 mt-1">Opcional — se vazio, usa a diferença do hodômetro</p>
               </div>
             )}
 
             <div>
               <label className="form-label">Litros *</label>
-              <input type="number" step="0.001" value={form.liters ?? 0} onChange={f('liters')} className="form-input" min="0" />
+              <input
+                type="number"
+                step="0.001"
+                value={form.liters ?? 0}
+                onChange={f('liters')}
+                className="form-input"
+                min="0"
+                data-testid="fuel-liters"
+              />
             </div>
             <div>
               <label className="form-label">Preço por Litro (R$) *</label>
-              <input type="number" step="0.0001" value={form.price_per_liter ?? 0} onChange={f('price_per_liter')} className="form-input" min="0" />
+              <input
+                type="number"
+                step="0.0001"
+                value={form.price_per_liter ?? 0}
+                onChange={f('price_per_liter')}
+                className="form-input"
+                min="0"
+                data-testid="fuel-price-per-liter"
+              />
+            </div>
+            <div>
+              <label className="form-label">Capacidade do Tanque (L)</label>
+              <input
+                type="number"
+                step="0.01"
+                value={form.tank_capacity_liters ?? 0}
+                onChange={f('tank_capacity_liters')}
+                className="form-input"
+                min="0"
+                data-testid="fuel-tank-capacity"
+              />
+              <p className="text-xs text-steel-500 mt-1">Opcional — usada para calcular autonomia</p>
             </div>
 
             <div>
@@ -676,9 +941,43 @@ export default function FuelSuppliesPage() {
             </div>
           </div>
 
-          <div className="flex items-center justify-between bg-chart-5/10 px-4 py-3 rounded-lg">
-            <span className="text-sm text-steel-400 flex items-center gap-2"><Fuel size={16} className="text-brass-500" /> Custo Total Calculado</span>
-            <span className="text-lg font-bold text-cyan-300">{formatCurrency((form.liters ?? 0) * (form.price_per_liter ?? 0))}</span>
+          <div
+            className="rounded-lg border border-steel-600/20 bg-navy-800/40 px-4 py-3 space-y-2"
+            data-testid="fuel-metrics-preview"
+          >
+            <div className="flex items-center gap-2 text-sm font-medium text-fog-200">
+              <Fuel size={16} className="text-brass-500" /> Métricas calculadas
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
+              <div>
+                <p className="text-xs text-steel-500">Custo total</p>
+                <p className="font-semibold text-fog-100" data-testid="fuel-metric-total-cost">
+                  {formatCurrency(formMetrics.totalCost)}
+                </p>
+              </div>
+              <div>
+                <p className="text-xs text-steel-500">Consumo ({formMetrics.consumptionUnit})</p>
+                <p className="font-semibold text-emerald-400" data-testid="fuel-metric-consumption">
+                  {formMetrics.consumption > 0
+                    ? formMetrics.consumption.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+                    : '—'}
+                </p>
+              </div>
+              <div>
+                <p className="text-xs text-steel-500">Custo ({formMetrics.costRateUnit})</p>
+                <p className="font-semibold text-brass-500" data-testid="fuel-metric-cost-rate">
+                  {formMetrics.costRate > 0 ? formatCurrency(formMetrics.costRate) : '—'}
+                </p>
+              </div>
+              <div>
+                <p className="text-xs text-steel-500">Autonomia ({formMetrics.autonomyUnit})</p>
+                <p className="font-semibold text-cyan-400" data-testid="fuel-metric-autonomy">
+                  {formMetrics.autonomy != null && formMetrics.autonomy > 0
+                    ? formMetrics.autonomy.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+                    : '—'}
+                </p>
+              </div>
+            </div>
           </div>
 
           {error && <p className="form-error">{error}</p>}
