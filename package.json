@@ -17,7 +17,8 @@
     "simulate:manual": "node scripts/manual-simulation.mjs",
     "supabase:login": "supabase login",
     "supabase:link": "supabase link",
-    "supabase:deploy:create-user": "supabase functions deploy create-user"
+    "supabase:deploy:create-user": "supabase functions deploy create-user",
+    "supabase:deploy:delete-user": "supabase functions deploy delete-user"
   },
   "dependencies": {
     "@fontsource/inter": "^5.3.0",

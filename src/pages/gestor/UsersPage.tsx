@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Edit2, Loader2, Plus, Search, UserCheck, UserX, X } from 'lucide-react';
+import { Edit2, Loader2, Plus, Search, Trash2, UserCheck, UserX, X } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { ClientSummary, Profile, UserRole } from '../../types';
 import Modal from '../../components/Modal';
+import { useConfirm } from '../../components/ConfirmDialog';
 import { useAuth } from '../../contexts/AuthContext';
 import { toast } from '../../lib/toast';
 
@@ -36,6 +37,7 @@ const EMPTY_CREATE = {
 
 export default function UsersPage() {
   const { user: currentUser } = useAuth();
+  const { confirm } = useConfirm();
   const [profiles, setProfiles] = useState<ProfileRow[]>([]);
   const [clients, setClients] = useState<ClientSummary[]>([]);
   const [credenciados, setCredenciados] = useState<{ id: string; razao_social: string }[]>([]);
@@ -44,6 +46,7 @@ export default function UsersPage() {
   const [filterLink, setFilterLink] = useState('all'); // client:<id> | credenciado:<id> | all
   const [filterStatus, setFilterStatus] = useState<'all' | 'ativo' | 'inativo'>('all');
   const [loading, setLoading] = useState(true);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [editing, setEditing] = useState<ProfileRow | null>(null);
@@ -106,6 +109,44 @@ export default function UsersPage() {
       return;
     }
     toast.success(p.active ? 'Usuário desativado.' : 'Usuário ativado.');
+    loadData();
+  }
+
+  async function handleDelete(p: ProfileRow) {
+    if (p.id === currentUser?.id) {
+      toast.warning('Você não pode excluir a própria conta.');
+      return;
+    }
+
+    const ok = await confirm({
+      title: 'Excluir usuário',
+      description: `Excluir permanentemente "${p.full_name}" (${p.email})? O acesso será removido e a ação não pode ser desfeita. Prefira desativar se quiser apenas bloquear o login.`,
+      confirmLabel: 'Excluir',
+      destructive: true,
+    });
+    if (!ok) return;
+
+    setDeletingId(p.id);
+    const { data, error: fnError } = await supabase.functions.invoke('delete-user', {
+      body: { user_id: p.id },
+    });
+    setDeletingId(null);
+
+    const responseError =
+      data && typeof data === 'object' && 'error' in data
+        ? String((data as { error: string }).error)
+        : null;
+
+    if (fnError) {
+      toast.error(responseError ?? fnError.message ?? 'Erro ao excluir usuário.');
+      return;
+    }
+    if (responseError) {
+      toast.error(responseError);
+      return;
+    }
+
+    toast.success('Usuário excluído.');
     loadData();
   }
 
@@ -378,11 +419,26 @@ export default function UsersPage() {
                           onClick={() => toggleActive(p)}
                           title={p.active ? 'Desativar' : 'Ativar'}
                           className="p-1.5 rounded hover:bg-navy-800 text-steel-400 hover:text-amber-400 transition-colors"
+                          data-testid="users-toggle-active"
                         >
                           {p.active ? <UserX size={15} /> : <UserCheck size={15} />}
                         </button>
-                        <button onClick={() => openEdit(p)} className="p-1.5 rounded hover:bg-navy-800 text-steel-400 hover:text-brass-500 transition-colors">
+                        <button
+                          onClick={() => openEdit(p)}
+                          title="Editar"
+                          className="p-1.5 rounded hover:bg-navy-800 text-steel-400 hover:text-brass-500 transition-colors"
+                          data-testid="users-edit"
+                        >
                           <Edit2 size={15} />
+                        </button>
+                        <button
+                          onClick={() => void handleDelete(p)}
+                          title="Excluir"
+                          disabled={deletingId === p.id || p.id === currentUser?.id}
+                          className="p-1.5 rounded hover:bg-navy-800 text-steel-400 hover:text-red-600 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                          data-testid="users-delete"
+                        >
+                          {deletingId === p.id ? <Loader2 size={15} className="animate-spin" /> : <Trash2 size={15} />}
                         </button>
                       </div>
                     </td>

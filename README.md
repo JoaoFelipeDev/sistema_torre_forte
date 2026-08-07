@@ -69,6 +69,7 @@ Após a migration **14**, confirme no Supabase Dashboard → Storage que o bucke
 
 ```bash
 npx supabase functions deploy create-user
+npx supabase functions deploy delete-user
 ```
 
 Configure `SUPABASE_SERVICE_ROLE_KEY` nos secrets da function.
@@ -77,7 +78,7 @@ Configure `SUPABASE_SERVICE_ROLE_KEY` nos secrets da function.
 
 1. Executar migrations **00 → 18** em ordem no SQL Editor
 2. Configurar `.env` (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`)
-3. Deploy da edge function `create-user` (opcional, para gestor criar usuários)
+3. Deploy das edge functions `create-user` e `delete-user` (gestor cria/exclui usuários)
 4. Criar usuários gestor/cliente/credenciado e vincular `client_id` / `credenciado_id` em `profiles`
 5. `npm run build` + smoke manual ou `npm run test:e2e`
 

@@ -63,6 +63,7 @@ test.describe('Cadastros — Usuários', () => {
     await expect(page.getByPlaceholder('Buscar por nome, e-mail, perfil ou vínculo...')).toBeVisible();
     await expect(page.getByTestId('users-filter-link')).toBeVisible();
     await expect(page.getByTestId('users-filter-role')).toBeVisible();
+    await expect(page.getByTestId('users-delete').first()).toBeVisible();
   });
 
   test('abre modal de edição de perfil', async ({ page }) => {
