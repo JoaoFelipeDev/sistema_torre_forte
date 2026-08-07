@@ -10,7 +10,11 @@ export interface FuelMetricsInput {
   odometerStart?: number | null;
   /** Hodômetro/horímetro final */
   odometerEnd?: number | null;
-  /** Km informados manualmente (veículo); tem prioridade sobre a diferença de hodômetro */
+  /**
+   * Veículo: km percorridos.
+   * Embarcação: horas navegadas (modelo do cliente: litros ÷ horas).
+   * Tem prioridade sobre a diferença de hodômetro/horímetro.
+   */
   distanceTraveled?: number | null;
   /** Capacidade do tanque em litros (opcional) */
   tankCapacityLiters?: number | null;
@@ -54,17 +58,21 @@ export function computeFuelMetrics(input: FuelMetricsInput): FuelMetricsResult {
   const isVehicle = input.assetType === 'veiculo';
 
   const fromMeters = meterDelta(input.odometerStart, input.odometerEnd);
-  const distance = positive(input.distanceTraveled);
-  const usageUnits = isVehicle ? (distance > 0 ? distance : fromMeters) : fromMeters;
+  const directUsage = positive(input.distanceTraveled);
+  // Embarcação: horas navegadas diretas (ex.: 50 h) OU delta do horímetro
+  // Veículo: km diretos OU delta do hodômetro
+  const usageUnits = directUsage > 0 ? directUsage : fromMeters;
 
   const manual = positive(input.manualConsumption);
   let consumption = 0;
   if (manual > 0) {
+    // Override explícito no formulário (não usar em agregados)
     consumption = manual;
   } else if (usageUnits > 0 && liters > 0) {
     consumption = isVehicle ? usageUnits / liters : liters / usageUnits;
   }
 
+  // Custo/unidade sempre pelo uso real (custo ÷ km ou h)
   const costRate = usageUnits > 0 && totalCost > 0 ? totalCost / usageUnits : 0;
 
   const capacity = positive(input.tankCapacityLiters);
@@ -82,5 +90,81 @@ export function computeFuelMetrics(input: FuelMetricsInput): FuelMetricsResult {
     consumptionUnit: isVehicle ? 'km/l' : 'l/h',
     costRateUnit: isVehicle ? 'R$/km' : 'R$/h',
     autonomyUnit: isVehicle ? 'km' : 'h',
+  };
+}
+
+/** Agrega métricas com média ponderada (custo÷uso e litros↔uso), alinhada ao modelo do vídeo. */
+export function aggregateFuelMetrics(
+  assetType: FuelAssetKind,
+  rows: Array<{
+    liters: number;
+    pricePerLiter: number;
+    totalCost?: number | null;
+    odometerStart?: number | null;
+    odometerEnd?: number | null;
+    distanceTraveled?: number | null;
+    tankCapacityLiters?: number | null;
+  }>,
+): {
+  totalLiters: number;
+  totalCost: number;
+  totalUsage: number;
+  avgPrice: number;
+  avgConsumption: number;
+  avgCostRate: number;
+  avgAutonomy: number;
+  hasAutonomy: boolean;
+} {
+  let totalLiters = 0;
+  let totalCost = 0;
+  let totalUsage = 0;
+  let sumAutonomyWeighted = 0;
+  let autonomyWeight = 0;
+
+  for (const row of rows) {
+    const liters = Number(row.liters) || 0;
+    const price = Number(row.pricePerLiter) || 0;
+    const rowCost = Number(row.totalCost) > 0 ? Number(row.totalCost) : liters * price;
+    const m = computeFuelMetrics({
+      assetType,
+      liters,
+      pricePerLiter: price,
+      odometerStart: row.odometerStart,
+      odometerEnd: row.odometerEnd,
+      distanceTraveled: row.distanceTraveled,
+      tankCapacityLiters: row.tankCapacityLiters,
+    });
+
+    totalLiters += liters;
+    totalCost += rowCost;
+    totalUsage += m.usageUnits;
+
+    if (m.autonomy != null && m.autonomy > 0) {
+      const w = m.usageUnits > 0 ? m.usageUnits : 1;
+      sumAutonomyWeighted += m.autonomy * w;
+      autonomyWeight += w;
+    }
+  }
+
+  const isVehicle = assetType === 'veiculo';
+  const avgPrice = totalLiters > 0 ? totalCost / totalLiters : 0;
+  const avgConsumption =
+    totalUsage > 0 && totalLiters > 0
+      ? isVehicle
+        ? totalUsage / totalLiters
+        : totalLiters / totalUsage
+      : 0;
+  const avgCostRate = totalUsage > 0 ? totalCost / totalUsage : 0;
+  const avgAutonomy = autonomyWeight > 0 ? sumAutonomyWeighted / autonomyWeight : 0;
+
+  return {
+    totalLiters,
+    totalCost,
+    totalUsage,
+    avgPrice,
+    avgConsumption,
+    avgCostRate,
+    avgAutonomy,
+    hasAutonomy: autonomyWeight > 0,
   };
 }

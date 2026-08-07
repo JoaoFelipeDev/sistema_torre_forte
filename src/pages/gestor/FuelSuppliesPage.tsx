@@ -9,7 +9,7 @@ import type { ExportColumn, ExportSummaryItem } from '../../lib/export';
 import { notifyClientUsers } from '../../lib/notifications';
 import { useConfirm } from '../../components/ConfirmDialog';
 import { toast, getDeleteErrorMessage } from '../../lib/toast';
-import { computeFuelMetrics, meterDelta } from '../../lib/fuel-metrics';
+import { aggregateFuelMetrics, computeFuelMetrics, meterDelta } from '../../lib/fuel-metrics';
 
 type AssetType = 'veiculo' | 'embarcacao';
 
@@ -111,6 +111,36 @@ export default function FuelSuppliesPage() {
     setLoading(false);
   }
 
+  /** Último horímetro/hodômetro do equipamento (busca fresca no banco + fallback do cadastro). */
+  async function getLastMeterContext(assetType: AssetType, equipmentId: string) {
+    const col = assetType === 'veiculo' ? 'vehicle_id' : 'vessel_id';
+    const { data: last } = await supabase
+      .from('fuel_supplies')
+      .select('odometer_start, odometer_reading, tank_capacity_liters, supply_date')
+      .eq('asset_type', assetType)
+      .eq(col, equipmentId)
+      .order('supply_date', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (last && ((last.odometer_reading ?? 0) > 0 || (last.odometer_start ?? 0) > 0)) {
+      const lastMeter = Number(last.odometer_reading) > 0
+        ? Number(last.odometer_reading)
+        : Number(last.odometer_start) || 0;
+      return {
+        lastMeter,
+        tankCapacity: Number(last.tank_capacity_liters) || 0,
+      };
+    }
+
+    if (assetType === 'veiculo') {
+      const veh = vehicles.find((v) => v.id === equipmentId);
+      return { lastMeter: Number(veh?.current_km) || 0, tankCapacity: 0 };
+    }
+    const vs = vessels.find((v) => v.id === equipmentId);
+    return { lastMeter: Number(vs?.hour_meter) || 0, tankCapacity: 0 };
+  }
+
   function openCreate() {
     setEditing(null);
     setForm({ ...EMPTY_FORM, asset_type: activeTab, client_id: clients[0]?.id ?? '' });
@@ -134,10 +164,18 @@ export default function FuelSuppliesPage() {
   }
 
   function handleAssetTypeChange(type: AssetType) {
-    setForm((prev) => ({ ...prev, asset_type: type, vehicle_id: undefined, vessel_id: undefined }));
+    setForm((prev) => ({
+      ...prev,
+      asset_type: type,
+      vehicle_id: undefined,
+      vessel_id: undefined,
+      odometer_start: 0,
+      odometer_reading: 0,
+      distance_traveled: 0,
+    }));
   }
 
-  function handleVehicleSelect(id: string) {
+  async function handleVehicleSelect(id: string) {
     const veh = vehicles.find((v) => v.id === id);
     setForm((prev) => ({
       ...prev,
@@ -145,16 +183,39 @@ export default function FuelSuppliesPage() {
       equipment_name: veh ? `${veh.plate} - ${veh.brand} ${veh.model}` : '',
       client_id: veh?.client_id ?? prev.client_id,
       cost_center: veh?.cost_center ?? prev.cost_center,
+      odometer_reading: 0,
+      distance_traveled: 0,
+    }));
+    const ctx = await getLastMeterContext('veiculo', id);
+    setForm((prev) => ({
+      ...prev,
+      vehicle_id: id,
+      // Fluxo do cliente: anterior = último registrado; usuário só lança o atual
+      odometer_start: ctx.lastMeter,
+      odometer_reading: 0,
+      distance_traveled: 0,
+      tank_capacity_liters: ctx.tankCapacity > 0 ? ctx.tankCapacity : (prev.tank_capacity_liters ?? 0),
     }));
   }
 
-  function handleVesselSelect(id: string) {
+  async function handleVesselSelect(id: string) {
     const vs = vessels.find((v) => v.id === id);
     setForm((prev) => ({
       ...prev,
       vessel_id: id,
       equipment_name: vs ? vs.name : '',
       client_id: vs?.client_id ?? prev.client_id,
+      odometer_reading: 0,
+      distance_traveled: 0,
+    }));
+    const ctx = await getLastMeterContext('embarcacao', id);
+    setForm((prev) => ({
+      ...prev,
+      vessel_id: id,
+      odometer_start: ctx.lastMeter,
+      odometer_reading: 0,
+      distance_traveled: 0,
+      tank_capacity_liters: ctx.tankCapacity > 0 ? ctx.tankCapacity : (prev.tank_capacity_liters ?? 0),
     }));
   }
 
@@ -200,9 +261,14 @@ export default function FuelSuppliesPage() {
       }
     }
 
-    if (assetType === 'veiculo') {
-      const delta = meterDelta(odometerStart, odometerEnd);
-      if (delta > 0 && !(distance > 0)) distance = delta;
+    // Horas (embarcação) ou km (veículo): campo direto tem prioridade; senão usa delta do medidor
+    const delta = meterDelta(odometerStart, odometerEnd);
+    if (delta > 0 && !(distance > 0)) distance = delta;
+
+    if (assetType === 'embarcacao' && !(distance > 0)) {
+      setError('Informe as horas navegadas (ou horímetro inicial e final).');
+      setSaving(false);
+      return;
     }
 
     const metrics = computeFuelMetrics({
@@ -211,7 +277,7 @@ export default function FuelSuppliesPage() {
       pricePerLiter: form.price_per_liter ?? 0,
       odometerStart,
       odometerEnd,
-      distanceTraveled: assetType === 'veiculo' ? distance : null,
+      distanceTraveled: distance,
       tankCapacityLiters: form.tank_capacity_liters,
       manualConsumption: form.fuel_consumption,
     });
@@ -228,7 +294,8 @@ export default function FuelSuppliesPage() {
       driver_name: form.driver_name,
       odometer_start: odometerStart,
       odometer_reading: odometerEnd,
-      distance_traveled: assetType === 'veiculo' ? (distance || null) : null,
+      // Veículo: km | Embarcação: horas navegadas (mesmo campo)
+      distance_traveled: distance || null,
       liters: form.liters,
       price_per_liter: form.price_per_liter,
       fuel_station: form.fuel_station,
@@ -262,6 +329,23 @@ export default function FuelSuppliesPage() {
         );
       }
     }
+
+    // Atualiza medidor no cadastro da frota → próximo abastecimento já vem pré-preenchido
+    if (odometerEnd && odometerEnd > 0) {
+      if (assetType === 'veiculo' && form.vehicle_id) {
+        await supabase.from('vehicles').update({
+          current_km: Math.round(odometerEnd),
+          updated_at: new Date().toISOString(),
+        }).eq('id', form.vehicle_id);
+      }
+      if (assetType === 'embarcacao' && form.vessel_id) {
+        await supabase.from('vessels').update({
+          hour_meter: Math.round(odometerEnd),
+          updated_at: new Date().toISOString(),
+        }).eq('id', form.vessel_id);
+      }
+    }
+
     setSaving(false);
     setModalOpen(false);
     loadData();
@@ -308,14 +392,29 @@ export default function FuelSuppliesPage() {
         pricePerLiter: form.price_per_liter ?? 0,
         odometerStart: form.odometer_start,
         odometerEnd: form.odometer_reading,
-        distanceTraveled: form.asset_type === 'veiculo' ? form.distance_traveled : null,
+        distanceTraveled: form.distance_traveled,
         tankCapacityLiters: form.tank_capacity_liters,
         manualConsumption: form.fuel_consumption,
       }),
     [form],
   );
 
-  // ── Consumption calculations grouped by equipment ──────────────────────
+  /** Horímetro/hodômetro atual → recalcula horas/km = atual − último */
+  function setMeterField(field: 'odometer_start' | 'odometer_reading', value: number) {
+    setForm((prev) => {
+      const next = { ...prev, [field]: value };
+      const delta = meterDelta(
+        field === 'odometer_start' ? value : next.odometer_start,
+        field === 'odometer_reading' ? value : next.odometer_reading,
+      );
+      if (delta > 0) {
+        next.distance_traveled = delta;
+      }
+      return next;
+    });
+  }
+
+  // ── Métricas ponderadas (custo÷km·h e litros↔uso), agrupadas por equipamento ──
   const consumptionStats = useMemo(() => {
     const unit = activeTab === 'veiculo' ? 'km/l' : 'l/h';
     const costUnit = activeTab === 'veiculo' ? 'R$/km' : 'R$/h';
@@ -323,115 +422,52 @@ export default function FuelSuppliesPage() {
 
     const equipMap = new Map<string, FuelSupply[]>();
     filtered.forEach((s) => {
-      const key = s.vehicle_id ?? s.vessel_id ?? s.id;
+      const key = s.vehicle_id ?? s.vessel_id ?? s.equipment_name ?? s.id;
       if (!equipMap.has(key)) equipMap.set(key, []);
       equipMap.get(key)!.push(s);
     });
 
-    let totalLiters = 0;
-    let totalCost = 0;
-    let sumConsumption = 0;
-    let consumptionMeasurements = 0;
-    let sumCostRate = 0;
-    let costRateMeasurements = 0;
-    let sumAutonomy = 0;
-    let autonomyMeasurements = 0;
+    const toMetricRow = (s: FuelSupply) => ({
+      liters: s.liters,
+      pricePerLiter: s.price_per_liter,
+      totalCost: s.total_cost,
+      odometerStart: s.odometer_start,
+      odometerEnd: s.odometer_reading,
+      distanceTraveled: s.distance_traveled,
+      tankCapacityLiters: s.tank_capacity_liters,
+    });
 
-    const equipmentRows: {
-      name: string;
-      liters: number;
-      cost: number;
-      avgConsumption: number;
-      avgCostRate: number;
-      avgAutonomy: number;
-      unit: string;
-      costUnit: string;
-      autonomyUnit: string;
-    }[] = [];
+    const overall = aggregateFuelMetrics(activeTab, filtered.map(toMetricRow));
 
-    equipMap.forEach((supplyList) => {
-      const sorted = [...supplyList].sort((a, b) => new Date(a.supply_date).getTime() - new Date(b.supply_date).getTime());
-      const name = sorted[0]?.equipment_name ?? 'Desconhecido';
-      const litros = sorted.reduce((s, r) => s + r.liters, 0);
-      const custo = sorted.reduce((s, r) => s + r.total_cost, 0);
-      totalLiters += litros;
-      totalCost += custo;
-
-      let sumEq = 0;
-      let countEq = 0;
-      let sumRateEq = 0;
-      let countRateEq = 0;
-      let sumAutEq = 0;
-      let countAutEq = 0;
-
-      for (const curr of sorted) {
-        const m = computeFuelMetrics({
-          assetType: activeTab,
-          liters: curr.liters,
-          pricePerLiter: curr.price_per_liter,
-          odometerStart: curr.odometer_start,
-          odometerEnd: curr.odometer_reading,
-          distanceTraveled: curr.distance_traveled,
-          tankCapacityLiters: curr.tank_capacity_liters,
-          manualConsumption: curr.fuel_consumption,
-        });
-
-        // Prefer stored values when present
-        const consumption = (curr.fuel_consumption ?? 0) > 0 ? curr.fuel_consumption! : m.consumption;
-        const costRate = (curr.operating_cost_rate ?? 0) > 0 ? curr.operating_cost_rate! : m.costRate;
-        const autonomy = m.autonomy;
-
-        if (consumption > 0) {
-          sumEq += consumption;
-          countEq++;
-          sumConsumption += consumption;
-          consumptionMeasurements++;
-        }
-        if (costRate > 0) {
-          sumRateEq += costRate;
-          countRateEq++;
-          sumCostRate += costRate;
-          costRateMeasurements++;
-        }
-        if (autonomy != null && autonomy > 0) {
-          sumAutEq += autonomy;
-          countAutEq++;
-          sumAutonomy += autonomy;
-          autonomyMeasurements++;
-        }
-      }
-
-      equipmentRows.push({
+    const equipmentRows = Array.from(equipMap.values()).map((supplyList) => {
+      const name = supplyList[0]?.equipment_name ?? 'Desconhecido';
+      const agg = aggregateFuelMetrics(activeTab, supplyList.map(toMetricRow));
+      return {
         name,
-        liters: litros,
-        cost: custo,
-        avgConsumption: countEq > 0 ? sumEq / countEq : 0,
-        avgCostRate: countRateEq > 0 ? sumRateEq / countRateEq : 0,
-        avgAutonomy: countAutEq > 0 ? sumAutEq / countAutEq : 0,
+        liters: agg.totalLiters,
+        cost: agg.totalCost,
+        avgConsumption: agg.avgConsumption,
+        avgCostRate: agg.avgCostRate,
+        avgAutonomy: agg.avgAutonomy,
         unit,
         costUnit,
         autonomyUnit,
-      });
+      };
     });
 
-    const avgPrice = totalLiters > 0 ? totalCost / totalLiters : 0;
-    const avgConsumption = consumptionMeasurements > 0 ? sumConsumption / consumptionMeasurements : 0;
-    const avgCostRate = costRateMeasurements > 0 ? sumCostRate / costRateMeasurements : 0;
-    const avgAutonomy = autonomyMeasurements > 0 ? sumAutonomy / autonomyMeasurements : 0;
-
     return {
-      totalLiters,
-      totalCost,
-      avgPrice,
-      avgConsumption,
-      avgCostRate,
-      avgAutonomy,
+      totalLiters: overall.totalLiters,
+      totalCost: overall.totalCost,
+      avgPrice: overall.avgPrice,
+      avgConsumption: overall.avgConsumption,
+      avgCostRate: overall.avgCostRate,
+      avgAutonomy: overall.avgAutonomy,
       unit,
       costUnit,
       autonomyUnit,
       count: filtered.length,
       equipmentRows,
-      hasAutonomy: autonomyMeasurements > 0,
+      hasAutonomy: overall.hasAutonomy,
     };
   }, [filtered, activeTab]);
 
@@ -675,17 +711,17 @@ export default function FuelSuppliesPage() {
                   <tr><td colSpan={9} className="px-4 py-10 text-center text-steel-500">{search ? 'Nenhum registro encontrado.' : 'Nenhum abastecimento registrado.'}</td></tr>
                 ) : (
                   filtered.map((s) => {
-                    const rate = s.operating_cost_rate
-                      ?? computeFuelMetrics({
-                        assetType: s.asset_type,
-                        liters: s.liters,
-                        pricePerLiter: s.price_per_liter,
-                        odometerStart: s.odometer_start,
-                        odometerEnd: s.odometer_reading,
-                        distanceTraveled: s.distance_traveled,
-                        tankCapacityLiters: s.tank_capacity_liters,
-                        manualConsumption: s.fuel_consumption,
-                      }).costRate;
+                    const m = computeFuelMetrics({
+                      assetType: s.asset_type,
+                      liters: s.liters,
+                      pricePerLiter: s.price_per_liter,
+                      odometerStart: s.odometer_start,
+                      odometerEnd: s.odometer_reading,
+                      distanceTraveled: s.distance_traveled,
+                      tankCapacityLiters: s.tank_capacity_liters,
+                    });
+                    const consumption = m.consumption > 0 ? m.consumption : (s.fuel_consumption ?? 0);
+                    const rate = m.costRate > 0 ? m.costRate : (s.operating_cost_rate ?? 0);
                     return (
                       <tr key={s.id} className="table-row-hover">
                         <td className="px-4 py-3 text-steel-400 whitespace-nowrap">{formatDatetime(s.supply_date)}</td>
@@ -701,9 +737,9 @@ export default function FuelSuppliesPage() {
                         <td className="px-4 py-3 text-right text-fog-200 font-medium">{s.liters.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</td>
                         <td className="px-4 py-3 text-right font-semibold text-fog-100">{formatCurrency(s.total_cost)}</td>
                         <td className="px-4 py-3 text-right">
-                          {(s.fuel_consumption ?? 0) > 0 ? (
+                          {consumption > 0 ? (
                             <span className="text-emerald-400 font-semibold">
-                              {s.fuel_consumption!.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                              {consumption.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                             </span>
                           ) : <span className="text-steel-600">-</span>}
                         </td>
@@ -813,50 +849,8 @@ export default function FuelSuppliesPage() {
 
             <div>
               <label className="form-label">
-                {form.asset_type === 'veiculo' ? 'Hodômetro Inicial (km)' : 'Horímetro Inicial (h)'}
+                {form.asset_type === 'veiculo' ? 'Litros abastecidos *' : 'Litros consumidos / abastecidos *'}
               </label>
-              <input
-                type="number"
-                step="0.01"
-                value={form.odometer_start ?? 0}
-                onChange={f('odometer_start')}
-                className="form-input"
-                min="0"
-                data-testid="fuel-odometer-start"
-              />
-            </div>
-            <div>
-              <label className="form-label">
-                {form.asset_type === 'veiculo' ? 'Hodômetro Final (km)' : 'Horímetro Final (h)'}
-              </label>
-              <input
-                type="number"
-                step="0.01"
-                value={form.odometer_reading ?? 0}
-                onChange={f('odometer_reading')}
-                className="form-input"
-                min="0"
-                data-testid="fuel-odometer-end"
-              />
-              {formMetrics.usageUnits > 0 && (
-                <p className="text-xs text-emerald-500 mt-1" data-testid="fuel-usage-delta">
-                  {form.asset_type === 'veiculo'
-                    ? `${formMetrics.usageUnits.toLocaleString('pt-BR', { maximumFractionDigits: 2 })} km percorridos`
-                    : `${formMetrics.usageUnits.toLocaleString('pt-BR', { maximumFractionDigits: 2 })} h navegadas`}
-                </p>
-              )}
-            </div>
-
-            {form.asset_type === 'veiculo' && (
-              <div>
-                <label className="form-label">Distância Percorrida (km)</label>
-                <input type="number" step="0.01" value={form.distance_traveled ?? 0} onChange={f('distance_traveled')} className="form-input" min="0" />
-                <p className="text-xs text-steel-500 mt-1">Opcional — se vazio, usa a diferença do hodômetro</p>
-              </div>
-            )}
-
-            <div>
-              <label className="form-label">Litros *</label>
               <input
                 type="number"
                 step="0.001"
@@ -866,6 +860,28 @@ export default function FuelSuppliesPage() {
                 min="0"
                 data-testid="fuel-liters"
               />
+              {form.asset_type === 'embarcacao' && (
+                <p className="text-xs text-steel-500 mt-1">Ex.: tanque de 1.000 L no período</p>
+              )}
+            </div>
+            <div>
+              <label className="form-label">
+                {form.asset_type === 'veiculo' ? 'Km percorridos *' : 'Horas navegadas *'}
+              </label>
+              <input
+                type="number"
+                step="0.01"
+                value={form.distance_traveled ?? 0}
+                onChange={f('distance_traveled')}
+                className="form-input"
+                min="0"
+                data-testid="fuel-usage-units"
+              />
+              <p className="text-xs text-steel-500 mt-1">
+                {form.asset_type === 'veiculo'
+                  ? 'Consumo = km ÷ litros'
+                  : 'Consumo = litros ÷ horas (ex.: 1.000 ÷ 50 = 20 L/h)'}
+              </p>
             </div>
             <div>
               <label className="form-label">Preço por Litro (R$) *</label>
@@ -890,7 +906,49 @@ export default function FuelSuppliesPage() {
                 min="0"
                 data-testid="fuel-tank-capacity"
               />
-              <p className="text-xs text-steel-500 mt-1">Opcional — usada para calcular autonomia</p>
+              <p className="text-xs text-steel-500 mt-1">Opcional — autonomia = capacidade ÷ consumo (L/h)</p>
+            </div>
+
+            <div>
+              <label className="form-label">
+                {form.asset_type === 'veiculo' ? 'Hodômetro anterior (km)' : 'Horímetro anterior (h)'}
+              </label>
+              <input
+                type="number"
+                step="0.01"
+                value={form.odometer_start ?? 0}
+                onChange={(e) => setMeterField('odometer_start', Number(e.target.value))}
+                className="form-input"
+                min="0"
+                data-testid="fuel-odometer-start"
+              />
+              <p className="text-xs text-steel-500 mt-1">
+                Pré-preenchido com o último registro — ajuste só se necessário
+              </p>
+            </div>
+            <div>
+              <label className="form-label">
+                {form.asset_type === 'veiculo' ? 'Hodômetro atual (km)' : 'Horímetro atual (h)'}
+              </label>
+              <input
+                type="number"
+                step="0.01"
+                value={form.odometer_reading ?? 0}
+                onChange={(e) => setMeterField('odometer_reading', Number(e.target.value))}
+                className="form-input"
+                min="0"
+                data-testid="fuel-odometer-end"
+              />
+              <p className="text-xs text-steel-500 mt-1">
+                Lance só a leitura atual — o sistema calcula {form.asset_type === 'veiculo' ? 'os km' : 'as horas'} (atual − anterior)
+              </p>
+              {formMetrics.usageUnits > 0 && (
+                <p className="text-xs text-emerald-500 mt-1" data-testid="fuel-usage-delta">
+                  {form.asset_type === 'veiculo'
+                    ? `${formMetrics.usageUnits.toLocaleString('pt-BR', { maximumFractionDigits: 2 })} km no período`
+                    : `${formMetrics.usageUnits.toLocaleString('pt-BR', { maximumFractionDigits: 2 })} h navegadas no período`}
+                </p>
+              )}
             </div>
 
             <div>
