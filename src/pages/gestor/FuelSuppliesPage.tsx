@@ -88,6 +88,7 @@ export default function FuelSuppliesPage() {
   const [error, setError] = useState('');
   const [form, setForm] = useState<Partial<FuelSupply>>({ ...EMPTY_FORM });
   const [exportOpen, setExportOpen] = useState(false);
+  const [exportAssetType, setExportAssetType] = useState<AssetType>('veiculo');
   const [exportEquipment, setExportEquipment] = useState<string>('all');
 
   useEffect(() => { loadData(); }, []);
@@ -370,11 +371,6 @@ export default function FuelSuppliesPage() {
 
   const tabSupplies = useMemo(() => supplies.filter((s) => s.asset_type === activeTab), [supplies, activeTab]);
 
-  const equipmentOptions = useMemo(() => {
-    if (activeTab === 'veiculo') return vehicles.map((v) => ({ id: v.id, label: `${v.plate} - ${v.brand} ${v.model}` }));
-    return vessels.map((v) => ({ id: v.id, label: v.name }));
-  }, [activeTab, vehicles, vessels]);
-
   const filtered = useMemo(() => {
     const q = search.toLowerCase();
     return tabSupplies.filter((s) =>
@@ -472,40 +468,96 @@ export default function FuelSuppliesPage() {
   }, [filtered, activeTab]);
 
   // Export
-  function openExport() { setExportEquipment('all'); setExportOpen(true); }
+  function openExport() {
+    setExportAssetType(activeTab);
+    setExportEquipment('all');
+    setExportOpen(true);
+  }
+
+  const exportEquipmentOptions = useMemo(() => {
+    if (exportAssetType === 'veiculo') {
+      return vehicles.map((v) => ({ value: v.id, label: `${v.plate} - ${v.brand} ${v.model}` }));
+    }
+    return vessels.map((v) => ({ value: v.id, label: v.name }));
+  }, [exportAssetType, vehicles, vessels]);
+
+  const exportSource = useMemo(() => {
+    let rows = supplies.filter((s) => s.asset_type === exportAssetType);
+    if (exportEquipment !== 'all') {
+      rows = rows.filter((s) =>
+        (exportAssetType === 'veiculo' ? s.vehicle_id : s.vessel_id) === exportEquipment,
+      );
+    }
+    return rows;
+  }, [supplies, exportAssetType, exportEquipment]);
+
+  const exportAgg = useMemo(
+    () =>
+      aggregateFuelMetrics(
+        exportAssetType,
+        exportSource.map((s) => ({
+          liters: s.liters,
+          pricePerLiter: s.price_per_liter,
+          totalCost: s.total_cost,
+          odometerStart: s.odometer_start,
+          odometerEnd: s.odometer_reading,
+          distanceTraveled: s.distance_traveled,
+          tankCapacityLiters: s.tank_capacity_liters,
+        })),
+      ),
+    [exportSource, exportAssetType],
+  );
+
+  const exportUnit = exportAssetType === 'veiculo' ? 'km/l' : 'l/h';
+  const exportCostUnit = exportAssetType === 'veiculo' ? 'R$/km' : 'R$/h';
+  const exportAutonomyUnit = exportAssetType === 'veiculo' ? 'km' : 'h';
 
   const exportColumns: ExportColumn[] = [
     { key: 'data', label: 'Data/Hora' },
     { key: 'equipamento', label: 'Equipamento' },
     { key: 'combustivel', label: 'Combustível' },
-    { key: 'leitura_inicial', label: activeTab === 'veiculo' ? 'Hodômetro Inicial' : 'Horímetro Inicial', numeric: true },
-    { key: 'leitura_final', label: activeTab === 'veiculo' ? 'Hodômetro Final' : 'Horímetro Final', numeric: true },
-    { key: 'uso', label: activeTab === 'veiculo' ? 'Km Percorridos' : 'Horas Navegadas', numeric: true },
-    { key: 'consumo', label: activeTab === 'veiculo' ? 'Consumo (km/l)' : 'Consumo (l/h)', numeric: true },
-    { key: 'custo_taxa', label: activeTab === 'veiculo' ? 'Custo (R$/km)' : 'Custo (R$/h)', currency: true },
-    { key: 'capacidade', label: 'Capacidade Tanque (L)', numeric: true },
-    { key: 'autonomia', label: activeTab === 'veiculo' ? 'Autonomia (km)' : 'Autonomia (h)', numeric: true },
-    { key: 'motorista', label: 'Motorista' },
+    { key: 'leitura_inicial', label: exportAssetType === 'veiculo' ? 'Hod. Ant.' : 'Hor. Ant.', numeric: true },
+    { key: 'leitura_final', label: exportAssetType === 'veiculo' ? 'Hod. Atual' : 'Hor. Atual', numeric: true },
+    { key: 'uso', label: exportAssetType === 'veiculo' ? 'Km' : 'Horas', numeric: true },
     { key: 'litros', label: 'Litros', numeric: true },
     { key: 'preco_litro', label: 'Preço/L', currency: true },
-    { key: 'custo_total', label: 'Custo Total', currency: true },
+    { key: 'custo_total', label: 'Custo', currency: true },
+    { key: 'consumo', label: exportAssetType === 'veiculo' ? 'km/L' : 'L/h', numeric: true },
+    { key: 'custo_taxa', label: exportAssetType === 'veiculo' ? 'R$/km' : 'R$/h', currency: true },
+    { key: 'capacidade', label: 'Tanque (L)', numeric: true },
+    { key: 'autonomia', label: exportAssetType === 'veiculo' ? 'Aut. km' : 'Aut. h', numeric: true },
+    { key: 'motorista', label: 'Motorista' },
     { key: 'posto', label: 'Posto' },
   ];
 
+  const exportColumnStyles = {
+    data: { width: '9%' },
+    equipamento: { width: '14%', wrap: true },
+    combustivel: { width: '6%' },
+    leitura_inicial: { width: '6%', align: 'right' as const },
+    leitura_final: { width: '6%', align: 'right' as const },
+    uso: { width: '5%', align: 'right' as const },
+    litros: { width: '5%', align: 'right' as const },
+    preco_litro: { width: '6%', align: 'right' as const },
+    custo_total: { width: '7%', align: 'right' as const },
+    consumo: { width: '5%', align: 'right' as const },
+    custo_taxa: { width: '6%', align: 'right' as const },
+    capacidade: { width: '5%', align: 'right' as const },
+    autonomia: { width: '5%', align: 'right' as const },
+    motorista: { width: '7%', wrap: true },
+    posto: { width: '8%', wrap: true },
+  };
+
   const exportRows = useMemo(() => {
-    let rows = search.trim() ? [...filtered] : [...tabSupplies];
-    if (exportEquipment !== 'all')
-      rows = rows.filter((s) => (activeTab === 'veiculo' ? s.vehicle_id : s.vessel_id) === exportEquipment);
-    return rows.map((s) => {
+    return exportSource.map((s) => {
       const m = computeFuelMetrics({
-        assetType: activeTab,
+        assetType: exportAssetType,
         liters: s.liters,
         pricePerLiter: s.price_per_liter,
         odometerStart: s.odometer_start,
         odometerEnd: s.odometer_reading,
         distanceTraveled: s.distance_traveled,
         tankCapacityLiters: s.tank_capacity_liters,
-        manualConsumption: s.fuel_consumption,
       });
       return {
         data: formatDatetime(s.supply_date),
@@ -514,30 +566,44 @@ export default function FuelSuppliesPage() {
         leitura_inicial: s.odometer_start ?? 0,
         leitura_final: s.odometer_reading ?? 0,
         uso: m.usageUnits,
-        consumo: s.fuel_consumption ?? m.consumption,
-        custo_taxa: s.operating_cost_rate ?? m.costRate,
-        capacidade: s.tank_capacity_liters ?? 0,
-        autonomia: m.autonomy ?? 0,
-        motorista: s.driver_name ?? '-',
         litros: s.liters,
         preco_litro: s.price_per_liter,
         custo_total: s.total_cost,
+        consumo: m.consumption,
+        custo_taxa: m.costRate,
+        capacidade: s.tank_capacity_liters ?? 0,
+        autonomia: m.autonomy ?? 0,
+        motorista: s.driver_name ?? '-',
         posto: s.fuel_station ?? '-',
       };
     });
-  }, [tabSupplies, filtered, search, exportEquipment, activeTab]);
+  }, [exportSource, exportAssetType]);
 
   const exportSummary: ExportSummaryItem[] = [
-    { label: 'Total Litros', value: consumptionStats.totalLiters.toLocaleString('pt-BR', { minimumFractionDigits: 2 }) },
-    { label: 'Custo Total', value: formatCurrency(consumptionStats.totalCost) },
-    { label: `Consumo Médio (${consumptionStats.unit})`, value: consumptionStats.avgConsumption > 0 ? consumptionStats.avgConsumption.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '-' },
-    { label: `Custo Médio (${consumptionStats.costUnit})`, value: consumptionStats.avgCostRate > 0 ? formatCurrency(consumptionStats.avgCostRate) : '-' },
-    ...(consumptionStats.hasAutonomy
-      ? [{ label: `Autonomia Média (${consumptionStats.autonomyUnit})`, value: consumptionStats.avgAutonomy.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }]
+    { label: 'Total Litros', value: exportAgg.totalLiters.toLocaleString('pt-BR', { minimumFractionDigits: 2 }) },
+    { label: 'Custo Total', value: formatCurrency(exportAgg.totalCost) },
+    {
+      label: `Consumo Médio (${exportUnit})`,
+      value: exportAgg.avgConsumption > 0
+        ? exportAgg.avgConsumption.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+        : '-',
+    },
+    {
+      label: `Custo Médio (${exportCostUnit})`,
+      value: exportAgg.avgCostRate > 0 ? formatCurrency(exportAgg.avgCostRate) : '-',
+    },
+    ...(exportAgg.hasAutonomy
+      ? [{
+          label: `Autonomia Média (${exportAutonomyUnit})`,
+          value: exportAgg.avgAutonomy.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+        }]
       : []),
   ];
 
-  const eqLabel = exportEquipment === 'all' ? 'Todos' : (equipmentOptions.find((e) => e.id === exportEquipment)?.label ?? 'Todos');
+  const eqLabel = exportEquipment === 'all'
+    ? 'Todos'
+    : (exportEquipmentOptions.find((e) => e.value === exportEquipment)?.label ?? 'Todos');
+  const tipoLabel = exportAssetType === 'veiculo' ? 'Veículos' : 'Embarcações';
 
   const f = (field: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
     const val = e.target.type === 'checkbox' ? (e.target as HTMLInputElement).checked : e.target.type === 'number' ? Number(e.target.value) : e.target.value;
@@ -555,10 +621,6 @@ export default function FuelSuppliesPage() {
           <p className="text-steel-400 text-sm mt-0.5">Controle de combustível e consumo por equipamento</p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
-          <select value={exportEquipment} onChange={(e) => setExportEquipment(e.target.value)} className="form-select w-auto text-sm">
-            <option value="all">Todos os equipamentos</option>
-            {equipmentOptions.map((eq) => <option key={eq.id} value={eq.id}>{eq.label}</option>)}
-          </select>
           <button onClick={openExport} className="btn-secondary"><Download size={16} /> Exportar</button>
           <button onClick={openCreate} className="btn-primary"><Plus size={16} /> Novo Abastecimento</button>
         </div>
@@ -1052,12 +1114,38 @@ export default function FuelSuppliesPage() {
         open={exportOpen}
         onClose={() => setExportOpen(false)}
         title="Relatório de Abastecimentos"
-        subtitle={`FleetManager - ${activeTab === 'veiculo' ? 'Veículos' : 'Embarcações'}`}
+        subtitle={`FleetManager - ${tipoLabel}`}
         columns={exportColumns}
         rows={exportRows}
-        filters={{ Equipamento: eqLabel, Tipo: activeTab === 'veiculo' ? 'Veículos' : 'Embarcações' }}
+        filters={{ Equipamento: eqLabel, Tipo: tipoLabel }}
+        filterFields={[
+          {
+            key: 'tipo',
+            label: 'Tipo',
+            value: exportAssetType,
+            onChange: (v) => {
+              setExportAssetType(v as AssetType);
+              setExportEquipment('all');
+            },
+            options: [
+              { value: 'veiculo', label: 'Veículos' },
+              { value: 'embarcacao', label: 'Embarcações' },
+            ],
+          },
+          {
+            key: 'equipamento',
+            label: 'Equipamento',
+            value: exportEquipment,
+            onChange: setExportEquipment,
+            options: [
+              { value: 'all', label: 'Todos' },
+              ...exportEquipmentOptions,
+            ],
+          },
+        ]}
         summary={exportSummary}
-        filename={`abastecimentos-${activeTab}`}
+        filename={`abastecimentos-${exportAssetType}`}
+        columnStyles={exportColumnStyles}
       />
     </div>
   );

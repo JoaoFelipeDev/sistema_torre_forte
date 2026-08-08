@@ -111,8 +111,15 @@ export function exportToPDF(
             display = String(val);
           }
           const align = style?.align ?? (c.numeric || c.currency ? 'right' : 'left');
-          const wrap = style?.wrap ? 'word-wrap:break-word;white-space:normal;' : 'white-space:nowrap;';
-          return `<td style="padding:4px 6px;border:1px solid #e5e7eb;text-align:${align};${wrap}">${display}</td>`;
+          const wrap = style?.wrap
+            ? 'white-space:normal;word-break:break-word;overflow-wrap:anywhere;'
+            : 'white-space:nowrap;text-overflow:ellipsis;';
+          // Escape básico para não quebrar HTML do PDF
+          const safe = display
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;');
+          return `<td style="text-align:${align};${wrap}" title="${safe}">${safe}</td>`;
         })
         .join('');
       return `<tr>${cells}</tr>`;
@@ -147,13 +154,24 @@ export function exportToPDF(
   .header h1 { font-size: 20px; color: #1e3a5f; }
   .header .meta { text-align: right; font-size: 11px; color: #6b7280; }
   .filters { background: #f8fafc; border-radius: 8px; padding: 10px 14px; margin-bottom: 16px; font-size: 12px; color: #374151; }
-  table { width: 100%; border-collapse: collapse; font-size: 10px; table-layout: fixed; }
-  thead th { background: #1e3a5f; color: white; padding: 6px 8px; text-align: left; border: 1px solid #1e3a5f; font-weight: 600; font-size: 10px; }
+  table { width: 100%; border-collapse: collapse; font-size: 9px; table-layout: fixed; }
+  thead th {
+    background: #1e3a5f; color: white; padding: 5px 4px; text-align: left;
+    border: 1px solid #1e3a5f; font-weight: 600; font-size: 8px;
+    overflow: hidden; white-space: normal; word-break: break-word; vertical-align: bottom;
+  }
+  tbody td {
+    padding: 4px; border: 1px solid #e5e7eb; overflow: hidden;
+    vertical-align: top; max-width: 0; /* força ellipsis/wrap dentro de table-layout:fixed */
+  }
   tbody tr:nth-child(even) { background: #f9fafb; }
-  .summary { display: flex; gap: 24px; margin-top: 16px; padding: 14px; background: #eff6ff; border-radius: 8px; }
-  .summary .item { text-align: center; }
-  .summary .label { font-size: 10px; color: #6b7280; text-transform: uppercase; letter-spacing: 0.5px; }
-  .summary .value { font-size: 16px; font-weight: 700; color: #1e3a5f; margin-top: 4px; }
+  .summary {
+    display: flex; flex-wrap: wrap; gap: 12px 20px; margin-top: 16px;
+    padding: 14px; background: #eff6ff; border-radius: 8px;
+  }
+  .summary .item { text-align: center; min-width: 110px; flex: 1 1 110px; }
+  .summary .label { font-size: 9px; color: #6b7280; text-transform: uppercase; letter-spacing: 0.5px; }
+  .summary .value { font-size: 14px; font-weight: 700; color: #1e3a5f; margin-top: 4px; word-break: break-word; }
   .footer { margin-top: 24px; text-align: center; font-size: 9px; color: #9ca3af; }
   @media print { body { padding: 0; } .no-print { display: none; } }
 </style>

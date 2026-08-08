@@ -4,6 +4,14 @@ import Modal from './Modal';
 import { exportToCSV, exportToPDF, type ExportColumn, type ExportColumnStyle, type ExportSummaryItem } from '../lib/export';
 import { toast } from '../lib/toast';
 
+export interface ExportFilterField {
+  key: string;
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  options: { value: string; label: string }[];
+}
+
 interface ExportModalProps {
   open: boolean;
   onClose: () => void;
@@ -12,6 +20,8 @@ interface ExportModalProps {
   columns: ExportColumn[];
   rows: Record<string, unknown>[];
   filters?: Record<string, string>;
+  /** Selects interativos no modal (ex.: Equipamento / Tipo) */
+  filterFields?: ExportFilterField[];
   summary?: ExportSummaryItem[];
   filename: string;
   columnStyles?: Record<string, ExportColumnStyle>;
@@ -25,6 +35,7 @@ export default function ExportModal({
   columns,
   rows,
   filters = {},
+  filterFields = [],
   summary = [],
   filename,
   columnStyles = {},
@@ -52,7 +63,7 @@ export default function ExportModal({
         <div className="bg-navy-800/50 rounded-lg p-4 space-y-2">
           <p className="text-xs font-semibold text-steel-400 uppercase tracking-wide">{title}</p>
           <p className="text-sm text-steel-400">{subtitle}</p>
-          {Object.keys(filters).length > 0 && (
+          {filterFields.length === 0 && Object.keys(filters).length > 0 && (
             <div className="flex flex-wrap gap-2 pt-1">
               {Object.entries(filters).map(([k, v]) => (
                 <span key={k} className="inline-flex items-center gap-1 px-2 py-0.5 bg-navy-900 rounded-md text-xs text-steel-400 border border-steel-600/25">
@@ -62,6 +73,27 @@ export default function ExportModal({
             </div>
           )}
         </div>
+
+        {filterFields.length > 0 && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {filterFields.map((field) => (
+              <div key={field.key}>
+                <label className="form-label" htmlFor={`export-filter-${field.key}`}>{field.label}</label>
+                <select
+                  id={`export-filter-${field.key}`}
+                  value={field.value}
+                  onChange={(e) => field.onChange(e.target.value)}
+                  className="form-select text-sm"
+                  data-testid={`export-filter-${field.key}`}
+                >
+                  {field.options.map((opt) => (
+                    <option key={opt.value} value={opt.value}>{opt.label}</option>
+                  ))}
+                </select>
+              </div>
+            ))}
+          </div>
+        )}
 
         <div>
           <label className="form-label">Formato</label>
@@ -96,11 +128,11 @@ export default function ExportModal({
         </div>
 
         {summary.length > 0 && (
-          <div className="grid grid-cols-3 gap-3">
+          <div className={`grid gap-3 ${summary.length <= 3 ? 'grid-cols-3' : 'grid-cols-2 sm:grid-cols-3'}`}>
             {summary.map((s, i) => (
-              <div key={i} className="text-center p-3 bg-chart-5/10 rounded-lg">
-                <p className="text-xs text-steel-400">{s.label}</p>
-                <p className="text-sm font-bold text-cyan-300 mt-1">{s.value}</p>
+              <div key={i} className="text-center p-3 bg-chart-5/10 rounded-lg min-w-0">
+                <p className="text-xs text-steel-400 leading-tight">{s.label}</p>
+                <p className="text-sm font-bold text-cyan-300 mt-1 break-words">{s.value}</p>
               </div>
             ))}
           </div>

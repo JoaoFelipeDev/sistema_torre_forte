@@ -28,6 +28,23 @@ test.describe('Abastecimentos — métricas', () => {
     await expect(page.getByRole('main').getByRole('columnheader', { name: 'R$/Km', exact: true })).toBeVisible();
   });
 
+  test('modal de export permite escolher tipo e equipamento', async ({ page }) => {
+    await page.getByRole('button', { name: 'Exportar' }).click();
+    await expect(page.getByRole('heading', { name: 'Exportar Relatório' })).toBeVisible();
+    await expect(page.getByTestId('export-filter-tipo')).toBeVisible();
+    await expect(page.getByTestId('export-filter-equipamento')).toBeVisible();
+
+    await page.getByTestId('export-filter-tipo').selectOption('embarcacao');
+    await expect(page.getByText('FleetManager - Embarcações')).toBeVisible();
+    await expect(page.getByText(/Consumo Médio \(l\/h\)/i).last()).toBeVisible();
+
+    await page.getByTestId('export-filter-tipo').selectOption('veiculo');
+    await expect(page.getByText('FleetManager - Veículos')).toBeVisible();
+    await expect(page.getByText(/Consumo Médio \(km\/l\)/i).last()).toBeVisible();
+
+    await page.getByRole('button', { name: 'Cancelar' }).click();
+  });
+
   test('preview do modal calcula L/h, R$/h e autonomia (exemplo do vídeo)', async ({ page }) => {
     await page.getByRole('main').getByRole('button', { name: 'Embarcações' }).click();
     await page.getByRole('button', { name: 'Novo Abastecimento' }).click();
