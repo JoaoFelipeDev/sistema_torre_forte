@@ -196,6 +196,7 @@ export interface Vehicle {
   year?: number;
   fuel_type?: string;
   current_km: number;
+  tank_capacity_liters?: number | null;
   vehicle_type?: string;
   cost_center?: string;
   responsible_unit?: string;
@@ -220,6 +221,8 @@ export interface Vessel {
   year?: number;
   motorization?: string;
   hour_meter: number;
+  contract_hour_meter?: number | null;
+  tank_capacity_liters?: number | null;
   capacity?: string;
   operation_location?: string;
   length_total_m?: number | null;

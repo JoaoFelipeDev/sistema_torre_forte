@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   Anchor, BarChart3, Car, ChevronDown, ChevronRight, ClipboardList, DollarSign,
   FileText, FolderOpen, Fuel, LayoutDashboard, LogOut, Map, MapPin, Plane,
   ShieldCheck, Truck, UserCog, Users, Wrench,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
+import { useClientFleetAccess, type ClientFleetAccess } from '../hooks/useClientFleetAccess';
 
 interface NavItem {
   id: string;
@@ -25,6 +26,24 @@ function isGroup(entry: NavEntry): entry is NavGroup {
   return 'items' in entry;
 }
 
+function filterFleetNav(entries: NavEntry[], access: ClientFleetAccess | null): NavEntry[] {
+  if (!access || access.loading) return entries;
+
+  return entries
+    .map((entry) => {
+      if (!isGroup(entry) || entry.id !== 'frota') return entry;
+      const items = entry.items.filter((item) => {
+        if (item.id === 'vessels') return access.vessels;
+        if (item.id === 'vehicles') return access.vehicles;
+        if (item.id === 'machines') return access.machines;
+        if (item.id === 'aircraft') return access.aircraft;
+        return true;
+      });
+      return { ...entry, items };
+    })
+    .filter((entry) => !(isGroup(entry) && entry.id === 'frota' && entry.items.length === 0));
+}
+
 interface SidebarProps {
   activeModule: string;
   onNavigate: (module: string) => void;
@@ -32,6 +51,7 @@ interface SidebarProps {
 
 export default function Sidebar({ activeModule, onNavigate }: SidebarProps) {
   const { profile, signOut } = useAuth();
+  const clientFleetAccess = useClientFleetAccess();
 
   const gestorNav: NavEntry[] = [
     { id: 'dashboard', label: 'Dashboard', icon: <LayoutDashboard size={18} /> },
@@ -94,10 +114,13 @@ export default function Sidebar({ activeModule, onNavigate }: SidebarProps) {
     { id: 'financial', label: 'Financeiro', icon: <BarChart3 size={18} /> },
   ];
 
-  const navEntries: NavEntry[] =
-    profile?.role === 'gestor' ? gestorNav
-    : profile?.role === 'cliente' ? clienteNav
-    : credenciadoNav;
+  const navEntries: NavEntry[] = useMemo(() => {
+    const base =
+      profile?.role === 'gestor' ? gestorNav
+      : profile?.role === 'cliente' ? clienteNav
+      : credenciadoNav;
+    return profile?.role === 'cliente' ? filterFleetNav(base, clientFleetAccess) : base;
+  }, [profile?.role, clientFleetAccess]);
 
   const [expanded, setExpanded] = useState<Record<string, boolean>>({ cadastros: true, frota: true });
 

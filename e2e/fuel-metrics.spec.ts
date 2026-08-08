@@ -14,6 +14,16 @@ async function fillNumber(locator: ReturnType<import('@playwright/test').Page['g
   await locator.fill(value);
 }
 
+async function fillDecimal(locator: ReturnType<import('@playwright/test').Page['getByTestId']>, digits: string) {
+  await locator.click({ clickCount: 3 });
+  await locator.fill(digits);
+}
+
+async function fillCurrency(locator: ReturnType<import('@playwright/test').Page['getByTestId']>, cents: string) {
+  await locator.click({ clickCount: 3 });
+  await locator.fill(cents);
+}
+
 test.describe('Abastecimentos — métricas', () => {
   test.beforeEach(async ({ page }) => {
     await loginAsGestor(page);
@@ -53,8 +63,8 @@ test.describe('Abastecimentos — métricas', () => {
 
     // Modelo do cliente: 1000 L, 50 h, R$ 7,22 → 20 L/h e R$ 144,40/h
     await fillNumber(page.getByTestId('fuel-liters'), '1000');
-    await fillNumber(page.getByTestId('fuel-usage-units'), '50');
-    await fillNumber(page.getByTestId('fuel-price-per-liter'), '7.22');
+    await fillDecimal(page.getByTestId('fuel-odometer-end'), '500');
+    await fillCurrency(page.getByTestId('fuel-price-per-liter'), '722');
     await fillNumber(page.getByTestId('fuel-tank-capacity'), '1000');
 
     await expect(page.getByTestId('fuel-metrics-preview')).toBeVisible();
@@ -107,10 +117,9 @@ test.describe('Abastecimentos — métricas', () => {
     await page.getByTestId('fuel-client').selectOption({ value: vessel.client_id });
     await page.getByTestId('fuel-vessel').selectOption({ value: vessel.id });
 
-    await expect(page.getByTestId('fuel-odometer-start')).toHaveValue('3000');
+    await expect(page.getByTestId('fuel-odometer-start')).toHaveValue('3.000,0');
 
-    await fillNumber(page.getByTestId('fuel-odometer-end'), '3500');
-    await expect(page.getByTestId('fuel-usage-units')).toHaveValue('500');
+    await fillDecimal(page.getByTestId('fuel-odometer-end'), '35000');
     await expect(page.getByTestId('fuel-usage-delta')).toContainText('500');
 
     if (seed?.id) await sb!.from('fuel_supplies').delete().eq('id', seed.id);
@@ -134,6 +143,8 @@ test.describe('Abastecimentos — métricas', () => {
     const stamp = Date.now();
     const marker = `E2E-FUEL-${stamp}`;
 
+    await sb!.from('vessels').update({ tank_capacity_liters: 1000 }).eq('id', vessel.id);
+
     await page.getByRole('main').getByRole('button', { name: 'Embarcações' }).click();
     await page.getByRole('button', { name: 'Novo Abastecimento' }).click();
     await expect(page.getByRole('heading', { name: 'Novo Abastecimento' })).toBeVisible();
@@ -141,11 +152,12 @@ test.describe('Abastecimentos — métricas', () => {
 
     await page.getByTestId('fuel-client').selectOption({ value: vessel.client_id });
     await page.getByTestId('fuel-vessel').selectOption({ value: vessel.id });
+    await expect(page.getByTestId('fuel-tank-capacity')).toHaveValue('1000');
 
     await fillNumber(page.getByTestId('fuel-liters'), '1000');
-    await fillNumber(page.getByTestId('fuel-usage-units'), '50');
-    await fillNumber(page.getByTestId('fuel-price-per-liter'), '7.22');
-    await fillNumber(page.getByTestId('fuel-tank-capacity'), '1000');
+    await fillDecimal(page.getByTestId('fuel-odometer-start'), '1000');
+    await fillDecimal(page.getByTestId('fuel-odometer-end'), '1500');
+    await fillCurrency(page.getByTestId('fuel-price-per-liter'), '722');
 
     await page.locator('textarea').fill(marker);
 

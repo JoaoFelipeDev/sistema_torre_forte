@@ -93,7 +93,15 @@ export function computeFuelMetrics(input: FuelMetricsInput): FuelMetricsResult {
   };
 }
 
-/** Agrega métricas com média ponderada (custo÷uso e litros↔uso), alinhada ao modelo do vídeo. */
+/** Faixa plausível de consumo para embarcações (L/h) — aviso não bloqueante no formulário */
+export const VESSEL_CONSUMPTION_MIN_LH = 1;
+export const VESSEL_CONSUMPTION_MAX_LH = 500;
+
+export function isVesselConsumptionPlausible(lh: number): boolean {
+  return lh >= VESSEL_CONSUMPTION_MIN_LH && lh <= VESSEL_CONSUMPTION_MAX_LH;
+}
+
+/** Agrega métricas: totais de litros/custo somam todos os registros; L/h e R$/h só dos com uso válido. */
 export function aggregateFuelMetrics(
   assetType: FuelAssetKind,
   rows: Array<{
@@ -117,7 +125,9 @@ export function aggregateFuelMetrics(
 } {
   let totalLiters = 0;
   let totalCost = 0;
-  let totalUsage = 0;
+  let pairedLiters = 0;
+  let pairedCost = 0;
+  let pairedUsage = 0;
   let sumAutonomyWeighted = 0;
   let autonomyWeight = 0;
 
@@ -137,30 +147,34 @@ export function aggregateFuelMetrics(
 
     totalLiters += liters;
     totalCost += rowCost;
-    totalUsage += m.usageUnits;
 
-    if (m.autonomy != null && m.autonomy > 0) {
-      const w = m.usageUnits > 0 ? m.usageUnits : 1;
-      sumAutonomyWeighted += m.autonomy * w;
-      autonomyWeight += w;
+    if (m.usageUnits > 0) {
+      pairedLiters += liters;
+      pairedCost += rowCost;
+      pairedUsage += m.usageUnits;
+
+      if (m.autonomy != null && m.autonomy > 0) {
+        sumAutonomyWeighted += m.autonomy * m.usageUnits;
+        autonomyWeight += m.usageUnits;
+      }
     }
   }
 
   const isVehicle = assetType === 'veiculo';
   const avgPrice = totalLiters > 0 ? totalCost / totalLiters : 0;
   const avgConsumption =
-    totalUsage > 0 && totalLiters > 0
+    pairedUsage > 0 && pairedLiters > 0
       ? isVehicle
-        ? totalUsage / totalLiters
-        : totalLiters / totalUsage
+        ? pairedUsage / pairedLiters
+        : pairedLiters / pairedUsage
       : 0;
-  const avgCostRate = totalUsage > 0 ? totalCost / totalUsage : 0;
+  const avgCostRate = pairedUsage > 0 ? pairedCost / pairedUsage : 0;
   const avgAutonomy = autonomyWeight > 0 ? sumAutonomyWeighted / autonomyWeight : 0;
 
   return {
     totalLiters,
     totalCost,
-    totalUsage,
+    totalUsage: pairedUsage,
     avgPrice,
     avgConsumption,
     avgCostRate,

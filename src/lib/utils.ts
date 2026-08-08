@@ -2,6 +2,34 @@ export function formatCurrency(value: number): string {
   return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value);
 }
 
+/** Máscara de moeda para inputs: 700 → "R$ 7,00" (dígitos = centavos) */
+export function formatCurrencyInput(value: number): string {
+  return formatCurrency(value || 0);
+}
+
+/** Converte dígitos digitados em reais: "700" → 7, "722" → 7.22 */
+export function parseCurrencyInput(raw: string): number {
+  const digits = raw.replace(/\D/g, '');
+  if (!digits) return 0;
+  return Number(digits) / 100;
+}
+
+/** Máscara decimal pt-BR para inputs (ex.: 500 → "500,0") */
+export function formatDecimalInput(value: number, fractionDigits = 1): string {
+  if (!Number.isFinite(value) || value === 0) return '';
+  return value.toLocaleString('pt-BR', {
+    minimumFractionDigits: fractionDigits,
+    maximumFractionDigits: fractionDigits,
+  });
+}
+
+/** Converte dígitos digitados em decimal: "5000" → 500,0 (1 casa) */
+export function parseDecimalInput(raw: string, fractionDigits = 1): number {
+  const digits = raw.replace(/\D/g, '');
+  if (!digits) return 0;
+  return Number(digits) / 10 ** fractionDigits;
+}
+
 export function formatDate(dateStr: string | null | undefined): string {
   if (!dateStr) return '-';
   return new Date(dateStr).toLocaleDateString('pt-BR');

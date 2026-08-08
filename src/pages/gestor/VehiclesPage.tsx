@@ -15,7 +15,7 @@ type VehicleWithClient = Vehicle & { clients?: ClientSummary };
 
 const EMPTY: Partial<Vehicle> = {
   plate: '', renavam: '', chassis: '', brand: '', model: '', year: new Date().getFullYear(),
-  fuel_type: 'flex', current_km: 0, vehicle_type: 'automovel', cost_center: '',
+  fuel_type: 'flex', current_km: 0, tank_capacity_liters: undefined, vehicle_type: 'automovel', cost_center: '',
   responsible_unit: '', responsible_person: '', status: 'ativo', notes: '', client_id: '', contract_id: undefined,
 };
 
@@ -82,12 +82,15 @@ export default function VehiclesPage() {
     if (!form.plate?.trim()) { setError('Placa é obrigatória.'); return; }
     if (!form.brand?.trim() || !form.model?.trim()) { setError('Marca e modelo são obrigatórios.'); return; }
     if (!form.client_id) { setError('Selecione o cliente.'); return; }
+    if (!(Number(form.tank_capacity_liters) > 0)) { setError('Capacidade do tanque é obrigatória.'); return; }
     setSaving(true);
     setError('');
 
     const payload = {
       plate: form.plate, renavam: form.renavam, chassis: form.chassis, brand: form.brand, model: form.model,
-      year: form.year, fuel_type: form.fuel_type, current_km: form.current_km, vehicle_type: form.vehicle_type,
+      year: form.year, fuel_type: form.fuel_type, current_km: form.current_km,
+      tank_capacity_liters: form.tank_capacity_liters,
+      vehicle_type: form.vehicle_type,
       cost_center: form.cost_center, responsible_unit: form.responsible_unit, responsible_person: form.responsible_person,
       status: form.status, notes: form.notes, client_id: form.client_id,
       contract_id: form.contract_id || null, updated_at: new Date().toISOString(),
@@ -307,6 +310,19 @@ export default function VehiclesPage() {
                 <option value="eletrico">Elétrico</option>
                 <option value="hibrido">Híbrido</option>
               </select>
+            </div>
+            <div>
+              <label className="form-label">Capacidade do Tanque (L) *</label>
+              <input
+                type="number"
+                step="0.01"
+                value={form.tank_capacity_liters ?? ''}
+                onChange={f('tank_capacity_liters')}
+                className="form-input"
+                min="0"
+                placeholder="Ex: 1000"
+                data-testid="vehicle-tank-capacity"
+              />
             </div>
             <div>
               <label className="form-label">KM Atual</label>

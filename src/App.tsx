@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
+import { isFleetModuleAllowed, useClientFleetAccess } from './hooks/useClientFleetAccess';
 import LoginPage from './pages/LoginPage';
 import InstitutionalPage from './pages/InstitutionalPage';
 import Layout from './components/Layout';
@@ -37,8 +38,16 @@ import CredenciadoFinancial from './pages/credenciado/CredenciadoFinancial';
 
 function AppContent() {
   const { user, profile, loading, verifyingLogin } = useAuth();
+  const clientFleetAccess = useClientFleetAccess();
   const [activeModule, setActiveModule] = useState('dashboard');
   const [showLogin, setShowLogin] = useState(false);
+
+  useEffect(() => {
+    if (profile?.role !== 'cliente' || !clientFleetAccess || clientFleetAccess.loading) return;
+    if (!isFleetModuleAllowed(activeModule, clientFleetAccess)) {
+      setActiveModule('dashboard');
+    }
+  }, [profile?.role, clientFleetAccess, activeModule]);
 
   if (loading) {
     return (

@@ -15,7 +15,8 @@ type VesselWithClient = Vessel & { clients?: ClientSummary };
 
 const EMPTY: Partial<Vessel> = {
   name: '', registration_number: '', vessel_type: 'lancha', employment_type: '', operation_area: '',
-  manufacturer: '', model: '', year: new Date().getFullYear(), motorization: '', hour_meter: 0,
+  manufacturer: '', model: '', year: new Date().getFullYear(), motorization: '',
+  contract_hour_meter: 0, hour_meter: 0, tank_capacity_liters: undefined,
   capacity: '', operation_location: '', length_total_m: undefined, beam_m: undefined, depth_m: undefined,
   draft_m: undefined, endurance: '', range_text: '', max_speed_knots: undefined, hull_material: '',
   armament: '', engine_count: undefined, engine_power_hp: undefined, propeller_count: undefined,
@@ -75,7 +76,10 @@ export default function VesselsPage() {
 
   function openEdit(v: Vessel) {
     setEditing(v);
-    setForm({ ...v });
+    setForm({
+      ...v,
+      contract_hour_meter: v.contract_hour_meter ?? v.hour_meter ?? 0,
+    });
     setFilteredContracts(contracts.filter((c) => c.client_id === v.client_id));
     setError('');
     setModalOpen(true);
@@ -89,10 +93,13 @@ export default function VesselsPage() {
   async function handleSave() {
     if (!form.name?.trim()) { setError('Nome da embarcação é obrigatório.'); return; }
     if (!form.client_id) { setError('Selecione o cliente.'); return; }
+    if (!(Number(form.tank_capacity_liters) > 0)) { setError('Capacidade do tanque é obrigatória.'); return; }
+    const contractHour = Number(form.contract_hour_meter ?? 0);
+    if (contractHour < 0) { setError('Horímetro inicial do contrato inválido.'); return; }
     setSaving(true);
     setError('');
 
-    const payload = {
+    const payload: Record<string, unknown> = {
       name: form.name,
       registration_number: form.registration_number || null,
       vessel_type: form.vessel_type,
@@ -102,7 +109,8 @@ export default function VesselsPage() {
       model: form.model || null,
       year: form.year || null,
       motorization: form.motorization || null,
-      hour_meter: form.hour_meter ?? 0,
+      contract_hour_meter: contractHour,
+      tank_capacity_liters: form.tank_capacity_liters,
       capacity: form.capacity || null,
       operation_location: form.operation_location || null,
       length_total_m: form.length_total_m ?? null,
@@ -127,6 +135,10 @@ export default function VesselsPage() {
       contract_id: form.contract_id || null,
       updated_at: new Date().toISOString(),
     };
+
+    if (!editing) {
+      payload.hour_meter = contractHour;
+    }
 
     if (editing) {
       const { error: e } = await supabase.from('vessels').update(payload).eq('id', editing.id);
@@ -432,9 +444,48 @@ export default function VesselsPage() {
               <input type="number" min="0" value={form.propeller_count ?? ''} onChange={f('propeller_count')} className="form-input" />
             </div>
             <div>
-              <label className="form-label">Horímetro (horas)</label>
-              <input type="number" value={form.hour_meter ?? 0} onChange={f('hour_meter')} className="form-input" min="0" />
+              <label className="form-label">Capacidade do Tanque (L) *</label>
+              <input
+                type="number"
+                step="0.01"
+                value={form.tank_capacity_liters ?? ''}
+                onChange={f('tank_capacity_liters')}
+                className="form-input"
+                min="0"
+                placeholder="Ex: 1000"
+                data-testid="vessel-tank-capacity"
+              />
             </div>
+            <div>
+              <label className="form-label">Horímetro inicial — início do contrato (h) *</label>
+              <input
+                type="number"
+                step="0.1"
+                value={form.contract_hour_meter ?? 0}
+                onChange={f('contract_hour_meter')}
+                className="form-input"
+                min="0"
+                data-testid="vessel-contract-hour-meter"
+              />
+              <p className="text-xs text-steel-500 mt-1">
+                Leitura quando o contrato começou (ex.: 1.000 h)
+              </p>
+            </div>
+            {editing && (
+              <div>
+                <label className="form-label">Horímetro atual (h)</label>
+                <input
+                  type="text"
+                  readOnly
+                  value={(editing.hour_meter ?? 0).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}
+                  className="form-input bg-navy-900/50 cursor-not-allowed"
+                  data-testid="vessel-hour-meter-readonly"
+                />
+                <p className="text-xs text-steel-500 mt-1">
+                  Atualizado automaticamente por abastecimentos e preventivas
+                </p>
+              </div>
+            )}
 
             <SectionTitle>Carga e Pessoal</SectionTitle>
             <div>

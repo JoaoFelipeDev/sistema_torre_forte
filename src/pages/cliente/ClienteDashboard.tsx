@@ -233,7 +233,9 @@ export default function ClienteDashboard() {
               { label: 'Embarcações', value: fleet.vessels, icon: Anchor },
               { label: 'Máquinas', value: fleet.machines, icon: Truck },
               { label: 'Aeronaves', value: fleet.aircraft, icon: Plane },
-            ].map(({ label, value, icon: Icon }) => (
+            ]
+              .filter(({ value }) => value > 0)
+              .map(({ label, value, icon: Icon }) => (
               <div key={label} className="flex items-center gap-2 text-steel-400">
                 <Icon size={13} className="text-brass-500" />
                 <span>{label}</span>
