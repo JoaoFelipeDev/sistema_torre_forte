@@ -247,12 +247,17 @@ export default function CredenciadoServiceOrders() {
     const os = orders.find((o) => o.id === osId);
     if (!os) return;
 
-    await supabase.from('service_orders').update({
+    const { error } = await supabase.from('service_orders').update({
       status: newStatus,
       ...(newStatus === 'em_execucao' ? { started_at: new Date().toISOString() } : {}),
       ...(newStatus === 'finalizada' ? { finished_at: new Date().toISOString() } : {}),
       updated_at: new Date().toISOString(),
     }).eq('id', osId);
+
+    if (error) {
+      toast.error(error.message);
+      return;
+    }
 
     await notifyOsStatusChange(
       {

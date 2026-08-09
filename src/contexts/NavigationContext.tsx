@@ -45,6 +45,10 @@ export interface PreventiveOsDraft {
   title: string;
   description: string;
   maintenance_type: 'preventiva';
+  preventive_plan_id: string;
+  meter_at_open?: number | null;
+  planned_due_date?: string | null;
+  interval_type: 'km' | 'horas' | 'dias';
 }
 
 export function requestOpenPreventiveOs(draft: PreventiveOsDraft) {

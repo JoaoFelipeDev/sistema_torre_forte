@@ -147,3 +147,29 @@ export function getPlanContractId(plan: PreventivePlan): string | undefined {
   if (plan.asset_type === 'aeronave') return plan.aircraft?.contract_id ?? undefined;
   return undefined;
 }
+
+/** Recalcula campos do plano a partir da leitura REAL de conclusão da OS (nunca meter_at_open). */
+export function applyPlanCompletionFromOs(
+  plan: Pick<PreventivePlan, 'interval_type' | 'interval_value'>,
+  completion: { meter_at_completion?: number | null; completion_due_date?: string | null },
+): { last_done_value: number | null; last_done_date: string | null; next_due_value: number | null; next_due_date: string | null } {
+  if (plan.interval_type === 'dias') {
+    const lastDoneDate = completion.completion_due_date ?? new Date().toISOString().slice(0, 10);
+    const next = computeNextDueFields(plan.interval_type, plan.interval_value, null, lastDoneDate);
+    return {
+      last_done_value: null,
+      last_done_date: lastDoneDate,
+      next_due_value: next.next_due_value,
+      next_due_date: next.next_due_date,
+    };
+  }
+
+  const meter = completion.meter_at_completion ?? 0;
+  const next = computeNextDueFields(plan.interval_type, plan.interval_value, meter, null);
+  return {
+    last_done_value: Math.round(meter),
+    last_done_date: null,
+    next_due_value: next.next_due_value,
+    next_due_date: next.next_due_date,
+  };
+}

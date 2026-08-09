@@ -39,7 +39,7 @@ export default function Layout({ activeModule, onNavigate, children }: LayoutPro
       <div className="flex-1 flex flex-col overflow-hidden min-w-0">
         <div className="flex items-center justify-between gap-3 px-4 py-3 bg-paper border-b border-accent-gray">
           <div className="flex items-center gap-3">
-            <button type="button" onClick={() => setMobileOpen(true)} className="text-ink lg:hidden">
+            <button type="button" onClick={() => setMobileOpen(true)} className="text-ink lg:hidden" data-testid="mobile-menu-toggle">
               <Menu size={22} />
             </button>
             <div className="flex items-center gap-2 lg:hidden">

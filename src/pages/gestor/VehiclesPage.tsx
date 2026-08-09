@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { Car, Download, Edit2, ExternalLink, Loader2, Plus, Search, Trash2 } from 'lucide-react';
 import AssetDetailModal from '../../components/assets/AssetDetailModal';
 import FleetClientScope from '../../components/assets/FleetClientScope';
+import FleetMobileCard from '../../components/ui/FleetMobileCard';
+import ResponsiveListTable from '../../components/ui/ResponsiveListTable';
 import { supabase } from '../../lib/supabase';
 import { ClientSummary, Contract, Vehicle } from '../../types';
 import Modal from '../../components/Modal';
@@ -167,13 +169,13 @@ export default function VehiclesPage() {
   }));
 
   return (
-    <div className="p-6 space-y-5">
-      <div className="flex items-center justify-between">
+    <div className="p-4 md:p-6 space-y-5">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-fog-100">Veículos</h1>
           <p className="text-steel-400 text-sm mt-0.5">Frota automotiva cadastrada</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button onClick={() => setExportOpen(true)} className="btn-secondary"><Download size={16} /> Exportar</button>
           <button onClick={openCreate} className="btn-primary"><Plus size={16} /> Novo Veículo</button>
         </div>
@@ -194,67 +196,83 @@ export default function VehiclesPage() {
         </div>
       </div>
 
-      <div className="card overflow-hidden">
-        {loading ? (
-          <div className="flex items-center justify-center py-16"><Loader2 size={24} className="animate-spin text-brass-500" /></div>
-        ) : (
-          <table className="w-full text-sm table-divider">
+      <ResponsiveListTable
+        loading={loading}
+        isEmpty={filtered.length === 0}
+        emptyMessage={search || clientFilter ? 'Nenhum veículo encontrado para este filtro.' : 'Nenhum veículo cadastrado.'}
+        mobile={filtered.map((v) => (
+          <FleetMobileCard
+            key={v.id}
+            icon={(
+              <div className="w-8 h-8 bg-chart-5/10 rounded-lg flex items-center justify-center">
+                <Car size={15} className="text-brass-500" />
+              </div>
+            )}
+            title={v.plate}
+            subtitle={`${v.brand} ${v.model}`}
+            badge={<span className={`badge ${ASSET_STATUS_COLORS[v.status]}`}>{ASSET_STATUS_LABELS[v.status]}</span>}
+            fields={[
+              { label: 'Cliente', value: v.clients?.razao_social ?? '—' },
+              { label: 'Ano', value: v.year ?? '—' },
+              { label: 'KM', value: `${v.current_km.toLocaleString('pt-BR')} km` },
+              { label: 'Combustível', value: v.fuel_type ?? '—' },
+            ]}
+            actions={(
+              <>
+                <button onClick={() => openDetail(v)} data-testid="open-vehicle-detail" className="p-2 rounded-lg hover:bg-navy-800 text-steel-400 hover:text-brass-500 transition-colors" title="Ver histórico">
+                  <ExternalLink size={16} />
+                </button>
+                <button onClick={() => openEdit(v)} className="p-2 rounded-lg hover:bg-navy-800 text-steel-400 hover:text-brass-500 transition-colors" title="Editar"><Edit2 size={16} /></button>
+                <button onClick={() => handleDelete(v.id)} className="p-2 rounded-lg hover:bg-navy-800 text-steel-400 hover:text-red-600 transition-colors" title="Excluir"><Trash2 size={16} /></button>
+              </>
+            )}
+          />
+        ))}
+        desktop={(
+          <table className="w-full min-w-[860px] text-sm table-divider">
             <thead>
               <tr className="bg-navy-800/50 border-b border-steel-600/20">
-                <th className="text-left px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Placa</th>
-                <th className="text-left px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Veículo</th>
-                <th className="text-left px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Cliente</th>
-                <th className="text-left px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Ano</th>
-                <th className="text-left px-5 py-3 text-xs font-semibold text-steel-400 uppercase">KM</th>
-                <th className="text-left px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Status</th>
-                <th className="px-5 py-3" />
+                <th className="text-left px-4 py-3 text-xs font-semibold text-steel-400 uppercase">Placa</th>
+                <th className="text-left px-4 py-3 text-xs font-semibold text-steel-400 uppercase">Veículo</th>
+                <th className="text-left px-4 py-3 text-xs font-semibold text-steel-400 uppercase">Cliente</th>
+                <th className="text-left px-4 py-3 text-xs font-semibold text-steel-400 uppercase">Ano</th>
+                <th className="text-left px-4 py-3 text-xs font-semibold text-steel-400 uppercase">KM</th>
+                <th className="text-left px-4 py-3 text-xs font-semibold text-steel-400 uppercase">Status</th>
+                <th className="px-4 py-3 w-[120px]" />
               </tr>
             </thead>
             <tbody>
-              {filtered.length === 0 ? (
-                <tr><td colSpan={7} className="px-5 py-10 text-center text-steel-500">{search || clientFilter ? 'Nenhum veículo encontrado para este filtro.' : 'Nenhum veículo cadastrado.'}</td></tr>
-              ) : (
-                filtered.map((v) => (
-                  <tr key={v.id} className="table-row-hover">
-                    <td className="px-5 py-3 font-mono font-semibold text-fog-100">{v.plate}</td>
-                    <td className="px-5 py-3">
-                      <div className="flex items-center gap-2">
-                        <div className="w-7 h-7 bg-chart-5/10 rounded-lg flex items-center justify-center flex-shrink-0">
-                          <Car size={14} className="text-brass-500" />
-                        </div>
-                        <div>
-                          <p className="font-medium text-fog-100">{v.brand} {v.model}</p>
-                          <p className="text-xs text-steel-400">{v.vehicle_type} · {v.fuel_type}</p>
-                        </div>
+              {filtered.map((v) => (
+                <tr key={v.id} className="table-row-hover">
+                  <td className="px-4 py-3 font-mono font-semibold text-fog-100 whitespace-nowrap">{v.plate}</td>
+                  <td className="px-4 py-3">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <div className="w-7 h-7 bg-chart-5/10 rounded-lg flex items-center justify-center flex-shrink-0">
+                        <Car size={14} className="text-brass-500" />
                       </div>
-                    </td>
-                    <td className="px-5 py-3 text-steel-400">{v.clients?.razao_social ?? '-'}</td>
-                    <td className="px-5 py-3 text-steel-400">{v.year ?? '-'}</td>
-                    <td className="px-5 py-3 text-steel-400">{v.current_km.toLocaleString('pt-BR')} km</td>
-                    <td className="px-5 py-3">
-                      <span className={`badge ${ASSET_STATUS_COLORS[v.status]}`}>{ASSET_STATUS_LABELS[v.status]}</span>
-                    </td>
-                    <td className="px-5 py-3">
-                      <div className="flex items-center justify-end gap-1">
-                        <button
-                          onClick={() => openDetail(v)}
-                          data-testid="open-vehicle-detail"
-                          className="p-1.5 rounded hover:bg-navy-800 text-steel-400 hover:text-brass-500 transition-colors"
-                          title="Ver histórico"
-                        >
-                          <ExternalLink size={15} />
-                        </button>
-                        <button onClick={() => openEdit(v)} className="p-1.5 rounded hover:bg-navy-800 text-steel-400 hover:text-brass-500 transition-colors"><Edit2 size={15} /></button>
-                        <button onClick={() => handleDelete(v.id)} className="p-1.5 rounded hover:bg-navy-800 text-steel-400 hover:text-red-600 transition-colors"><Trash2 size={15} /></button>
+                      <div className="min-w-0">
+                        <p className="font-medium text-fog-100 truncate">{v.brand} {v.model}</p>
+                        <p className="text-xs text-steel-400">{v.vehicle_type} · {v.fuel_type}</p>
                       </div>
-                    </td>
-                  </tr>
-                ))
-              )}
+                    </div>
+                  </td>
+                  <td className="px-4 py-3 text-steel-400"><span className="block truncate max-w-[200px]" title={v.clients?.razao_social ?? '-'}>{v.clients?.razao_social ?? '-'}</span></td>
+                  <td className="px-4 py-3 text-steel-400 whitespace-nowrap">{v.year ?? '-'}</td>
+                  <td className="px-4 py-3 text-steel-400 whitespace-nowrap">{v.current_km.toLocaleString('pt-BR')} km</td>
+                  <td className="px-4 py-3 whitespace-nowrap"><span className={`badge ${ASSET_STATUS_COLORS[v.status]}`}>{ASSET_STATUS_LABELS[v.status]}</span></td>
+                  <td className="px-4 py-3">
+                    <div className="flex items-center justify-end gap-1 flex-nowrap">
+                      <button onClick={() => openDetail(v)} data-testid="open-vehicle-detail" className="p-1.5 rounded hover:bg-navy-800 text-steel-400 hover:text-brass-500 transition-colors" title="Ver histórico"><ExternalLink size={15} /></button>
+                      <button onClick={() => openEdit(v)} className="p-1.5 rounded hover:bg-navy-800 text-steel-400 hover:text-brass-500 transition-colors"><Edit2 size={15} /></button>
+                      <button onClick={() => handleDelete(v.id)} className="p-1.5 rounded hover:bg-navy-800 text-steel-400 hover:text-red-600 transition-colors"><Trash2 size={15} /></button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
             </tbody>
           </table>
         )}
-      </div>
+      />
 
       <Modal open={modalOpen} onClose={() => setModalOpen(false)} title={editing ? 'Editar Veículo' : 'Novo Veículo'} size="xl">
         <div className="space-y-4">

@@ -4,6 +4,8 @@ import { supabase } from '../../lib/supabase';
 import { ClientSummary, Contract, FuelStation, Vehicle, Vessel } from '../../types';
 import Modal from '../../components/Modal';
 import ExportModal from '../../components/ExportModal';
+import FleetMobileCard from '../../components/ui/FleetMobileCard';
+import ResponsiveListTable from '../../components/ui/ResponsiveListTable';
 import {
   formatCurrency,
   formatCurrencyInput,
@@ -404,6 +406,26 @@ export default function FuelSuppliesPage() {
     );
   }, [tabSupplies, search]);
 
+  function supplyRowMetrics(s: FuelSupply) {
+    const m = computeFuelMetrics({
+      assetType: s.asset_type,
+      liters: s.liters,
+      pricePerLiter: s.price_per_liter,
+      odometerStart: s.odometer_start,
+      odometerEnd: s.odometer_reading,
+      distanceTraveled: s.distance_traveled,
+      tankCapacityLiters: s.tank_capacity_liters,
+    });
+    const hasValidUsage = m.usageUnits > 0;
+    return {
+      consumption: hasValidUsage && m.consumption > 0 ? m.consumption : 0,
+      rate: hasValidUsage && m.costRate > 0 ? m.costRate : 0,
+    };
+  }
+
+  const consumptionLabel = activeTab === 'veiculo' ? 'Km/L' : 'L/H';
+  const costRateLabel = activeTab === 'veiculo' ? 'R$/Km' : 'R$/H';
+
   const formMetrics = useMemo(
     () =>
       computeFuelMetrics({
@@ -774,84 +796,102 @@ export default function FuelSuppliesPage() {
       </div>
 
       {/* Table */}
-      <div className="card overflow-hidden">
-        {loading ? (
-          <div className="flex items-center justify-center py-16"><Loader2 size={24} className="animate-spin text-brass-500" /></div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm table-divider">
-              <thead>
-                <tr className="bg-navy-800/50 border-b border-steel-600/20">
-                  <th className="text-left px-4 py-3 text-xs font-semibold text-steel-400 uppercase">Data/Hora</th>
-                  <th className="text-left px-4 py-3 text-xs font-semibold text-steel-400 uppercase">Equipamento</th>
-                  <th className="text-left px-4 py-3 text-xs font-semibold text-steel-400 uppercase">Combustível</th>
-                  <th className="text-right px-4 py-3 text-xs font-semibold text-steel-400 uppercase">Litros</th>
-                  <th className="text-right px-4 py-3 text-xs font-semibold text-steel-400 uppercase">Custo Total</th>
-                  <th className="text-right px-4 py-3 text-xs font-semibold text-steel-400 uppercase">{activeTab === 'veiculo' ? 'Km/L' : 'L/H'}</th>
-                  <th className="text-right px-4 py-3 text-xs font-semibold text-steel-400 uppercase">{activeTab === 'veiculo' ? 'R$/Km' : 'R$/H'}</th>
-                  <th className="text-left px-4 py-3 text-xs font-semibold text-steel-400 uppercase">Posto</th>
-                  <th className="px-4 py-3" />
-                </tr>
-              </thead>
-              <tbody>
-                {filtered.length === 0 ? (
-                  <tr><td colSpan={9} className="px-4 py-10 text-center text-steel-500">{search ? 'Nenhum registro encontrado.' : 'Nenhum abastecimento registrado.'}</td></tr>
-                ) : (
-                  filtered.map((s) => {
-                    const m = computeFuelMetrics({
-                      assetType: s.asset_type,
-                      liters: s.liters,
-                      pricePerLiter: s.price_per_liter,
-                      odometerStart: s.odometer_start,
-                      odometerEnd: s.odometer_reading,
-                      distanceTraveled: s.distance_traveled,
-                      tankCapacityLiters: s.tank_capacity_liters,
-                    });
-                    const hasValidUsage = m.usageUnits > 0;
-                    const consumption = hasValidUsage && m.consumption > 0 ? m.consumption : 0;
-                    const rate = hasValidUsage && m.costRate > 0 ? m.costRate : 0;
-                    return (
-                      <tr key={s.id} className="table-row-hover">
-                        <td className="px-4 py-3 text-steel-400 whitespace-nowrap">{formatDatetime(s.supply_date)}</td>
-                        <td className="px-4 py-3">
-                          <div className="flex items-center gap-2">
-                            <div className={`w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 ${s.asset_type === 'veiculo' ? 'bg-chart-5/10' : 'bg-cyan-500/15'}`}>
-                              {s.asset_type === 'veiculo' ? <Car size={14} className="text-brass-500" /> : <Anchor size={14} className="text-cyan-400" />}
-                            </div>
-                            <span className="font-medium text-fog-100">{s.equipment_name ?? '-'}</span>
-                          </div>
-                        </td>
-                        <td className="px-4 py-3 text-steel-400 capitalize">{s.fuel_type}</td>
-                        <td className="px-4 py-3 text-right text-fog-200 font-medium">{s.liters.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</td>
-                        <td className="px-4 py-3 text-right font-semibold text-fog-100">{formatCurrency(s.total_cost)}</td>
-                        <td className="px-4 py-3 text-right">
-                          {consumption > 0 ? (
-                            <span className="text-emerald-400 font-semibold">
-                              {consumption.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                            </span>
-                          ) : <span className="text-steel-600">-</span>}
-                        </td>
-                        <td className="px-4 py-3 text-right">
-                          {rate > 0 ? (
-                            <span className="text-brass-500 font-semibold">{formatCurrency(rate)}</span>
-                          ) : <span className="text-steel-600">-</span>}
-                        </td>
-                        <td className="px-4 py-3 text-steel-400 max-w-[120px] truncate">{s.fuel_station ?? '-'}</td>
-                        <td className="px-4 py-3">
-                          <div className="flex items-center justify-end gap-1">
-                            <button onClick={() => openEdit(s)} className="p-1.5 rounded hover:bg-navy-800 text-steel-400 hover:text-brass-500 transition-colors"><Edit2 size={15} /></button>
-                            <button onClick={() => handleDelete(s.id)} className="p-1.5 rounded hover:bg-navy-800 text-steel-400 hover:text-red-600 transition-colors"><Trash2 size={15} /></button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
-          </div>
+      <ResponsiveListTable
+        loading={loading}
+        isEmpty={filtered.length === 0}
+        emptyMessage={search ? 'Nenhum registro encontrado.' : 'Nenhum abastecimento registrado.'}
+        mobile={filtered.map((s) => {
+          const { consumption, rate } = supplyRowMetrics(s);
+          return (
+            <FleetMobileCard
+              key={s.id}
+              icon={(
+                <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${s.asset_type === 'veiculo' ? 'bg-chart-5/10' : 'bg-cyan-500/15'}`}>
+                  {s.asset_type === 'veiculo' ? <Car size={14} className="text-brass-500" /> : <Anchor size={14} className="text-cyan-400" />}
+                </div>
+              )}
+              title={s.equipment_name ?? '—'}
+              subtitle={formatDatetime(s.supply_date)}
+              badge={<span className="badge bg-navy-800 text-steel-300 capitalize">{s.fuel_type}</span>}
+              fields={[
+                { label: 'Litros', value: s.liters.toLocaleString('pt-BR', { minimumFractionDigits: 2 }) },
+                { label: 'Custo', value: formatCurrency(s.total_cost) },
+                {
+                  label: consumptionLabel,
+                  value: consumption > 0
+                    ? consumption.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+                    : '—',
+                },
+                { label: costRateLabel, value: rate > 0 ? formatCurrency(rate) : '—' },
+                { label: 'Posto', value: s.fuel_station ?? '—' },
+              ]}
+              actions={(
+                <>
+                  <button onClick={() => openEdit(s)} className="p-2 rounded-lg hover:bg-navy-800 text-steel-400 hover:text-brass-500 transition-colors"><Edit2 size={16} /></button>
+                  <button onClick={() => handleDelete(s.id)} className="p-2 rounded-lg hover:bg-navy-800 text-steel-400 hover:text-red-600 transition-colors"><Trash2 size={16} /></button>
+                </>
+              )}
+            />
+          );
+        })}
+        desktop={(
+          <table className="w-full min-w-[960px] text-sm table-divider">
+            <thead>
+              <tr className="bg-navy-800/50 border-b border-steel-600/20">
+                <th className="text-left px-4 py-3 text-xs font-semibold text-steel-400 uppercase">Data/Hora</th>
+                <th className="text-left px-4 py-3 text-xs font-semibold text-steel-400 uppercase">Equipamento</th>
+                <th className="text-left px-4 py-3 text-xs font-semibold text-steel-400 uppercase">Combustível</th>
+                <th className="text-right px-4 py-3 text-xs font-semibold text-steel-400 uppercase">Litros</th>
+                <th className="text-right px-4 py-3 text-xs font-semibold text-steel-400 uppercase">Custo Total</th>
+                <th className="text-right px-4 py-3 text-xs font-semibold text-steel-400 uppercase">{consumptionLabel}</th>
+                <th className="text-right px-4 py-3 text-xs font-semibold text-steel-400 uppercase">{costRateLabel}</th>
+                <th className="text-left px-4 py-3 text-xs font-semibold text-steel-400 uppercase">Posto</th>
+                <th className="px-4 py-3" />
+              </tr>
+            </thead>
+            <tbody>
+              {filtered.map((s) => {
+                const { consumption, rate } = supplyRowMetrics(s);
+                return (
+                  <tr key={s.id} className="table-row-hover">
+                    <td className="px-4 py-3 text-steel-400 whitespace-nowrap">{formatDatetime(s.supply_date)}</td>
+                    <td className="px-4 py-3">
+                      <div className="flex items-center gap-2">
+                        <div className={`w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 ${s.asset_type === 'veiculo' ? 'bg-chart-5/10' : 'bg-cyan-500/15'}`}>
+                          {s.asset_type === 'veiculo' ? <Car size={14} className="text-brass-500" /> : <Anchor size={14} className="text-cyan-400" />}
+                        </div>
+                        <span className="font-medium text-fog-100">{s.equipment_name ?? '-'}</span>
+                      </div>
+                    </td>
+                    <td className="px-4 py-3 text-steel-400 capitalize">{s.fuel_type}</td>
+                    <td className="px-4 py-3 text-right text-fog-200 font-medium">{s.liters.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</td>
+                    <td className="px-4 py-3 text-right font-semibold text-fog-100">{formatCurrency(s.total_cost)}</td>
+                    <td className="px-4 py-3 text-right">
+                      {consumption > 0 ? (
+                        <span className="text-emerald-400 font-semibold">
+                          {consumption.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        </span>
+                      ) : <span className="text-steel-600">-</span>}
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      {rate > 0 ? (
+                        <span className="text-brass-500 font-semibold">{formatCurrency(rate)}</span>
+                      ) : <span className="text-steel-600">-</span>}
+                    </td>
+                    <td className="px-4 py-3 text-steel-400 max-w-[120px] truncate">{s.fuel_station ?? '-'}</td>
+                    <td className="px-4 py-3">
+                      <div className="flex items-center justify-end gap-1">
+                        <button onClick={() => openEdit(s)} className="p-1.5 rounded hover:bg-navy-800 text-steel-400 hover:text-brass-500 transition-colors"><Edit2 size={15} /></button>
+                        <button onClick={() => handleDelete(s.id)} className="p-1.5 rounded hover:bg-navy-800 text-steel-400 hover:text-red-600 transition-colors"><Trash2 size={15} /></button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         )}
-      </div>
+      />
 
       {/* Create/Edit Modal */}
       <Modal open={modalOpen} onClose={() => setModalOpen(false)} title={editing ? 'Editar Abastecimento' : 'Novo Abastecimento'} size="xl">

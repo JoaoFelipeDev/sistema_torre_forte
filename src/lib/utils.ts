@@ -30,6 +30,15 @@ export function parseDecimalInput(raw: string, fractionDigits = 1): number {
   return Number(digits) / 10 ** fractionDigits;
 }
 
+/** Converte texto pt-BR ou numérico simples em decimal (ex.: "105,0" → 105, "105" → 105) */
+export function parseLocaleDecimal(raw: string): number | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const normalized = trimmed.replace(/\./g, '').replace(',', '.');
+  const n = Number(normalized);
+  return Number.isFinite(n) ? n : null;
+}
+
 export function formatDate(dateStr: string | null | undefined): string {
   if (!dateStr) return '-';
   return new Date(dateStr).toLocaleDateString('pt-BR');

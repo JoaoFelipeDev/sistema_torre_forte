@@ -5,6 +5,8 @@ import { ApproveBudgetResult, Budget, BudgetItem, Contract, Credenciado, Service
 import Modal from '../../components/Modal';
 import ExportModal from '../../components/ExportModal';
 import BudgetApprovalModal from '../../components/financial/BudgetApprovalModal';
+import FleetMobileCard from '../../components/ui/FleetMobileCard';
+import ResponsiveListTable from '../../components/ui/ResponsiveListTable';
 import type { ExportColumn, ExportSummaryItem } from '../../lib/export';
 import { BUDGET_STATUS_COLORS, BUDGET_STATUS_LABELS, formatCurrency, formatDate } from '../../lib/utils';
 import { useAuth } from '../../contexts/AuthContext';
@@ -312,12 +314,12 @@ export default function BudgetsPage() {
 
   return (
     <div className="p-6 space-y-5">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
           <h1 className="page-title">Orçamentos</h1>
           <p className="page-subtitle">Propostas enviadas pelos credenciados — o cliente escolhe a melhor opção</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
           <button onClick={() => setExportOpen(true)} className="btn-secondary"><Download size={16} /> Exportar</button>
           {(isGestor || isCredenciado) && (
             <button onClick={openCreate} className="btn-primary"><Plus size={16} /> Novo Orçamento</button>
@@ -325,22 +327,41 @@ export default function BudgetsPage() {
         </div>
       </div>
 
-      <div className="card p-4 flex gap-3">
+      <div className="card p-4 flex flex-col sm:flex-row gap-3">
         <div className="relative flex-1">
           <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-steel-500" />
           <input value={search} onChange={(e) => setSearch(e.target.value)} className="form-input pl-9" placeholder="Buscar por OS ou credenciado..." />
         </div>
-        <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="form-select w-52">
+        <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="form-select w-full sm:w-52">
           <option value="">Todos os status</option>
           {Object.entries(BUDGET_STATUS_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>
       </div>
 
-      <div className="card overflow-hidden">
-        {loading ? (
-          <div className="flex items-center justify-center py-16"><Loader2 size={24} className="animate-spin text-brass-500" /></div>
-        ) : (
-          <table className="w-full text-sm table-divider">
+      <ResponsiveListTable
+        loading={loading}
+        isEmpty={filtered.length === 0}
+        emptyMessage="Nenhum orçamento encontrado."
+        mobile={filtered.map((b) => (
+          <FleetMobileCard
+            key={b.id}
+            icon={<span className="font-mono text-xs text-cyan-300 font-semibold">{b.service_orders?.os_number ?? '—'}</span>}
+            title={b.credenciados?.razao_social ?? '—'}
+            subtitle={formatDate(b.submitted_at)}
+            badge={<span className={`badge ${BUDGET_STATUS_COLORS[b.status]}`}>{BUDGET_STATUS_LABELS[b.status]}</span>}
+            fields={[
+              { label: 'Peças', value: formatCurrency(b.total_parts) },
+              { label: 'Serviços', value: formatCurrency(b.total_services) },
+              { label: 'M.O.', value: formatCurrency(b.total_labor) },
+              { label: 'Total', value: <span className="font-bold">{formatCurrency(b.total_value)}</span> },
+            ]}
+            actions={(
+              <button onClick={() => openDetail(b)} className="text-xs px-3 py-1.5 rounded border border-steel-600/25 text-steel-400 hover:border-brass-500/40 hover:text-brass-500 transition-colors">Ver</button>
+            )}
+          />
+        ))}
+        desktop={(
+          <table className="w-full min-w-[920px] text-sm table-divider">
             <thead>
               <tr className="bg-navy-800/50 border-b border-steel-600/20">
                 <th className="text-left px-5 py-3 text-xs font-semibold text-steel-400 uppercase">OS</th>
@@ -355,31 +376,27 @@ export default function BudgetsPage() {
               </tr>
             </thead>
             <tbody>
-              {filtered.length === 0 ? (
-                <tr><td colSpan={9} className="px-5 py-10 text-center text-steel-500">Nenhum orçamento encontrado.</td></tr>
-              ) : (
-                filtered.map((b) => (
-                  <tr key={b.id} className="table-row-hover">
-                    <td className="px-5 py-3 font-mono text-xs text-cyan-300 font-semibold">{b.service_orders?.os_number ?? '-'}</td>
-                    <td className="px-5 py-3 text-fog-200">{b.credenciados?.razao_social ?? '-'}</td>
-                    <td className="px-5 py-3">
-                      <span className={`badge ${BUDGET_STATUS_COLORS[b.status]}`}>{BUDGET_STATUS_LABELS[b.status]}</span>
-                    </td>
-                    <td className="px-5 py-3 text-steel-400 text-xs">{formatDate(b.submitted_at)}</td>
-                    <td className="px-5 py-3 text-right text-fog-200">{formatCurrency(b.total_parts)}</td>
-                    <td className="px-5 py-3 text-right text-fog-200">{formatCurrency(b.total_services)}</td>
-                    <td className="px-5 py-3 text-right text-fog-200">{formatCurrency(b.total_labor)}</td>
-                    <td className="px-5 py-3 text-right font-bold text-fog-100">{formatCurrency(b.total_value)}</td>
-                    <td className="px-5 py-3">
-                      <button onClick={() => openDetail(b)} className="text-xs px-2 py-1 rounded border border-steel-600/25 text-steel-400 hover:border-brass-500/40 hover:text-brass-500 transition-colors">Ver</button>
-                    </td>
-                  </tr>
-                ))
-              )}
+              {filtered.map((b) => (
+                <tr key={b.id} className="table-row-hover">
+                  <td className="px-5 py-3 font-mono text-xs text-cyan-300 font-semibold">{b.service_orders?.os_number ?? '-'}</td>
+                  <td className="px-5 py-3 text-fog-200">{b.credenciados?.razao_social ?? '-'}</td>
+                  <td className="px-5 py-3">
+                    <span className={`badge ${BUDGET_STATUS_COLORS[b.status]}`}>{BUDGET_STATUS_LABELS[b.status]}</span>
+                  </td>
+                  <td className="px-5 py-3 text-steel-400 text-xs">{formatDate(b.submitted_at)}</td>
+                  <td className="px-5 py-3 text-right text-fog-200">{formatCurrency(b.total_parts)}</td>
+                  <td className="px-5 py-3 text-right text-fog-200">{formatCurrency(b.total_services)}</td>
+                  <td className="px-5 py-3 text-right text-fog-200">{formatCurrency(b.total_labor)}</td>
+                  <td className="px-5 py-3 text-right font-bold text-fog-100">{formatCurrency(b.total_value)}</td>
+                  <td className="px-5 py-3">
+                    <button onClick={() => openDetail(b)} className="text-xs px-2 py-1 rounded border border-steel-600/25 text-steel-400 hover:border-brass-500/40 hover:text-brass-500 transition-colors">Ver</button>
+                  </td>
+                </tr>
+              ))}
             </tbody>
           </table>
         )}
-      </div>
+      />
 
       {/* Create Modal */}
       <Modal open={modalOpen} onClose={() => setModalOpen(false)} title="Novo Orçamento" size="xl">

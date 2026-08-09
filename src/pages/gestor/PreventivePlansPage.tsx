@@ -7,6 +7,8 @@ import {
   Aircraft, ClientSummary, Machine, PreventiveAssetType, PreventiveIntervalType, PreventivePlan, Vehicle, Vessel,
 } from '../../types';
 import Modal from '../../components/Modal';
+import FleetMobileCard from '../../components/ui/FleetMobileCard';
+import ResponsiveListTable from '../../components/ui/ResponsiveListTable';
 import { useAuth } from '../../contexts/AuthContext';
 import { requestOpenPreventiveOs, useNavigation } from '../../contexts/NavigationContext';
 import { useConfirm } from '../../components/ConfirmDialog';
@@ -306,12 +308,16 @@ export default function PreventivePlansPage() {
     requestOpenPreventiveOs({
       client_id: plan.client_id,
       contract_id: getPlanContractId(plan),
-      asset_type: plan.asset_type,
+      asset_type: plan.asset_type as 'veiculo' | 'embarcacao',
       vehicle_id: plan.vehicle_id ?? undefined,
       vessel_id: plan.vessel_id ?? undefined,
       title: `Preventiva: ${plan.title}`,
       description: plan.description ?? `Plano preventivo — vencimento ${formatDueSummary(plan)}`,
       maintenance_type: 'preventiva',
+      preventive_plan_id: plan.id,
+      interval_type: plan.interval_type,
+      meter_at_open: plan.interval_type === 'dias' ? null : (plan.next_due_value ?? null),
+      planned_due_date: plan.interval_type === 'dias' ? (plan.next_due_date ?? null) : null,
     });
     navigate('service-orders');
   }
@@ -394,8 +400,57 @@ export default function PreventivePlansPage() {
         </select>
       </div>
 
-      <div className="panel overflow-hidden">
-        <div className="overflow-x-auto">
+      <ResponsiveListTable
+        loading={false}
+        isEmpty={filtered.length === 0}
+        emptyMessage={plans.length === 0 ? 'Nenhum plano preventivo cadastrado.' : 'Nenhum resultado para os filtros.'}
+        mobile={filtered.map((plan) => (
+          <FleetMobileCard
+            key={plan.id}
+            icon={(
+              <div className="w-8 h-8 rounded-lg bg-brass-500/10 flex items-center justify-center">
+                <Wrench size={14} className="text-brass-500" />
+              </div>
+            )}
+            title={plan.title}
+            subtitle={`${PREVENTIVE_ASSET_LABELS[plan.asset_type]} · ${plan.assetLabel}`}
+            badge={<span className={`badge ${urgencyBadgeClass(plan.urgency)}`}>{urgencyLabel(plan.urgency)}</span>}
+            fields={[
+              ...(!readOnly ? [{ label: 'Cliente', value: plan.clients?.razao_social ?? '—' }] : []),
+              {
+                label: 'Intervalo',
+                value: `${plan.interval_value.toLocaleString('pt-BR')} ${plan.interval_type === 'km' ? 'km' : plan.interval_type === 'horas' ? 'h' : 'dias'}`,
+              },
+              { label: 'Próx. venc.', value: formatDueSummary(plan) },
+              ...(!plan.active ? [{ label: 'Situação', value: 'Inativo' }] : []),
+            ]}
+            actions={(
+              <>
+                {(plan.asset_type === 'veiculo' || plan.asset_type === 'embarcacao') && plan.active && (
+                  <button type="button" title="Abrir OS preventiva" onClick={() => handleOpenOs(plan)} className="p-2 rounded-lg hover:bg-brass-500/10 text-brass-500 transition-colors">
+                    <ClipboardPlus size={16} />
+                  </button>
+                )}
+                {!readOnly && plan.active && (
+                  <button type="button" title="Registrar execução" onClick={() => void handleMarkDone(plan)} className="p-2 rounded-lg hover:bg-signal-green-600/10 text-signal-green-600 transition-colors">
+                    <CheckCircle2 size={16} />
+                  </button>
+                )}
+                {!readOnly && (
+                  <>
+                    <button type="button" title="Editar" onClick={() => openEdit(plan)} className="p-2 rounded-lg hover:bg-navy-800 text-steel-400 hover:text-brass-500 transition-colors">
+                      <Edit2 size={16} />
+                    </button>
+                    <button type="button" title="Excluir" onClick={() => void handleDelete(plan)} className="p-2 rounded-lg hover:bg-navy-800 text-steel-400 hover:text-red-600 transition-colors">
+                      <Trash2 size={16} />
+                    </button>
+                  </>
+                )}
+              </>
+            )}
+          />
+        ))}
+        desktop={(
           <table className="w-full min-w-[920px] text-sm table-divider">
             <thead>
               <tr className="bg-navy-800/50 border-b border-steel-600/20">
@@ -411,13 +466,7 @@ export default function PreventivePlansPage() {
               </tr>
             </thead>
             <tbody>
-              {filtered.length === 0 ? (
-                <tr>
-                  <td colSpan={readOnly ? 6 : 7} className="text-center py-12 text-steel-600 text-sm">
-                    {plans.length === 0 ? 'Nenhum plano preventivo cadastrado.' : 'Nenhum resultado para os filtros.'}
-                  </td>
-                </tr>
-              ) : filtered.map((plan) => (
+              {filtered.map((plan) => (
                 <tr key={plan.id} className={`table-row-hover align-top ${!plan.active ? 'opacity-50' : ''}`}>
                   <td className="px-4 py-3">
                     <p className="font-medium text-fog-100 truncate max-w-[200px]" title={plan.title}>{plan.title}</p>
@@ -492,8 +541,8 @@ export default function PreventivePlansPage() {
               ))}
             </tbody>
           </table>
-        </div>
-      </div>
+        )}
+      />
 
       {!readOnly && (
         <Modal

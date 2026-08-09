@@ -1,12 +1,16 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Download, Edit2, Loader2, MapPin, Plus, Search, Send } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
-import { AssetType, ClientSummary, Contract, Credenciado, MaintenanceType, OsAttachmentCategory, OsStatus, ServiceOrder, Vehicle, Vessel } from '../../types';
+import { AssetType, ClientSummary, Contract, Credenciado, MaintenanceType, OsAttachmentCategory, OsStatus, PreventivePlan, ServiceOrder, Vehicle, Vessel } from '../../types';
 import Modal from '../../components/Modal';
 import OsAttachmentsPanel from '../../components/service-orders/OsAttachmentsPanel';
 import ExportModal from '../../components/ExportModal';
+import FleetMobileCard from '../../components/ui/FleetMobileCard';
+import ResponsiveListTable from '../../components/ui/ResponsiveListTable';
 import type { ExportColumn, ExportSummaryItem } from '../../lib/export';
-import { OS_STATUS_COLORS, OS_STATUS_LABELS, formatCurrency, formatDate, formatDatetime } from '../../lib/utils';
+import { OS_STATUS_COLORS, OS_STATUS_LABELS, formatCurrency, formatDate, formatDatetime, formatDecimalInput, parseLocaleDecimal } from '../../lib/utils';
+import { PREVENTIVE_INTERVAL_LABELS } from '../../lib/preventive';
+import { toast } from '../../lib/toast';
 import { formatDistanceKm, sortCredenciadosByProximity, type GeoPoint } from '../../lib/geo';
 import { useAuth } from '../../contexts/AuthContext';
 import { consumeOpenChamadoRequest, consumeOpenPreventiveOsDraft, type PreventiveOsDraft } from '../../contexts/NavigationContext';
@@ -60,10 +64,18 @@ export default function ServiceOrdersPage() {
   const [releaseNotes, setReleaseNotes] = useState('');
   const [releasing, setReleasing] = useState(false);
   const [releaseError, setReleaseError] = useState('');
+  const [preventivePlans, setPreventivePlans] = useState<PreventivePlan[]>([]);
+  const [finalizeModalOpen, setFinalizeModalOpen] = useState(false);
+  const [finalizeTarget, setFinalizeTarget] = useState<OSWithRels | null>(null);
+  const [finalizeMeter, setFinalizeMeter] = useState('');
+  const [finalizeDate, setFinalizeDate] = useState('');
+  const [finalizeError, setFinalizeError] = useState('');
+  const [finalizing, setFinalizing] = useState(false);
   const [form, setForm] = useState({
     client_id: '', contract_id: '', asset_type: 'veiculo', vehicle_id: '', vessel_id: '',
     credenciado_id: '', maintenance_type: 'corretiva', title: '', description: '',
     diagnosis: '', status: 'aberta', priority: 'normal', notes: '',
+    preventive_plan_id: '', meter_at_open: '' as number | '',
   });
 
   useEffect(() => {
@@ -125,8 +137,8 @@ export default function ServiceOrdersPage() {
     setLoading(true);
     const isClienteUser = profile?.role === 'cliente';
     const ownClientId = isClienteUser ? profile?.client_id : undefined;
-    const [os, cl, ct, v, ve, cr] = await Promise.all([
-      supabase.from('service_orders').select('*, clients(razao_social), credenciados(razao_social), vehicles(plate, brand, model), vessels(name)').order('created_at', { ascending: false }),
+    const [os, cl, ct, v, ve, cr, pp] = await Promise.all([
+      supabase.from('service_orders').select('*, clients(razao_social), credenciados(razao_social), vehicles(plate, brand, model), vessels(name), preventive_plans(id, title, interval_type, interval_value, next_due_value, next_due_date)').order('created_at', { ascending: false }),
       ownClientId
         ? supabase.from('clients').select('id, razao_social').eq('id', ownClientId)
         : supabase.from('clients').select('id, razao_social').eq('status', 'ativo').order('razao_social'),
@@ -134,6 +146,9 @@ export default function ServiceOrdersPage() {
       supabase.from('vehicles').select('id, plate, brand, model, client_id').eq('status', 'ativo'),
       supabase.from('vessels').select('id, name, client_id').eq('status', 'ativo'),
       supabase.from('credenciados').select('id, razao_social, city, state, latitude, longitude').eq('status', 'ativo').order('razao_social'),
+      !isClienteUser
+        ? supabase.from('preventive_plans').select('id, client_id, title, interval_type, interval_value, next_due_value, next_due_date, vehicle_id, vessel_id, asset_type, active').eq('active', true)
+        : Promise.resolve({ data: [] as PreventivePlan[] }),
     ]);
     setOrders(os.data as OSWithRels[] ?? []);
     const clientRows = (cl.data as ClientSummary[] ?? []);
@@ -143,6 +158,7 @@ export default function ServiceOrdersPage() {
     setVehicles(v.data as Vehicle[] ?? []);
     setVessels(ve.data as Vessel[] ?? []);
     setCredenciados(cr.data as Credenciado[] ?? []);
+    setPreventivePlans((pp.data ?? []) as PreventivePlan[]);
     setLoading(false);
   }
 
@@ -175,6 +191,8 @@ export default function ServiceOrdersPage() {
       status: 'aberta',
       priority: 'normal',
       notes: '',
+      preventive_plan_id: draft.preventive_plan_id,
+      meter_at_open: draft.interval_type === 'dias' ? '' : (draft.meter_at_open ?? ''),
     });
     setError('');
     setModalOpen(true);
@@ -194,6 +212,7 @@ export default function ServiceOrdersPage() {
       client_id: clientId, contract_id: '', asset_type: 'veiculo', vehicle_id: '', vessel_id: '',
       credenciado_id: '', maintenance_type: 'corretiva', title: '', description: '',
       diagnosis: '', status: 'aberta', priority: 'normal', notes: '',
+      preventive_plan_id: '', meter_at_open: '',
     });
     setError('');
     setModalOpen(true);
@@ -215,6 +234,7 @@ export default function ServiceOrdersPage() {
       vehicle_id: os.vehicle_id ?? '', vessel_id: os.vessel_id ?? '', credenciado_id: os.credenciado_id ?? '',
       maintenance_type: os.maintenance_type, title: os.title, description: os.description ?? '',
       diagnosis: os.diagnosis ?? '', status: os.status, priority: os.priority, notes: os.notes ?? '',
+      preventive_plan_id: os.preventive_plan_id ?? '', meter_at_open: os.meter_at_open ?? '',
     });
     setFilteredContracts(contracts.filter((c) => c.client_id === os.client_id));
     setFilteredVehicles(vehicles.filter((v) => v.client_id === os.client_id));
@@ -224,7 +244,12 @@ export default function ServiceOrdersPage() {
   }
 
   async function openDetail(os: OSWithRels) {
-    setSelectedOS(os);
+    const { data: fresh } = await supabase
+      .from('service_orders')
+      .select('*, clients(razao_social), credenciados(razao_social), vehicles(plate, brand, model), vessels(name), preventive_plans(id, title, interval_type, interval_value, next_due_value, next_due_date)')
+      .eq('id', os.id)
+      .maybeSingle();
+    setSelectedOS((fresh as OSWithRels) ?? os);
     setForwardCredenciadoIds(os.credenciado_id ? [os.credenciado_id] : []);
     setReleaseDeadline('');
     setReleaseNotes('');
@@ -243,6 +268,28 @@ export default function ServiceOrdersPage() {
     [credenciados, clientLocation]
   );
 
+  const eligiblePreventivePlans = useMemo(() => preventivePlans.filter((p) => {
+    if (p.client_id !== form.client_id) return false;
+    if (p.asset_type === 'veiculo' && form.vehicle_id) return p.vehicle_id === form.vehicle_id;
+    if (p.asset_type === 'embarcacao' && form.vessel_id) return p.vessel_id === form.vessel_id;
+    return false;
+  }), [preventivePlans, form.client_id, form.vehicle_id, form.vessel_id]);
+
+  const selectedPreventivePlan = useMemo(
+    () => preventivePlans.find((p) => p.id === form.preventive_plan_id) ?? null,
+    [preventivePlans, form.preventive_plan_id],
+  );
+
+  function handlePreventivePlanChange(planId: string) {
+    const plan = preventivePlans.find((p) => p.id === planId);
+    setForm((prev) => ({
+      ...prev,
+      preventive_plan_id: planId,
+      maintenance_type: planId ? 'preventiva' : prev.maintenance_type,
+      meter_at_open: plan && plan.interval_type !== 'dias' ? (plan.next_due_value ?? '') : '',
+    }));
+  }
+
   async function handleSave() {
     if (!form.title.trim()) { setError('Título é obrigatório.'); return; }
     if (!form.client_id) { setError('Selecione o cliente.'); return; }
@@ -256,6 +303,10 @@ export default function ServiceOrdersPage() {
       return;
     }
     if (isCliente && !form.description.trim()) { setError('Descreva o problema ou serviço solicitado.'); return; }
+    if (form.preventive_plan_id && selectedPreventivePlan?.interval_type !== 'dias' && form.meter_at_open === '') {
+      setError('Informe o km/horímetro previsto na abertura para OS preventiva.');
+      return;
+    }
     setSaving(true);
     setError('');
 
@@ -267,6 +318,8 @@ export default function ServiceOrdersPage() {
       diagnosis: isCliente ? null : (form.diagnosis || null),
       status: (isCliente ? 'aberta' : form.status) as OsStatus,
       priority: form.priority, notes: form.notes,
+      preventive_plan_id: form.preventive_plan_id || null,
+      meter_at_open: form.preventive_plan_id && form.meter_at_open !== '' ? Number(form.meter_at_open) : null,
       updated_at: new Date().toISOString(),
     };
 
@@ -397,9 +450,22 @@ export default function ServiceOrdersPage() {
     );
   }
 
-  async function updateStatus(id: string, status: OsStatus) {
+  async function updateStatus(
+    id: string,
+    status: OsStatus,
+    completion?: { meter_at_completion?: number; completion_due_date?: string },
+  ) {
     const os = orders.find((o) => o.id === id) ?? selectedOS;
     if (!os || os.status === status) return;
+
+    if (status === 'finalizada' && os.preventive_plan_id && !completion) {
+      setFinalizeTarget(os);
+      setFinalizeMeter(os.meter_at_completion != null ? String(os.meter_at_completion) : '');
+      setFinalizeDate(os.completion_due_date ?? new Date().toISOString().slice(0, 10));
+      setFinalizeError('');
+      setFinalizeModalOpen(true);
+      return;
+    }
 
     if (status === 'cancelada' || status === 'reprovada') {
       const ok = await confirm({
@@ -417,11 +483,20 @@ export default function ServiceOrdersPage() {
       updated_at: string;
       started_at?: string;
       finished_at?: string;
+      meter_at_completion?: number;
+      completion_due_date?: string;
     } = { status, updated_at: now };
     if (status === 'em_execucao' && !os.started_at) patch.started_at = now;
     if (status === 'finalizada' && !os.finished_at) patch.finished_at = now;
+    if (completion?.meter_at_completion != null) patch.meter_at_completion = completion.meter_at_completion;
+    if (completion?.completion_due_date) patch.completion_due_date = completion.completion_due_date;
 
-    await supabase.from('service_orders').update(patch).eq('id', id);
+    const { error: updError } = await supabase.from('service_orders').update(patch).eq('id', id);
+    if (updError) {
+      toast.error(updError.message);
+      setFinalizeError(updError.message);
+      return;
+    }
 
     const ctx = { id: os.id, os_number: os.os_number, title: os.title, client_id: os.client_id, credenciado_id: os.credenciado_id };
 
@@ -432,6 +507,12 @@ export default function ServiceOrdersPage() {
       await notifyOsStatusChange(ctx, status);
     }
 
+    if (status === 'finalizada' && os.preventive_plan_id) {
+      toast.success('OS finalizada — plano preventivo recalculado com a leitura real.');
+    }
+
+    setFinalizeModalOpen(false);
+    setFinalizeTarget(null);
     loadData();
     if (selectedOS?.id === id) {
       setSelectedOS((prev) =>
@@ -441,10 +522,43 @@ export default function ServiceOrdersPage() {
               status,
               ...(patch.started_at ? { started_at: patch.started_at } : {}),
               ...(patch.finished_at ? { finished_at: patch.finished_at } : {}),
+              ...(patch.meter_at_completion != null ? { meter_at_completion: patch.meter_at_completion } : {}),
+              ...(patch.completion_due_date ? { completion_due_date: patch.completion_due_date } : {}),
             }
           : null
       );
     }
+  }
+
+  async function confirmFinalize() {
+    if (!finalizeTarget) return;
+    const plan = finalizeTarget.preventive_plans
+      ?? preventivePlans.find((p) => p.id === finalizeTarget.preventive_plan_id);
+    setFinalizing(true);
+    setFinalizeError('');
+
+    if (plan?.interval_type === 'dias') {
+      if (!finalizeDate) {
+        setFinalizeError('Informe a data de conclusão da manutenção.');
+        setFinalizing(false);
+        return;
+      }
+      await updateStatus(finalizeTarget.id, 'finalizada', { completion_due_date: finalizeDate });
+    } else {
+      const meter = parseLocaleDecimal(finalizeMeter);
+      if (meter == null || meter <= 0) {
+        setFinalizeError('Informe o km/horímetro real na conclusão.');
+        setFinalizing(false);
+        return;
+      }
+      if (finalizeTarget.meter_at_open != null && meter < finalizeTarget.meter_at_open) {
+        setFinalizeError(`Leitura na conclusão (${meter}) não pode ser menor que a prevista na abertura (${finalizeTarget.meter_at_open}).`);
+        setFinalizing(false);
+        return;
+      }
+      await updateStatus(finalizeTarget.id, 'finalizada', { meter_at_completion: meter });
+    }
+    setFinalizing(false);
   }
 
   const filtered = orders.filter((o) => {
@@ -501,14 +615,14 @@ export default function ServiceOrdersPage() {
 
   return (
     <div className="p-6 space-y-5">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-fog-100">{isCliente ? 'Meus Chamados' : 'Ordens de Serviço'}</h1>
           <p className="text-steel-400 text-sm mt-0.5">
             {isCliente ? 'Abra chamados e acompanhe o andamento das manutenções' : 'Gestão das ordens de manutenção'}
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
           {isGestor && (
             <button onClick={() => setExportOpen(true)} className="btn-secondary"><Download size={16} /> Exportar</button>
           )}
@@ -520,22 +634,52 @@ export default function ServiceOrdersPage() {
         </div>
       </div>
 
-      <div className="card p-4 flex gap-3">
+      <div className="card p-4 flex flex-col sm:flex-row gap-3">
         <div className="relative flex-1">
           <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-steel-500" />
           <input value={search} onChange={(e) => setSearch(e.target.value)} className="form-input pl-9" placeholder="Buscar por OS, título ou cliente..." />
         </div>
-        <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="form-select w-52">
+        <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="form-select w-full sm:w-52">
           <option value="">Todos os status</option>
           {Object.entries(OS_STATUS_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>
       </div>
 
-      <div className="card overflow-hidden">
-        {loading ? (
-          <div className="flex items-center justify-center py-16"><Loader2 size={24} className="animate-spin text-brass-500" /></div>
-        ) : (
-          <table className="w-full text-sm table-divider">
+      <ResponsiveListTable
+        loading={loading}
+        isEmpty={filtered.length === 0}
+        emptyMessage={search || statusFilter ? 'Nenhuma OS encontrada.' : 'Nenhuma ordem de serviço cadastrada.'}
+        mobile={filtered.map((o) => (
+          <FleetMobileCard
+            key={o.id}
+            icon={<span className="font-mono text-xs text-brass-500 font-semibold">{o.os_number}</span>}
+            title={o.title}
+            subtitle={o.clients?.razao_social ?? undefined}
+            badge={<span className={`badge ${OS_STATUS_COLORS[o.status] ?? 'bg-navy-800 text-steel-400'}`}>{OS_STATUS_LABELS[o.status]}</span>}
+            fields={[
+              {
+                label: 'Tipo',
+                value: (
+                  <span className={`badge ${o.maintenance_type === 'preventiva' ? 'bg-cyan-500/15 text-cyan-800' : 'bg-amber-500/15 text-amber-800'}`}>
+                    {o.maintenance_type === 'preventiva' ? 'Preventiva' : 'Corretiva'}
+                  </span>
+                ),
+              },
+              { label: 'Abertura', value: formatDate(o.opened_at) },
+              { label: 'Valor', value: o.approved_value > 0 ? formatCurrency(o.approved_value) : '—' },
+            ]}
+            actions={(
+              <>
+                <button onClick={() => openDetail(o)} className="text-xs px-3 py-1.5 rounded border border-steel-600/25 text-steel-400 hover:border-brass-500/40 hover:text-brass-500 transition-colors">Ver</button>
+                {isGestor && (
+                  <button onClick={() => openEdit(o)} className="p-2 rounded-lg hover:bg-navy-800 text-steel-400 hover:text-brass-500 transition-colors"><Edit2 size={16} /></button>
+                )}
+              </>
+            )}
+          />
+        ))}
+        desktop={(
+          <table className="w-full min-w-[900px] text-sm table-divider">
             <thead>
               <tr className="bg-navy-800/50 border-b border-steel-600/20">
                 <th className="text-left px-5 py-3 text-xs font-semibold text-steel-400 uppercase">OS</th>
@@ -549,41 +693,37 @@ export default function ServiceOrdersPage() {
               </tr>
             </thead>
             <tbody>
-              {filtered.length === 0 ? (
-                <tr><td colSpan={8} className="px-5 py-10 text-center text-steel-500">{search || statusFilter ? 'Nenhuma OS encontrada.' : 'Nenhuma ordem de serviço cadastrada.'}</td></tr>
-              ) : (
-                filtered.map((o) => (
-                  <tr key={o.id} className="table-row-hover">
-                    <td className="px-5 py-3 font-mono text-xs text-brass-500 font-semibold">{o.os_number}</td>
-                    <td className="px-5 py-3 font-medium text-ink max-w-xs truncate">{o.title}</td>
-                    <td className="px-5 py-3 text-ink-muted">{o.clients?.razao_social ?? '-'}</td>
-                    <td className="px-5 py-3">
-                      <span className={`badge ${o.maintenance_type === 'preventiva' ? 'bg-chart-5/10 text-cyan-300' : 'bg-amber-500/10 text-amber-300'}`}>
-                        {o.maintenance_type === 'preventiva' ? 'Preventiva' : 'Corretiva'}
-                      </span>
-                    </td>
-                    <td className="px-5 py-3">
-                      <span className={`badge ${OS_STATUS_COLORS[o.status] ?? 'bg-navy-800 text-steel-400'}`}>{OS_STATUS_LABELS[o.status]}</span>
-                    </td>
-                    <td className="px-5 py-3 text-ink-muted text-xs">{formatDate(o.opened_at)}</td>
-                    <td className="px-5 py-3 text-right font-medium text-ink">
-                      {o.approved_value > 0 ? formatCurrency(o.approved_value) : '-'}
-                    </td>
-                    <td className="px-5 py-3">
-                      <div className="flex items-center justify-end gap-1">
-                        <button onClick={() => openDetail(o)} className="p-1.5 rounded hover:bg-navy-800 text-steel-400 hover:text-brass-500 transition-colors text-xs font-medium px-2">Ver</button>
-                        {isGestor && (
-                          <button onClick={() => openEdit(o)} className="p-1.5 rounded hover:bg-navy-800 text-steel-400 hover:text-brass-500 transition-colors"><Edit2 size={15} /></button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                ))
-              )}
+              {filtered.map((o) => (
+                <tr key={o.id} className="table-row-hover">
+                  <td className="px-5 py-3 font-mono text-xs text-brass-500 font-semibold">{o.os_number}</td>
+                  <td className="px-5 py-3 font-medium text-ink max-w-xs truncate">{o.title}</td>
+                  <td className="px-5 py-3 text-ink-muted">{o.clients?.razao_social ?? '-'}</td>
+                  <td className="px-5 py-3">
+                    <span className={`badge ${o.maintenance_type === 'preventiva' ? 'bg-cyan-500/15 text-cyan-800' : 'bg-amber-500/15 text-amber-800'}`}>
+                      {o.maintenance_type === 'preventiva' ? 'Preventiva' : 'Corretiva'}
+                    </span>
+                  </td>
+                  <td className="px-5 py-3">
+                    <span className={`badge ${OS_STATUS_COLORS[o.status] ?? 'bg-navy-800 text-steel-400'}`}>{OS_STATUS_LABELS[o.status]}</span>
+                  </td>
+                  <td className="px-5 py-3 text-ink-muted text-xs">{formatDate(o.opened_at)}</td>
+                  <td className="px-5 py-3 text-right font-medium text-ink">
+                    {o.approved_value > 0 ? formatCurrency(o.approved_value) : '-'}
+                  </td>
+                  <td className="px-5 py-3">
+                    <div className="flex items-center justify-end gap-1">
+                      <button onClick={() => openDetail(o)} className="p-1.5 rounded hover:bg-navy-800 text-steel-400 hover:text-brass-500 transition-colors text-xs font-medium px-2">Ver</button>
+                      {isGestor && (
+                        <button onClick={() => openEdit(o)} className="p-1.5 rounded hover:bg-navy-800 text-steel-400 hover:text-brass-500 transition-colors"><Edit2 size={15} /></button>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              ))}
             </tbody>
           </table>
         )}
-      </div>
+      />
 
       <Modal
         open={modalOpen}
@@ -736,6 +876,47 @@ export default function ServiceOrdersPage() {
             {!isCliente && (
               <>
                 <div className="sm:col-span-2">
+                  <label className="form-label">Plano preventivo (opcional)</label>
+                  <select
+                    value={form.preventive_plan_id}
+                    onChange={(e) => handlePreventivePlanChange(e.target.value)}
+                    className="form-select"
+                    disabled={!form.client_id || (!form.vehicle_id && !form.vessel_id)}
+                  >
+                    <option value="">Nenhum — OS avulsa</option>
+                    {eligiblePreventivePlans.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.title} ({PREVENTIVE_INTERVAL_LABELS[p.interval_type]})
+                      </option>
+                    ))}
+                  </select>
+                  {form.preventive_plan_id && selectedPreventivePlan && (
+                    <p className="text-[11px] text-steel-500 mt-1">
+                      Próx. vencimento do plano:{' '}
+                      {selectedPreventivePlan.interval_type === 'dias'
+                        ? (selectedPreventivePlan.next_due_date ?? '—')
+                        : `${selectedPreventivePlan.next_due_value ?? '—'} ${selectedPreventivePlan.interval_type === 'km' ? 'km' : 'h'}`}
+                    </p>
+                  )}
+                </div>
+                {form.preventive_plan_id && selectedPreventivePlan?.interval_type !== 'dias' && (
+                  <div>
+                    <label className="form-label">Km/Horímetro previsto na abertura *</label>
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      data-testid="os-meter-at-open"
+                      value={form.meter_at_open === '' ? '' : formatDecimalInput(Number(form.meter_at_open), 1)}
+                      onChange={(e) => {
+                        const val = parseLocaleDecimal(e.target.value);
+                        setForm((prev) => ({ ...prev, meter_at_open: val ?? '' }));
+                      }}
+                      className="form-input"
+                      placeholder="Ex.: 100,0"
+                    />
+                  </div>
+                )}
+                <div className="sm:col-span-2">
                   <label className="form-label">Credenciado</label>
                   <select value={form.credenciado_id} onChange={f('credenciado_id')} className="form-select">
                     <option value="">Selecionar depois</option>
@@ -782,7 +963,7 @@ export default function ServiceOrdersPage() {
           <div className="space-y-4">
             <div className="flex items-center gap-2 flex-wrap">
               <span className={`badge ${OS_STATUS_COLORS[selectedOS.status]}`}>{OS_STATUS_LABELS[selectedOS.status]}</span>
-              <span className={`badge ${selectedOS.maintenance_type === 'preventiva' ? 'bg-chart-5/10 text-cyan-300' : 'bg-amber-500/10 text-amber-300'}`}>{selectedOS.maintenance_type === 'preventiva' ? 'Preventiva' : 'Corretiva'}</span>
+              <span className={`badge ${selectedOS.maintenance_type === 'preventiva' ? 'bg-cyan-500/15 text-cyan-800' : 'bg-amber-500/15 text-amber-800'}`}>{selectedOS.maintenance_type === 'preventiva' ? 'Preventiva' : 'Corretiva'}</span>
               <span className={`badge ${selectedOS.priority === 'urgente' ? 'bg-signal-red-600/10 text-red-400' : selectedOS.priority === 'alta' ? 'bg-orange-500/15 text-orange-400' : 'bg-navy-800 text-steel-400'}`}>Prioridade: {selectedOS.priority}</span>
             </div>
 
@@ -817,6 +998,30 @@ export default function ServiceOrdersPage() {
                 <p className="text-steel-400 text-xs mb-1">Conclusão</p>
                 <p className="font-medium text-fog-100">{formatDate(selectedOS.finished_at) ?? '-'}</p>
               </div>
+              {selectedOS.preventive_plans && (
+                <div className="bg-navy-800/50 rounded-lg p-3 col-span-2">
+                  <p className="text-steel-400 text-xs mb-1">Plano preventivo</p>
+                  <p className="font-medium text-fog-100">{selectedOS.preventive_plans.title}</p>
+                </div>
+              )}
+              {selectedOS.meter_at_open != null && (
+                <div className="bg-navy-800/50 rounded-lg p-3">
+                  <p className="text-steel-400 text-xs mb-1">Previsto na abertura</p>
+                  <p className="font-medium text-fog-100 font-mono">{selectedOS.meter_at_open.toLocaleString('pt-BR')}</p>
+                </div>
+              )}
+              {selectedOS.meter_at_completion != null && (
+                <div className="bg-navy-800/50 rounded-lg p-3">
+                  <p className="text-steel-400 text-xs mb-1">Real na conclusão</p>
+                  <p className="font-medium text-emerald-400 font-mono">{selectedOS.meter_at_completion.toLocaleString('pt-BR')}</p>
+                </div>
+              )}
+              {selectedOS.approved_budget_id && (
+                <div className="bg-navy-800/50 rounded-lg p-3">
+                  <p className="text-steel-400 text-xs mb-1">Orçamento aprovado</p>
+                  <p className="font-medium text-fog-100 font-mono text-xs">{selectedOS.approved_budget_id.slice(0, 8)}…</p>
+                </div>
+              )}
               {(selectedOS.invoice_number || selectedOS.invoice_submitted_at) && (
                 <div className="bg-navy-800/50 rounded-lg p-3">
                   <p className="text-steel-400 text-xs mb-1">Nota fiscal (credenciado)</p>
@@ -960,28 +1165,86 @@ export default function ServiceOrdersPage() {
                 <div data-testid="os-status-actions">
                   <p className="text-xs font-semibold text-steel-400 uppercase mb-2">Atualizar Status</p>
                   <div className="flex flex-wrap gap-2">
-                    {ALL_OS_STATUSES.map((s) => (
+                    {ALL_OS_STATUSES.map((s) => {
+                      const needsBudget = s === 'em_execucao' && !selectedOS.approved_budget_id;
+                      const wrongTransition = (s === 'em_execucao' && selectedOS.status !== 'aprovada')
+                        || (s === 'finalizada' && selectedOS.status !== 'em_execucao');
+                      const disabled = selectedOS.status === s || needsBudget || wrongTransition;
+                      return (
                       <button
                         key={s}
                         type="button"
                         data-testid={`os-status-${s}`}
                         onClick={() => updateStatus(selectedOS.id, s)}
-                        disabled={selectedOS.status === s}
+                        disabled={disabled}
+                        title={
+                          needsBudget ? 'Requer orçamento aprovado (approve_budget)'
+                          : wrongTransition ? 'Só após status Aprovada'
+                          : undefined
+                        }
                         className={`text-xs px-3 py-1.5 rounded-lg border font-medium transition-colors ${
                           selectedOS.status === s
                             ? 'bg-brass-500 text-white border-brass-500'
                             : s === 'reprovada' || s === 'cancelada'
                               ? 'border-signal-red-600/30 text-red-400 hover:border-signal-red-600/50 hover:text-red-300'
-                              : 'border-steel-600/25 text-steel-400 hover:border-brass-500/40 hover:text-brass-500'
+                              : disabled
+                                ? 'border-steel-600/15 text-steel-600 cursor-not-allowed'
+                                : 'border-steel-600/25 text-steel-400 hover:border-brass-500/40 hover:text-brass-500'
                         }`}
                       >
                         {OS_STATUS_LABELS[s]}
                       </button>
-                    ))}
+                      );
+                    })}
                   </div>
                 </div>
               </>
             )}
+          </div>
+        )}
+      </Modal>
+
+      <Modal
+        open={finalizeModalOpen}
+        onClose={() => { setFinalizeModalOpen(false); setFinalizeTarget(null); setFinalizeError(''); }}
+        title={finalizeTarget ? `Finalizar ${finalizeTarget.os_number}` : 'Finalizar OS'}
+        size="md"
+      >
+        {finalizeTarget && (
+          <div className="space-y-4">
+            <p className="text-sm text-steel-400">
+              Informe a leitura <strong className="text-fog-200">real</strong> no momento da conclusão.
+              O plano preventivo será recalculado a partir deste valor, não do previsto na abertura
+              {finalizeTarget.meter_at_open != null && (
+                <> ({finalizeTarget.meter_at_open.toLocaleString('pt-BR')} previsto)</>
+              )}.
+            </p>
+            {(finalizeTarget.preventive_plans?.interval_type ?? preventivePlans.find((p) => p.id === finalizeTarget.preventive_plan_id)?.interval_type) === 'dias' ? (
+              <div>
+                <label className="form-label">Data da conclusão *</label>
+                <input type="date" value={finalizeDate} onChange={(e) => setFinalizeDate(e.target.value)} className="form-input" />
+              </div>
+            ) : (
+              <div>
+                <label className="form-label">Km/Horímetro na conclusão *</label>
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  value={finalizeMeter}
+                  onChange={(e) => setFinalizeMeter(e.target.value)}
+                  className="form-input"
+                  placeholder="Ex.: 105,0"
+                  data-testid="os-completion-meter"
+                />
+              </div>
+            )}
+            {finalizeError && <p className="form-error">{finalizeError}</p>}
+            <div className="flex justify-end gap-3 pt-2">
+              <button type="button" onClick={() => setFinalizeModalOpen(false)} className="btn-secondary">Cancelar</button>
+              <button type="button" onClick={() => void confirmFinalize()} disabled={finalizing} className="btn-primary" data-testid="os-confirm-finalize">
+                {finalizing ? <Loader2 size={15} className="animate-spin" /> : 'Confirmar conclusão'}
+              </button>
+            </div>
           </div>
         )}
       </Modal>

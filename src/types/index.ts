@@ -344,11 +344,17 @@ export interface ServiceOrder {
   payment_due_date?: string | null;
   notes?: string;
   created_at: string;
+  preventive_plan_id?: string | null;
+  approved_budget_id?: string | null;
+  meter_at_open?: number | null;
+  meter_at_completion?: number | null;
+  completion_due_date?: string | null;
   clients?: Client;
   contracts?: Contract;
   credenciados?: Credenciado;
   vehicles?: Vehicle;
   vessels?: Vessel;
+  preventive_plans?: Pick<PreventivePlan, 'id' | 'title' | 'interval_type' | 'interval_value' | 'next_due_value' | 'next_due_date'>;
 }
 
 export interface Budget {

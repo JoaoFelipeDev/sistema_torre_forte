@@ -100,10 +100,10 @@ export default function CredenciadosPage() {
   }));
 
   const TYPE_COLORS: Record<string, string> = {
-    oficina_mecanica: 'bg-chart-5/10 text-cyan-300',
-    empresa_nautica: 'bg-cyan-500/15 text-cyan-700',
-    estaleiro: 'bg-navy-800 text-steel-400',
-    prestador: 'bg-amber-500/10 text-amber-300',
+    oficina_mecanica: 'bg-cyan-500/15 text-cyan-800',
+    empresa_nautica: 'bg-cyan-500/15 text-cyan-800',
+    estaleiro: 'bg-slate-500/15 text-slate-800',
+    prestador: 'bg-amber-500/15 text-amber-800',
   };
 
   return (

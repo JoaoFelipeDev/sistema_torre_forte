@@ -155,7 +155,7 @@ export default function FuelStationsPage() {
 
   const typeColor: Record<string, string> = {
     posto: 'bg-amber-500/10 text-amber-300',
-    distribuidora: 'bg-chart-5/10 text-cyan-300',
+    distribuidora: 'bg-cyan-500/15 text-cyan-800',
     flutuante: 'bg-cyan-500/15 text-cyan-700',
     outro: 'bg-navy-800 text-steel-400',
   };
@@ -254,7 +254,7 @@ export default function FuelStationsPage() {
                       <td className="px-4 py-3">
                         <div className="flex flex-wrap gap-1">
                           {(s.fuel_types ?? []).map((ft) => (
-                            <span key={ft} className="px-1.5 py-0.5 bg-chart-5/10 text-cyan-300 text-xs rounded font-medium">{ft}</span>
+                            <span key={ft} className="px-1.5 py-0.5 bg-cyan-500/15 text-cyan-800 text-xs rounded font-medium">{ft}</span>
                           ))}
                           {(!s.fuel_types || s.fuel_types.length === 0) && <span className="text-steel-500">-</span>}
                         </div>
@@ -317,7 +317,7 @@ export default function FuelStationsPage() {
                       key={ft}
                       type="button"
                       onClick={() => toggleFuelType(ft)}
-                      className={`px-3 py-1.5 rounded-lg text-sm font-medium border-2 transition-all ${active ? 'border-brass-500 bg-chart-5/10 text-cyan-300' : 'border-steel-600/25 text-steel-400 hover:border-steel-600/40'}`}
+                      className={`px-3 py-1.5 rounded-lg text-sm font-medium border-2 transition-all ${active ? 'border-brass-500 bg-cyan-500/15 text-cyan-800' : 'border-steel-600/25 text-steel-400 hover:border-steel-600/40'}`}
                     >
                       {ft}
                     </button>

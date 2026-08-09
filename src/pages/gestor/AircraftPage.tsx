@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Download, Edit2, Loader2, Plane, Plus, Search, Trash2 } from 'lucide-react';
 import FleetClientScope from '../../components/assets/FleetClientScope';
+import FleetMobileCard from '../../components/ui/FleetMobileCard';
+import ResponsiveListTable from '../../components/ui/ResponsiveListTable';
 import { supabase } from '../../lib/supabase';
 import { Aircraft, ClientSummary, Contract } from '../../types';
 import Modal from '../../components/Modal';
@@ -182,13 +184,13 @@ export default function AircraftPage() {
   }));
 
   return (
-    <div className="p-6 space-y-5">
-      <div className="flex items-center justify-between">
+    <div className="p-4 md:p-6 space-y-5">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-fog-100">Aeronaves</h1>
           <p className="text-steel-400 text-sm mt-0.5">Helicópteros, aviões e drones da frota</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button onClick={() => setExportOpen(true)} className="btn-secondary"><Download size={16} /> Exportar</button>
           {canEdit && (
             <button onClick={openCreate} className="btn-primary"><Plus size={16} /> Nova Aeronave</button>
@@ -211,56 +213,77 @@ export default function AircraftPage() {
         </div>
       </div>
 
-      <div className="card overflow-hidden">
-        {loading ? (
-          <div className="flex items-center justify-center py-16"><Loader2 size={24} className="animate-spin text-brass-500" /></div>
-        ) : (
-          <table className="w-full text-sm table-divider">
+      <ResponsiveListTable
+        loading={loading}
+        isEmpty={filtered.length === 0}
+        emptyMessage={search || clientFilter ? 'Nenhuma aeronave encontrada para este filtro.' : 'Nenhuma aeronave cadastrada.'}
+        mobile={filtered.map((a) => (
+          <FleetMobileCard
+            key={a.id}
+            icon={(
+              <div className="w-8 h-8 bg-indigo-50 rounded-lg flex items-center justify-center">
+                <Plane size={15} className="text-indigo-600" />
+              </div>
+            )}
+            title={a.registration}
+            subtitle={`${a.manufacturer ?? ''} ${a.model ?? ''}`.trim() || undefined}
+            badge={<span className={`badge ${ASSET_STATUS_COLORS[a.status]}`}>{ASSET_STATUS_LABELS[a.status]}</span>}
+            fields={[
+              { label: 'Tipo', value: AIRCRAFT_TYPE_LABELS[a.aircraft_type] ?? a.aircraft_type },
+              { label: 'Cliente', value: a.clients?.razao_social ?? '—' },
+              { label: 'Horas', value: `${(a.flight_hours ?? 0).toLocaleString('pt-BR')} h` },
+            ]}
+            actions={canEdit ? (
+              <>
+                <button onClick={() => openEdit(a)} className="p-2 rounded-lg hover:bg-navy-800 text-steel-400 hover:text-brass-500 transition-colors" title="Editar"><Edit2 size={16} /></button>
+                <button onClick={() => handleDelete(a.id)} className="p-2 rounded-lg hover:bg-navy-800 text-steel-400 hover:text-red-600 transition-colors" title="Excluir"><Trash2 size={16} /></button>
+              </>
+            ) : undefined}
+          />
+        ))}
+        desktop={(
+          <table className="w-full min-w-[860px] text-sm table-divider">
             <thead>
               <tr className="bg-navy-800/50 border-b border-steel-600/20">
-                <th className="text-left px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Matrícula</th>
-                <th className="text-left px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Tipo</th>
-                <th className="text-left px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Aeronave</th>
-                <th className="text-left px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Cliente</th>
-                <th className="text-left px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Horas</th>
-                <th className="text-left px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Status</th>
-                <th className="px-5 py-3" />
+                <th className="text-left px-4 py-3 text-xs font-semibold text-steel-400 uppercase">Matrícula</th>
+                <th className="text-left px-4 py-3 text-xs font-semibold text-steel-400 uppercase">Tipo</th>
+                <th className="text-left px-4 py-3 text-xs font-semibold text-steel-400 uppercase">Aeronave</th>
+                <th className="text-left px-4 py-3 text-xs font-semibold text-steel-400 uppercase">Cliente</th>
+                <th className="text-left px-4 py-3 text-xs font-semibold text-steel-400 uppercase">Horas</th>
+                <th className="text-left px-4 py-3 text-xs font-semibold text-steel-400 uppercase">Status</th>
+                <th className="px-4 py-3 w-[100px]" />
               </tr>
             </thead>
             <tbody>
-              {filtered.length === 0 ? (
-                <tr><td colSpan={7} className="px-5 py-10 text-center text-steel-500">{search || clientFilter ? 'Nenhuma aeronave encontrada para este filtro.' : 'Nenhuma aeronave cadastrada.'}</td></tr>
-              ) : (
-                filtered.map((a) => (
-                  <tr key={a.id} className="table-row-hover">
-                    <td className="px-5 py-3 font-mono font-semibold text-fog-100">{a.registration}</td>
-                    <td className="px-5 py-3 text-steel-400">{AIRCRAFT_TYPE_LABELS[a.aircraft_type] ?? a.aircraft_type}</td>
-                    <td className="px-5 py-3">
-                      <div className="flex items-center gap-2">
-                        <div className="w-7 h-7 bg-indigo-50 rounded-lg flex items-center justify-center flex-shrink-0">
-                          <Plane size={14} className="text-indigo-600" />
-                        </div>
-                        <span className="text-fog-100">{a.manufacturer} {a.model}</span>
+              {filtered.map((a) => (
+                <tr key={a.id} className="table-row-hover">
+                  <td className="px-4 py-3 font-mono font-semibold text-fog-100 whitespace-nowrap">{a.registration}</td>
+                  <td className="px-4 py-3 text-steel-400 whitespace-nowrap">{AIRCRAFT_TYPE_LABELS[a.aircraft_type] ?? a.aircraft_type}</td>
+                  <td className="px-4 py-3">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <div className="w-7 h-7 bg-indigo-50 rounded-lg flex items-center justify-center flex-shrink-0">
+                        <Plane size={14} className="text-indigo-600" />
                       </div>
-                    </td>
-                    <td className="px-5 py-3 text-steel-400">{a.clients?.razao_social ?? '-'}</td>
-                    <td className="px-5 py-3 text-steel-400">{(a.flight_hours ?? 0).toLocaleString('pt-BR')} h</td>
-                    <td className="px-5 py-3"><span className={`badge ${ASSET_STATUS_COLORS[a.status]}`}>{ASSET_STATUS_LABELS[a.status]}</span></td>
-                    <td className="px-5 py-3">
-                      {canEdit && (
-                        <div className="flex items-center justify-end gap-1">
-                          <button onClick={() => openEdit(a)} className="p-1.5 rounded hover:bg-navy-800 text-steel-400 hover:text-brass-500 transition-colors"><Edit2 size={15} /></button>
-                          <button onClick={() => handleDelete(a.id)} className="p-1.5 rounded hover:bg-navy-800 text-steel-400 hover:text-red-600 transition-colors"><Trash2 size={15} /></button>
-                        </div>
-                      )}
-                    </td>
-                  </tr>
-                ))
-              )}
+                      <span className="text-fog-100 truncate">{a.manufacturer} {a.model}</span>
+                    </div>
+                  </td>
+                  <td className="px-4 py-3 text-steel-400"><span className="block truncate max-w-[200px]" title={a.clients?.razao_social ?? '-'}>{a.clients?.razao_social ?? '-'}</span></td>
+                  <td className="px-4 py-3 text-steel-400 whitespace-nowrap">{(a.flight_hours ?? 0).toLocaleString('pt-BR')} h</td>
+                  <td className="px-4 py-3 whitespace-nowrap"><span className={`badge ${ASSET_STATUS_COLORS[a.status]}`}>{ASSET_STATUS_LABELS[a.status]}</span></td>
+                  <td className="px-4 py-3">
+                    {canEdit && (
+                      <div className="flex items-center justify-end gap-1 flex-nowrap">
+                        <button onClick={() => openEdit(a)} className="p-1.5 rounded hover:bg-navy-800 text-steel-400 hover:text-brass-500 transition-colors"><Edit2 size={15} /></button>
+                        <button onClick={() => handleDelete(a.id)} className="p-1.5 rounded hover:bg-navy-800 text-steel-400 hover:text-red-600 transition-colors"><Trash2 size={15} /></button>
+                      </div>
+                    )}
+                  </td>
+                </tr>
+              ))}
             </tbody>
           </table>
         )}
-      </div>
+      />
 
       {canEdit && (
         <Modal open={modalOpen} onClose={() => setModalOpen(false)} title={editing ? 'Editar Aeronave' : 'Nova Aeronave'} size="xl">
