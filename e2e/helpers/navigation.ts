@@ -5,6 +5,7 @@ function visibleNav(page: Page) {
 }
 
 export async function ensureNavVisible(page: Page) {
+  await dismissUrgentModalIfPresent(page);
   const nav = visibleNav(page);
   if (await nav.count() > 0 && await nav.isVisible()) return;
 
@@ -15,9 +16,24 @@ export async function ensureNavVisible(page: Page) {
   }
 }
 
-export async function navigateSidebar(page: Page, label: string) {
+export async function dismissUrgentModalIfPresent(page: Page) {
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const modal = page.getByTestId('urgent-alert-modal');
+    if (!(await modal.isVisible().catch(() => false))) {
+      if (attempt < 7) await page.waitForTimeout(250);
+      continue;
+    }
+    await page.getByTestId('urgent-modal-dismiss').click();
+    await expect(modal).not.toBeVisible({ timeout: 5_000 });
+    return;
+  }
+}
+
+export async function navigateSidebar(page: Page, label: string, opts?: { keepUrgentModal?: boolean }) {
   await ensureNavVisible(page);
+  if (!opts?.keepUrgentModal) await dismissUrgentModalIfPresent(page);
   await visibleNav(page).getByRole('button', { name: label, exact: true }).click();
+  if (!opts?.keepUrgentModal) await dismissUrgentModalIfPresent(page);
 }
 
 export async function ensureSidebarGroupExpanded(page: Page, groupLabel: string, childLabel: string) {
@@ -35,6 +51,7 @@ export async function navigateFrota(page: Page, label: string) {
   await ensureNavVisible(page);
   await ensureSidebarGroupExpanded(page, 'Frota', label);
   await visibleNav(page).getByRole('button', { name: label, exact: true }).click();
+  await dismissUrgentModalIfPresent(page);
 }
 
 export async function expectPageHeading(page: Page, heading: string) {

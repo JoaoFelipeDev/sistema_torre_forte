@@ -276,4 +276,14 @@
   .theme-dark .text-glow-lime {
     text-shadow: 0 0 20px rgb(145 175 0 / 0.35);
   }
+  @keyframes urgent-marquee {
+    0% { transform: translateX(0); }
+    100% { transform: translateX(-50%); }
+  }
+  .urgent-marquee-track {
+    animation: urgent-marquee 40s linear infinite;
+  }
+  .urgent-marquee-track:hover {
+    animation-play-state: paused;
+  }
 }

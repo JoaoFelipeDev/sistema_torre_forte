@@ -9,7 +9,7 @@
 
 import { test, expect } from '@playwright/test';
 import { loginAsGestor } from './helpers/auth';
-import { expectPageHeading, navigateSidebar } from './helpers/navigation';
+import { expectPageHeading, navigateSidebar, dismissUrgentModalIfPresent } from './helpers/navigation';
 import {
   E2E_EXPECTED_NEXT_DUE,
   E2E_METER_AT_COMPLETION,
@@ -53,6 +53,7 @@ test.describe('Preventiva ↔ OS — recálculo na conclusão', () => {
 
     const planRow = page.locator('tbody tr').filter({ hasText: E2E_PREVENTIVE_PLAN_TITLE }).first();
     await expect(planRow).toBeVisible({ timeout: 15_000 });
+    await dismissUrgentModalIfPresent(page);
     await planRow.locator('button[title="Abrir OS preventiva"]').click();
 
     await expect(page.getByRole('heading', { name: 'Nova Ordem de Serviço' })).toBeVisible({ timeout: 10_000 });
@@ -61,6 +62,7 @@ test.describe('Preventiva ↔ OS — recálculo na conclusão', () => {
       E2E_METER_AT_OPEN.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }),
     );
 
+    await dismissUrgentModalIfPresent(page);
     await page.getByRole('button', { name: 'Salvar' }).click();
     await expect(page.getByRole('heading', { name: 'Nova Ordem de Serviço' })).not.toBeVisible({ timeout: 15_000 });
 
@@ -112,7 +114,9 @@ test.describe('Preventiva ↔ OS — recálculo na conclusão', () => {
 
     await navigateSidebar(page, 'Preventiva');
     const planRow = page.locator('tbody tr').filter({ hasText: E2E_PREVENTIVE_PLAN_TITLE }).first();
+    await dismissUrgentModalIfPresent(page);
     await planRow.locator('button[title="Abrir OS preventiva"]').click();
+    await dismissUrgentModalIfPresent(page);
     await page.getByRole('button', { name: 'Salvar' }).click();
 
     await navigateSidebar(page, 'Ordens de Serviço');

@@ -35,7 +35,6 @@ export async function login(page: Page, email: string, password: string, role: L
 
 export async function loginAsGestor(page: Page) {
   await login(page, GESTOR_EMAIL, GESTOR_PASSWORD, 'gestor');
-  // Usa o H1 do dashboard (visível em qualquer viewport; "Painel operacional" é lg+ only)
   await expect(page.getByRole('heading', { name: 'Dashboard Operacional' })).toBeVisible({ timeout: 20_000 });
 }
 

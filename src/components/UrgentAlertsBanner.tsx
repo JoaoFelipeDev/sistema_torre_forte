@@ -1,0 +1,65 @@
+import { AlertTriangle } from 'lucide-react';
+import { AppNotification, getNotificationPriority, normalizeLinkModule } from '../lib/notifications';
+
+interface UrgentAlertsBannerProps {
+  items: AppNotification[];
+  onNavigate: (module: string) => void;
+}
+
+export default function UrgentAlertsBanner({ items, onNavigate }: UrgentAlertsBannerProps) {
+  if (items.length === 0) return null;
+
+  const hasCritical = items.some((n) => getNotificationPriority(n) === 'critical');
+  const primary = items[0];
+
+  const tickerText = items
+    .map((n) => `${n.title} — ${n.message}`)
+    .join('   •   ');
+
+  return (
+    <div
+      data-testid="urgent-alerts-banner"
+      className={`relative overflow-hidden shrink-0 border-b ${
+        hasCritical
+          ? 'bg-signal-red-600 border-signal-red-700 text-white'
+          : 'bg-amber-500 border-amber-600 text-amber-950'
+      }`}
+    >
+      <div className="flex items-stretch min-h-[36px]">
+        <div className={`flex items-center gap-2 px-3 shrink-0 font-semibold text-xs uppercase tracking-wide ${
+          hasCritical ? 'bg-signal-red-700/80' : 'bg-amber-600/80'
+        }`}>
+          <AlertTriangle size={16} className="shrink-0 animate-pulse" />
+          <span className="hidden sm:inline">Pendência{items.length > 1 ? 's' : ''}</span>
+          <span className="sm:hidden">!</span>
+        </div>
+
+        <div className="flex-1 overflow-hidden flex items-center py-1.5">
+          <div className="urgent-marquee-track flex whitespace-nowrap text-sm font-medium">
+            <span className="px-4">{tickerText}</span>
+            <span className="px-4" aria-hidden="true">{tickerText}</span>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2 px-3 shrink-0">
+          <button
+            type="button"
+            data-testid="urgent-banner-resolve"
+            onClick={() => {
+              if (primary.link_module) {
+                onNavigate(normalizeLinkModule(primary.link_module) ?? primary.link_module);
+              }
+            }}
+            className={`text-xs font-bold px-3 py-1 rounded-md transition-colors ${
+              hasCritical
+                ? 'bg-white text-signal-red-600 hover:bg-red-50'
+                : 'bg-amber-950 text-amber-100 hover:bg-amber-900'
+            }`}
+          >
+            Resolver agora
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

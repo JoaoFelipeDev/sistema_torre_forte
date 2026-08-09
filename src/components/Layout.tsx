@@ -1,8 +1,11 @@
-import { ReactNode, useState } from 'react';
+import { ReactNode, useEffect, useRef, useState } from 'react';
 import { Menu, X } from 'lucide-react';
 import Sidebar from './Sidebar';
 import NotificationBell from './NotificationBell';
+import UrgentAlertsBanner from './UrgentAlertsBanner';
+import UrgentAlertModal from './UrgentAlertModal';
 import { NavigationProvider } from '../contexts/NavigationContext';
+import { useUrgentNotifications } from '../hooks/useUrgentNotifications';
 
 interface LayoutProps {
   activeModule: string;
@@ -12,11 +15,31 @@ interface LayoutProps {
 
 export default function Layout({ activeModule, onNavigate, children }: LayoutProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [urgentModalOpen, setUrgentModalOpen] = useState(false);
+  const { urgentItems, criticalItems, loading: urgentLoading } = useUrgentNotifications();
+  const prevModuleRef = useRef(activeModule);
+  const isFirstMount = useRef(true);
 
   function navigate(module: string) {
     onNavigate(module);
     setMobileOpen(false);
   }
+
+  useEffect(() => {
+    if (urgentLoading || criticalItems.length === 0) return;
+
+    if (isFirstMount.current) {
+      isFirstMount.current = false;
+      setUrgentModalOpen(true);
+      prevModuleRef.current = activeModule;
+      return;
+    }
+
+    if (prevModuleRef.current !== activeModule) {
+      prevModuleRef.current = activeModule;
+      setUrgentModalOpen(true);
+    }
+  }, [activeModule, criticalItems.length, urgentLoading]);
 
   return (
     <div className="flex h-screen overflow-hidden bg-canvas">
@@ -37,7 +60,7 @@ export default function Layout({ activeModule, onNavigate, children }: LayoutPro
       )}
 
       <div className="flex-1 flex flex-col overflow-hidden min-w-0">
-        <div className="flex items-center justify-between gap-3 px-4 py-3 bg-paper border-b border-accent-gray">
+        <div className="flex items-center justify-between gap-3 px-4 py-3 bg-paper border-b border-accent-gray shrink-0">
           <div className="flex items-center gap-3">
             <button type="button" onClick={() => setMobileOpen(true)} className="text-ink lg:hidden" data-testid="mobile-menu-toggle">
               <Menu size={22} />
@@ -55,12 +78,21 @@ export default function Layout({ activeModule, onNavigate, children }: LayoutPro
           <NotificationBell onNavigate={navigate} />
         </div>
 
+        <UrgentAlertsBanner items={urgentItems} onNavigate={navigate} />
+
         <main className="flex-1 overflow-y-auto bg-canvas">
           <NavigationProvider onNavigate={navigate}>
             {children}
           </NavigationProvider>
         </main>
       </div>
+
+      <UrgentAlertModal
+        open={urgentModalOpen && criticalItems.length > 0}
+        items={criticalItems}
+        onClose={() => setUrgentModalOpen(false)}
+        onNavigate={navigate}
+      />
     </div>
   );
 }

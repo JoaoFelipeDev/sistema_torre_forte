@@ -3,9 +3,12 @@ import { Bell, CheckCheck } from 'lucide-react';
 import {
   AppNotification,
   countUnreadNotifications,
+  dispatchNotificationsUpdated,
   fetchNotifications,
+  getNotificationPriority,
   markAllNotificationsRead,
   markNotificationRead,
+  normalizeLinkModule,
 } from '../lib/notifications';
 import { formatDatetime } from '../lib/utils';
 
@@ -53,6 +56,7 @@ export default function NotificationBell({ onNavigate }: NotificationBellProps) 
     const [list, count] = await Promise.all([fetchNotifications(), countUnreadNotifications()]);
     setItems(list);
     setUnread(count);
+    dispatchNotificationsUpdated();
   }
 
   useEffect(() => {
@@ -76,7 +80,7 @@ export default function NotificationBell({ onNavigate }: NotificationBellProps) 
       setItems((prev) => prev.map((i) => (i.id === n.id ? { ...i, read_at: new Date().toISOString() } : i)));
     }
     if (n.link_module && onNavigate) {
-      onNavigate(n.link_module);
+      onNavigate(normalizeLinkModule(n.link_module) ?? n.link_module);
       setOpen(false);
     }
   }
@@ -128,7 +132,19 @@ export default function NotificationBell({ onNavigate }: NotificationBellProps) 
                     <span className={`mt-0.5 shrink-0 text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded ${TYPE_COLORS[n.type] ?? 'bg-navy-800 text-steel-400'}`}>
                       {TYPE_LABELS[n.type] ?? n.type.replace(/_/g, ' ')}
                     </span>
-                    {!n.read_at && <span className="w-2 h-2 rounded-full bg-brass-500 shrink-0 mt-1" />}
+                    {!n.read_at && getNotificationPriority(n) === 'critical' && (
+                      <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-signal-red-600 text-white shrink-0">
+                        Urgente
+                      </span>
+                    )}
+                    {!n.read_at && getNotificationPriority(n) === 'warning' && (
+                      <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-amber-500 text-amber-950 shrink-0">
+                        Atenção
+                      </span>
+                    )}
+                    {!n.read_at && getNotificationPriority(n) === 'normal' && (
+                      <span className="w-2 h-2 rounded-full bg-brass-500 shrink-0 mt-1" />
+                    )}
                   </div>
                   <p className="text-sm font-medium text-fog-100 mt-1">{n.title}</p>
                   <p className="text-xs text-steel-600 mt-0.5 line-clamp-2">{n.message}</p>
