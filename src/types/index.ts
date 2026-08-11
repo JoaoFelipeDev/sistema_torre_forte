@@ -306,6 +306,21 @@ export interface Aircraft {
 
 export type OsAttachmentCategory = 'diagnostico' | 'execucao' | 'finalizacao' | 'nota_fiscal' | 'outro';
 
+export type CredenciadoDocCategory = 'contrato_social' | 'cnpj' | 'alvara' | 'certificado' | 'outro';
+
+export interface CredenciadoAttachment {
+  id: string;
+  credenciado_id: string;
+  file_path: string;
+  file_name: string;
+  mime_type: string;
+  file_size: number;
+  category: CredenciadoDocCategory;
+  caption?: string | null;
+  uploaded_by: string;
+  created_at: string;
+}
+
 export interface ServiceOrderAttachment {
   id: string;
   service_order_id: string;

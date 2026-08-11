@@ -3,6 +3,7 @@ import { Download, Edit2, Loader2, Plus, Search, Trash2 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { Credenciado } from '../../types';
 import Modal from '../../components/Modal';
+import CredenciadoAttachmentsPanel from '../../components/credenciados/CredenciadoAttachmentsPanel';
 import ExportModal from '../../components/ExportModal';
 import type { ExportColumn } from '../../lib/export';
 import { CREDENCIADO_TYPE_LABELS } from '../../lib/utils';
@@ -46,9 +47,16 @@ export default function CredenciadosPage() {
     if (editing) {
       const { error: e } = await supabase.from('credenciados').update({ ...form, updated_at: new Date().toISOString() }).eq('id', editing.id);
       if (e) { setError('Erro ao atualizar credenciado.'); setSaving(false); return; }
+      toast.success('Credenciado atualizado.');
     } else {
-      const { error: e } = await supabase.from('credenciados').insert(form);
+      const { data, error: e } = await supabase.from('credenciados').insert(form).select('*').single();
       if (e) { setError('Erro ao criar credenciado.'); setSaving(false); return; }
+      setEditing(data as Credenciado);
+      setForm(data as Credenciado);
+      toast.success('Credenciado criado. Anexe os documentos de cadastro abaixo.');
+      setSaving(false);
+      load();
+      return;
     }
     setSaving(false);
     setModalOpen(false);
@@ -175,7 +183,7 @@ export default function CredenciadosPage() {
         )}
       </div>
 
-      <Modal open={modalOpen} onClose={() => setModalOpen(false)} title={editing ? 'Editar Credenciado' : 'Novo Credenciado'} size="lg">
+      <Modal open={modalOpen} onClose={() => setModalOpen(false)} title={editing ? 'Editar Credenciado' : 'Novo Credenciado'} size={editing ? 'xl' : 'lg'}>
         <div className="space-y-4">
           <div className="grid grid-cols-2 gap-4">
             <div className="col-span-2">
@@ -262,6 +270,20 @@ export default function CredenciadosPage() {
               </select>
             </div>
           </div>
+          {editing && (
+            <div className="border-t border-steel-600/20 pt-4">
+              <CredenciadoAttachmentsPanel
+                credenciadoId={editing.id}
+                canUpload
+                canDelete
+              />
+            </div>
+          )}
+          {!editing && (
+            <p className="text-xs text-steel-500 bg-navy-800/40 rounded-lg px-3 py-2">
+              Salve o credenciado para arquivar documentos de cadastro (CNPJ, contrato social, alvarás, etc.).
+            </p>
+          )}
           {error && <p className="form-error">{error}</p>}
           <div className="flex justify-end gap-3 pt-2">
             <button onClick={() => setModalOpen(false)} className="btn-secondary">Cancelar</button>

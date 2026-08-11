@@ -2,6 +2,7 @@ import { supabase } from './supabase';
 
 const BUCKET = 'contract-documents';
 const OS_BUCKET = 'os-attachments';
+const CREDENCIADO_BUCKET = 'credenciado-documents';
 
 const OS_ALLOWED_TYPES = [
   'image/jpeg',
@@ -113,6 +114,47 @@ export async function getSignedOsAttachmentUrl(path: string): Promise<string | n
 
 export async function deleteOsAttachmentFile(path: string): Promise<{ error?: string }> {
   const { error } = await supabase.storage.from(OS_BUCKET).remove([path]);
+  if (error) return { error: error.message };
+  return {};
+}
+
+const CREDENCIADO_MAX_BYTES = 10 * 1024 * 1024;
+
+export async function uploadCredenciadoDocument(
+  credenciadoId: string,
+  file: File,
+): Promise<{ path: string; mimeType: string } | { error: string }> {
+  const mimeType = resolveOsAttachmentMime(file);
+  if (!mimeType) {
+    return { error: 'Formato não permitido. Use JPG, PNG, WebP, HEIC ou PDF.' };
+  }
+  if (file.size > CREDENCIADO_MAX_BYTES) {
+    return { error: 'Arquivo deve ter no máximo 10 MB.' };
+  }
+
+  const attachmentId = crypto.randomUUID();
+  const ext = extensionForMime(mimeType);
+  const fileName = `${credenciadoId}/${attachmentId}.${ext}`;
+
+  const { error: uploadError } = await supabase.storage
+    .from(CREDENCIADO_BUCKET)
+    .upload(fileName, file, { upsert: false, contentType: mimeType });
+
+  if (uploadError) {
+    return { error: uploadError.message };
+  }
+
+  return { path: fileName, mimeType };
+}
+
+export async function getSignedCredenciadoDocumentUrl(path: string): Promise<string | null> {
+  const { data, error } = await supabase.storage.from(CREDENCIADO_BUCKET).createSignedUrl(path, 3600);
+  if (error || !data?.signedUrl) return null;
+  return data.signedUrl;
+}
+
+export async function deleteCredenciadoDocumentFile(path: string): Promise<{ error?: string }> {
+  const { error } = await supabase.storage.from(CREDENCIADO_BUCKET).remove([path]);
   if (error) return { error: error.message };
   return {};
 }
