@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Download, Edit2, Loader2, MapPin, Plus, Search, Send } from 'lucide-react';
+import { Download, Edit2, Loader2, MapPin, Plus, Printer, Scale, Search, Send } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { AssetType, ClientSummary, Contract, Credenciado, MaintenanceType, OsAttachmentCategory, OsStatus, PreventivePlan, ServiceOrder, Vehicle, Vessel } from '../../types';
 import Modal from '../../components/Modal';
@@ -13,7 +13,7 @@ import { PREVENTIVE_INTERVAL_LABELS } from '../../lib/preventive';
 import { toast } from '../../lib/toast';
 import { formatDistanceKm, sortCredenciadosByProximity, type GeoPoint } from '../../lib/geo';
 import { useAuth } from '../../contexts/AuthContext';
-import { consumeOpenChamadoRequest, consumeOpenPreventiveOsDraft, type PreventiveOsDraft } from '../../contexts/NavigationContext';
+import { consumeOpenChamadoRequest, consumeOpenPreventiveOsDraft, useNavigation, type PreventiveOsDraft } from '../../contexts/NavigationContext';
 import { useConfirm } from '../../components/ConfirmDialog';
 import { pickDefaultAssetId, pickDefaultAssetType } from '../../lib/os-attachments';
 import {
@@ -23,6 +23,7 @@ import {
   notifyOsEncaminhada,
   notifyOsStatusChange,
 } from '../../lib/os-workflow';
+import { printOsFormalDocumentById } from '../../lib/os-formal-document';
 
 const CLIENT_ATTACHMENT_CATEGORIES: OsAttachmentCategory[] = ['outro', 'diagnostico', 'execucao', 'finalizacao'];
 
@@ -35,6 +36,7 @@ type OSWithRels = ServiceOrder & {
 
 export default function ServiceOrdersPage() {
   const { user, profile } = useAuth();
+  const navigate = useNavigation();
   const { confirm } = useConfirm();
   const [orders, setOrders] = useState<OSWithRels[]>([]);
   const [clients, setClients] = useState<ClientSummary[]>([]);
@@ -71,6 +73,8 @@ export default function ServiceOrdersPage() {
   const [finalizeDate, setFinalizeDate] = useState('');
   const [finalizeError, setFinalizeError] = useState('');
   const [finalizing, setFinalizing] = useState(false);
+  const [pendingProposalCount, setPendingProposalCount] = useState(0);
+  const [printingFormal, setPrintingFormal] = useState(false);
   const [form, setForm] = useState({
     client_id: '', contract_id: '', asset_type: 'veiculo', vehicle_id: '', vessel_id: '',
     credenciado_id: '', maintenance_type: 'corretiva', title: '', description: '',
@@ -159,6 +163,16 @@ export default function ServiceOrdersPage() {
     setVessels(ve.data as Vessel[] ?? []);
     setCredenciados(cr.data as Credenciado[] ?? []);
     setPreventivePlans((pp.data ?? []) as PreventivePlan[]);
+    if (isClienteUser && ownClientId) {
+      const { data: pendingBudgets } = await supabase
+        .from('budgets')
+        .select('id, service_orders!inner(client_id)')
+        .eq('status', 'pendente')
+        .eq('service_orders.client_id', ownClientId);
+      setPendingProposalCount(pendingBudgets?.length ?? 0);
+    } else {
+      setPendingProposalCount(0);
+    }
     setLoading(false);
   }
 
@@ -450,6 +464,18 @@ export default function ServiceOrdersPage() {
     );
   }
 
+  const canPrintFormalOs = (os: OSWithRels) =>
+    !!os.approved_budget_id
+    || ['aguardando_aprovacao', 'aguardando_liberacao', 'aprovada', 'em_execucao', 'finalizada', 'faturada', 'paga'].includes(os.status);
+
+  async function handlePrintFormalOs() {
+    if (!selectedOS) return;
+    setPrintingFormal(true);
+    const result = await printOsFormalDocumentById(selectedOS.id, selectedOS.approved_budget_id ?? undefined);
+    setPrintingFormal(false);
+    if (!result.ok) toast.error(result.error);
+  }
+
   async function updateStatus(
     id: string,
     status: OsStatus,
@@ -633,6 +659,26 @@ export default function ServiceOrdersPage() {
           )}
         </div>
       </div>
+
+      {isCliente && pendingProposalCount > 0 && (
+        <div
+          data-testid="client-pending-proposals-banner"
+          className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+        >
+          <div className="flex items-start gap-3">
+            <Scale size={20} className="text-emerald-400 shrink-0 mt-0.5" />
+            <div>
+              <p className="font-semibold text-emerald-300">Proposta(s) aguardando sua escolha</p>
+              <p className="text-sm text-steel-400 mt-0.5">
+                Um credenciado respondeu à cotação. Abra <strong>Cotações</strong> no menu para comparar valores e aprovar.
+              </p>
+            </div>
+          </div>
+          <button type="button" onClick={() => navigate('budgets')} className="btn-primary shrink-0 justify-center">
+            Ir para Cotações ({pendingProposalCount})
+          </button>
+        </div>
+      )}
 
       <div className="card p-4 flex flex-col sm:flex-row gap-3">
         <div className="relative flex-1">
@@ -1072,6 +1118,19 @@ export default function ServiceOrdersPage() {
               allowedCategories={isCliente ? CLIENT_ATTACHMENT_CATEGORIES : undefined}
               emptyHint={isCliente ? ' Use o botão Adicionar para enviar fotos ou PDFs.' : undefined}
             />
+
+            {canPrintFormalOs(selectedOS) && (
+              <button
+                type="button"
+                data-testid="print-formal-os"
+                onClick={() => void handlePrintFormalOs()}
+                disabled={printingFormal}
+                className="btn-secondary gap-2 w-full sm:w-auto justify-center"
+              >
+                {printingFormal ? <Loader2 size={15} className="animate-spin" /> : <Printer size={15} />}
+                Imprimir OS formal
+              </button>
+            )}
 
             {isGestor && (
               <>

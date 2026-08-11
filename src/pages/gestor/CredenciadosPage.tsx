@@ -12,6 +12,7 @@ import { toast, getDeleteErrorMessage } from '../../lib/toast';
 const EMPTY: Partial<Credenciado> = {
   razao_social: '', cnpj: '', type: 'oficina_mecanica', email: '', phone: '', address: '',
   city: '', state: '', contact_name: '', specialties: '', status: 'ativo', notes: '',
+  payment_methods: '', pix_key: '', bank_name: '', bank_agency: '', bank_account: '', bank_account_type: '',
 };
 
 export default function CredenciadosPage() {
@@ -228,6 +229,37 @@ export default function CredenciadosPage() {
             <div className="col-span-2">
               <label className="form-label">Observações</label>
               <textarea value={form.notes ?? ''} onChange={f('notes')} className="form-input min-h-[70px] resize-none" />
+            </div>
+            <div className="col-span-2 border-t border-steel-600/20 pt-4 mt-1">
+              <p className="text-xs font-semibold text-steel-400 uppercase mb-3">Pagamento — documento formal da OS</p>
+            </div>
+            <div className="col-span-2">
+              <label className="form-label">Meios de pagamento</label>
+              <input value={form.payment_methods ?? ''} onChange={f('payment_methods')} className="form-input" placeholder="Boleto, transferência, PIX, cartão..." />
+            </div>
+            <div>
+              <label className="form-label">Chave PIX</label>
+              <input value={form.pix_key ?? ''} onChange={f('pix_key')} className="form-input" />
+            </div>
+            <div>
+              <label className="form-label">Banco</label>
+              <input value={form.bank_name ?? ''} onChange={f('bank_name')} className="form-input" />
+            </div>
+            <div>
+              <label className="form-label">Agência</label>
+              <input value={form.bank_agency ?? ''} onChange={f('bank_agency')} className="form-input" />
+            </div>
+            <div>
+              <label className="form-label">Conta</label>
+              <input value={form.bank_account ?? ''} onChange={f('bank_account')} className="form-input" />
+            </div>
+            <div>
+              <label className="form-label">Tipo de conta</label>
+              <select value={form.bank_account_type ?? ''} onChange={f('bank_account_type')} className="form-select">
+                <option value="">—</option>
+                <option value="Corrente">Corrente</option>
+                <option value="Poupança">Poupança</option>
+              </select>
             </div>
           </div>
           {error && <p className="form-error">{error}</p>}

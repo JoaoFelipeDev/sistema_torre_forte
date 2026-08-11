@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Award, CheckCircle, ChevronDown, ChevronUp, Loader2, Scale, XCircle } from 'lucide-react';
+import { Award, CheckCircle, ChevronDown, ChevronUp, Loader2, Printer, Scale, XCircle } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../contexts/AuthContext';
 import { ApproveBudgetResult, Budget, BudgetItem, Contract, Credenciado, ServiceOrder } from '../../types';
@@ -8,6 +8,8 @@ import BudgetApprovalModal from '../../components/financial/BudgetApprovalModal'
 import { BUDGET_STATUS_COLORS, BUDGET_STATUS_LABELS, formatCurrency, formatDate } from '../../lib/utils';
 import { notifyCredenciadoUsers } from '../../lib/notifications';
 import { notifyClienteEscolheuProposta } from '../../lib/os-workflow';
+import { printOsFormalDocumentById } from '../../lib/os-formal-document';
+import { toast } from '../../lib/toast';
 
 type BudgetWithRels = Budget & {
   credenciados?: Credenciado;
@@ -43,12 +45,19 @@ export default function ClienteBudgetsPage() {
 
   async function loadData() {
     setLoading(true);
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from('budgets')
-      .select('*, credenciados(razao_social), service_orders(os_number, title, status, client_id, contracts(*))')
+      .select('*, credenciados(razao_social), service_orders!inner(os_number, title, status, client_id, contracts(*))')
       .order('created_at', { ascending: false });
-    const mine = (data ?? []).filter((b) => b.service_orders?.client_id === profile!.client_id) as BudgetWithRels[];
-    setBudgets(mine);
+
+    if (error) {
+      console.error('Erro ao carregar cotações:', error.message);
+      setBudgets([]);
+      setLoading(false);
+      return;
+    }
+
+    setBudgets((data ?? []) as BudgetWithRels[]);
     setLoading(false);
   }
 
@@ -80,6 +89,12 @@ export default function ClienteBudgetsPage() {
     const { data } = await supabase.from('budget_items').select('*').eq('budget_id', b.id).order('item_type');
     setBudgetItems(data ?? []);
     setDetailOpen(true);
+  }
+
+  async function handlePrintFormal() {
+    if (!selectedBudget) return;
+    const result = await printOsFormalDocumentById(selectedBudget.service_order_id, selectedBudget.id);
+    if (!result.ok) toast.error(result.error);
   }
 
   async function openChoose(b: BudgetWithRels) {
@@ -172,8 +187,13 @@ export default function ClienteBudgetsPage() {
           Cotações e Propostas
         </h1>
         <p className="page-subtitle">
-          Compare propostas e escolha a melhor opção para cada chamado.
+          Compare propostas e escolha a melhor opção para cada chamado. Quando um credenciado responder à cotação, a proposta aparece aqui.
         </p>
+        {pendingGroups.length > 0 && (
+          <div className="mt-3 rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-200">
+            Você tem <strong>{pendingGroups.length}</strong> chamado(s) aguardando sua escolha de proposta.
+          </div>
+        )}
       </div>
 
       {loading ? (
@@ -295,6 +315,14 @@ export default function ClienteBudgetsPage() {
                 </button>
               </div>
             )}
+            <button
+              type="button"
+              data-testid="print-formal-os"
+              onClick={() => void handlePrintFormal()}
+              className="btn-secondary w-full justify-center gap-2"
+            >
+              <Printer size={16} /> Imprimir OS formal
+            </button>
           </div>
         )}
       </Modal>

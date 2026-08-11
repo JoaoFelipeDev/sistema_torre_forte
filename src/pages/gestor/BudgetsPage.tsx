@@ -12,6 +12,7 @@ import { BUDGET_STATUS_COLORS, BUDGET_STATUS_LABELS, formatCurrency, formatDate 
 import { useAuth } from '../../contexts/AuthContext';
 import { notifyClientUsers, notifyCredenciadoUsers } from '../../lib/notifications';
 import { notifyPropostaEnviada } from '../../lib/os-workflow';
+import { submitBudgetProposal } from '../../lib/budget-submit';
 
 const ELIGIBLE_OS_STATUSES = ['aguardando_orcamento', 'aguardando_aprovacao', 'aguardando_diagnostico', 'em_analise', 'aberta'] as const;
 
@@ -161,30 +162,26 @@ export default function BudgetsPage() {
     setSaving(true);
     setError('');
 
-    const { data: budget, error: budgetError } = await supabase.from('budgets').insert({
-      service_order_id: form.service_order_id,
-      credenciado_id: form.credenciado_id,
-      total_parts: totalParts,
-      total_services: totalServices,
-      total_labor: totalLabor,
-      notes: form.notes,
-      status: 'pendente',
-    }).select().maybeSingle();
+    const { data: budgetId, error: submitError } = await supabase.rpc('submit_budget_proposal', {
+      p_service_order_id: form.service_order_id,
+      p_credenciado_id: form.credenciado_id,
+      p_total_parts: totalParts,
+      p_total_services: totalServices,
+      p_total_labor: totalLabor,
+      p_notes: form.notes || null,
+      p_items: items.map((item) => ({
+        item_type: item.item_type,
+        description: item.description,
+        quantity: item.quantity,
+        unit_price: item.unit_price,
+      })),
+    });
 
-    if (budgetError || !budget) { setError('Erro ao criar orçamento.'); setSaving(false); return; }
-
-    const itemsToInsert = items.map((item) => ({
-      budget_id: budget.id,
-      item_type: item.item_type,
-      description: item.description,
-      quantity: item.quantity,
-      unit_price: item.unit_price,
-    }));
-
-    const { error: itemsError } = await supabase.from('budget_items').insert(itemsToInsert);
-    if (itemsError) { setError('Erro ao inserir itens do orçamento.'); setSaving(false); return; }
-
-    await supabase.from('service_orders').update({ status: 'aguardando_aprovacao', updated_at: new Date().toISOString() }).eq('id', form.service_order_id);
+    if (submitError || !budgetId) {
+      setError(submitError?.message ?? 'Erro ao criar orçamento.');
+      setSaving(false);
+      return;
+    }
 
     const selectedOs = serviceOrders.find((o) => o.id === form.service_order_id);
     if (selectedOs?.client_id) {

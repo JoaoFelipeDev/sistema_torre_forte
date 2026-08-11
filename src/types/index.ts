@@ -182,6 +182,12 @@ export interface Credenciado {
   created_at: string;
   latitude?: number | null;
   longitude?: number | null;
+  payment_methods?: string;
+  pix_key?: string;
+  bank_name?: string;
+  bank_agency?: string;
+  bank_account?: string;
+  bank_account_type?: string;
 }
 
 export interface Vehicle {

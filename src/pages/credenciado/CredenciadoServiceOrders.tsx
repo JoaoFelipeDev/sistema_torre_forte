@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
-  AlertCircle, CheckCircle, ChevronDown, ChevronUp, ClipboardList, Clock, FileText, Loader2, Plus, RefreshCw, Wrench,
+  AlertCircle, CheckCircle, ChevronDown, ChevronUp, ClipboardList, Clock, FileText, Loader2, Plus, Printer, RefreshCw, Wrench,
 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../contexts/AuthContext';
@@ -10,6 +10,8 @@ import Modal from '../../components/Modal';
 import OsAttachmentsPanel from '../../components/service-orders/OsAttachmentsPanel';
 import { notifyPropostaEnviada, notifyOsStatusChange } from '../../lib/os-workflow';
 import { toast } from '../../lib/toast';
+import { submitBudgetProposal } from '../../lib/budget-submit';
+import { printOsFormalDocumentById } from '../../lib/os-formal-document';
 
 type OSWithRelations = Omit<ServiceOrder, 'clients' | 'vehicles' | 'vessels'> & {
   clients?: { razao_social: string };
@@ -196,36 +198,26 @@ export default function CredenciadoServiceOrders() {
     setSaving(true);
     setError('');
 
-    const { data: budget, error: budgetError } = await supabase.from('budgets').insert({
-      service_order_id: budgetModalOS.id,
-      credenciado_id: profile!.credenciado_id!,
-      total_parts: totalParts,
-      total_services: totalServices,
-      total_labor: totalLabor,
+    const { budgetId, error: submitError } = await submitBudgetProposal({
+      serviceOrderId: budgetModalOS.id,
+      credenciadoId: profile!.credenciado_id!,
+      totalParts,
+      totalServices,
+      totalLabor,
       notes: budgetForm.notes,
-      status: 'pendente',
-      submitted_at: new Date().toISOString(),
-    }).select().maybeSingle();
+      items: budgetForm.items.map((it) => ({
+        item_type: it.item_type,
+        description: it.description,
+        quantity: parseFloat(it.quantity) || 1,
+        unit_price: parseFloat(it.unit_price) || 0,
+      })),
+    });
 
-    if (budgetError || !budget) {
-      setError('Erro ao enviar orçamento. Tente novamente.');
+    if (submitError || !budgetId) {
+      setError(submitError ?? 'Erro ao enviar orçamento. Tente novamente.');
       setSaving(false);
       return;
     }
-
-    const budgetItems = budgetForm.items.map((it) => ({
-      budget_id: budget.id,
-      item_type: it.item_type,
-      description: it.description,
-      quantity: parseFloat(it.quantity) || 1,
-      unit_price: parseFloat(it.unit_price) || 0,
-    }));
-    await supabase.from('budget_items').insert(budgetItems);
-
-    await supabase.from('service_orders').update({
-      status: 'aguardando_aprovacao',
-      updated_at: new Date().toISOString(),
-    }).eq('id', budgetModalOS.id);
 
     await notifyPropostaEnviada(
       {
@@ -240,6 +232,7 @@ export default function CredenciadoServiceOrders() {
 
     setSaving(false);
     setBudgetModalOS(null);
+    toast.success('Proposta enviada — aguardando escolha do cliente.');
     loadData();
   }
 
@@ -272,6 +265,11 @@ export default function CredenciadoServiceOrders() {
     );
 
     loadData();
+  }
+
+  async function handlePrintFormal(osId: string) {
+    const result = await printOsFormalDocumentById(osId);
+    if (!result.ok) toast.error(result.error);
   }
 
   if (!profile?.credenciado_id) {
@@ -472,6 +470,16 @@ export default function CredenciadoServiceOrders() {
                           <CheckCircle size={14} />
                           Proposta enviada — aguardando escolha do cliente
                         </div>
+                      )}
+                      {myBudgetOsIds.has(os.id) && (
+                        <button
+                          type="button"
+                          data-testid="print-formal-os"
+                          onClick={() => void handlePrintFormal(os.id)}
+                          className="btn-secondary gap-2 text-sm"
+                        >
+                          <Printer size={15} /> Imprimir OS formal
+                        </button>
                       )}
                       {os.status === 'aguardando_aprovacao' && !alreadySubmitted && (
                         <div className="flex items-center gap-2 text-sm text-steel-400 bg-navy-800/50 rounded-lg px-3 py-2">
