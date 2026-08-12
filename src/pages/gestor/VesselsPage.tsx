@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Anchor, Download, Edit2, ExternalLink, Loader2, Plus, Search, Trash2 } from 'lucide-react';
 import AssetDetailModal from '../../components/assets/AssetDetailModal';
+import AssetPhotoField from '../../components/assets/AssetPhotoField';
 import FleetClientScope from '../../components/assets/FleetClientScope';
 import FleetMobileCard from '../../components/ui/FleetMobileCard';
 import ResponsiveListTable from '../../components/ui/ResponsiveListTable';
@@ -145,9 +146,16 @@ export default function VesselsPage() {
     if (editing) {
       const { error: e } = await supabase.from('vessels').update(payload).eq('id', editing.id);
       if (e) { setError('Erro ao atualizar embarcação.'); setSaving(false); return; }
+      toast.success('Embarcação atualizada.');
     } else {
-      const { error: e } = await supabase.from('vessels').insert(payload);
+      const { data, error: e } = await supabase.from('vessels').insert(payload).select('*').single();
       if (e) { setError('Erro ao criar embarcação.'); setSaving(false); return; }
+      setEditing(data as Vessel);
+      setForm(data as Partial<Vessel>);
+      toast.success('Embarcação criada. Adicione a foto abaixo.');
+      setSaving(false);
+      loadData();
+      return;
     }
     setSaving(false);
     setModalOpen(false);
@@ -552,6 +560,21 @@ export default function VesselsPage() {
               <textarea value={form.notes ?? ''} onChange={f('notes')} className="form-input min-h-[70px] resize-none" />
             </div>
           </div>
+          {editing && (
+            <div className="border-t border-steel-600/20 pt-4">
+              <AssetPhotoField
+                assetKind="vessel"
+                assetId={editing.id}
+                photoPath={form.photo_path}
+                onPhotoUpdated={(path) => setForm((prev) => ({ ...prev, photo_path: path }))}
+              />
+            </div>
+          )}
+          {!editing && (
+            <p className="text-xs text-steel-500 bg-navy-800/40 rounded-lg px-3 py-2">
+              Salve a embarcação para enviar a foto do ativo.
+            </p>
+          )}
           {error && <p className="form-error">{error}</p>}
           <div className="flex justify-end gap-3 pt-2">
             <button onClick={() => setModalOpen(false)} className="btn-secondary">Cancelar</button>

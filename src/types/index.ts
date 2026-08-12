@@ -209,6 +209,7 @@ export interface Vehicle {
   responsible_person?: string;
   status: AssetStatus;
   notes?: string;
+  photo_path?: string | null;
   created_at: string;
   clients?: Client;
 }
@@ -249,6 +250,7 @@ export interface Vessel {
   responsible_person?: string;
   status: AssetStatus;
   notes?: string;
+  photo_path?: string | null;
   created_at: string;
   clients?: Client;
 }
@@ -307,6 +309,21 @@ export interface Aircraft {
 export type OsAttachmentCategory = 'diagnostico' | 'execucao' | 'finalizacao' | 'nota_fiscal' | 'outro';
 
 export type CredenciadoDocCategory = 'contrato_social' | 'cnpj' | 'alvara' | 'certificado' | 'outro';
+
+export type ClientDocCategory = 'contrato' | 'cnpj' | 'procuracao' | 'certificado' | 'outro';
+
+export interface ClientAttachment {
+  id: string;
+  client_id: string;
+  file_path: string;
+  file_name: string;
+  mime_type: string;
+  file_size: number;
+  category: ClientDocCategory;
+  caption?: string | null;
+  uploaded_by: string;
+  created_at: string;
+}
 
 export interface CredenciadoAttachment {
   id: string;

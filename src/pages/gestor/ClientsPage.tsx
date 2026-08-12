@@ -3,6 +3,7 @@ import { Download, Edit2, Loader2, Plus, Search, Trash2 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { Client } from '../../types';
 import Modal from '../../components/Modal';
+import ClientAttachmentsPanel from '../../components/clients/ClientAttachmentsPanel';
 import ExportModal from '../../components/ExportModal';
 import type { ExportColumn } from '../../lib/export';
 import { useConfirm } from '../../components/ConfirmDialog';
@@ -44,11 +45,28 @@ export default function ClientsPage() {
     if (editing) {
       const { error: e } = await supabase.from('clients').update({ ...form, updated_at: new Date().toISOString() }).eq('id', editing.id);
       if (e) { setError('Erro ao atualizar cliente.'); setSaving(false); return; }
+      toast.success('Cliente atualizado.');
     } else {
-      const { error: e } = await supabase.from('clients').insert(form);
+      const { data, error: e } = await supabase.from('clients').insert(form).select('*').single();
       if (e) { setError('Erro ao criar cliente.'); setSaving(false); return; }
+      setEditing(data as Client);
+      setForm({
+        razao_social: data.razao_social,
+        cnpj: data.cnpj ?? '',
+        email: data.email ?? '',
+        phone: data.phone ?? '',
+        address: data.address ?? '',
+        city: data.city ?? '',
+        state: data.state ?? '',
+        contact_name: data.contact_name ?? '',
+        status: data.status,
+        notes: data.notes ?? '',
+      });
+      toast.success('Cliente criado. Anexe os documentos de cadastro abaixo.');
+      setSaving(false);
+      loadClients();
+      return;
     }
-
     setSaving(false);
     setModalOpen(false);
     loadClients();
@@ -182,7 +200,7 @@ export default function ClientsPage() {
         )}
       </div>
 
-      <Modal open={modalOpen} onClose={() => setModalOpen(false)} title={editing ? 'Editar Cliente' : 'Novo Cliente'} size="lg">
+      <Modal open={modalOpen} onClose={() => setModalOpen(false)} title={editing ? 'Editar Cliente' : 'Novo Cliente'} size={editing ? 'xl' : 'lg'}>
         <div className="space-y-4">
           <div className="grid grid-cols-2 gap-4">
             <div className="col-span-2">
@@ -229,6 +247,17 @@ export default function ClientsPage() {
               <textarea value={form.notes} onChange={f('notes')} className="form-input min-h-[80px] resize-none" placeholder="Informações adicionais..." />
             </div>
           </div>
+
+          {editing && (
+            <div className="border-t border-steel-600/20 pt-4">
+              <ClientAttachmentsPanel clientId={editing.id} canUpload canDelete />
+            </div>
+          )}
+          {!editing && (
+            <p className="text-xs text-steel-500 bg-navy-800/40 rounded-lg px-3 py-2">
+              Salve o cliente para arquivar documentos de cadastro (contrato, CNPJ, procurações, etc.).
+            </p>
+          )}
 
           {error && <p className="form-error">{error}</p>}
 

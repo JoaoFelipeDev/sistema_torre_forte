@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Car, Download, Edit2, ExternalLink, Loader2, Plus, Search, Trash2 } from 'lucide-react';
 import AssetDetailModal from '../../components/assets/AssetDetailModal';
+import AssetPhotoField from '../../components/assets/AssetPhotoField';
 import FleetClientScope from '../../components/assets/FleetClientScope';
 import FleetMobileCard from '../../components/ui/FleetMobileCard';
 import ResponsiveListTable from '../../components/ui/ResponsiveListTable';
@@ -101,9 +102,16 @@ export default function VehiclesPage() {
     if (editing) {
       const { error: e } = await supabase.from('vehicles').update(payload).eq('id', editing.id);
       if (e) { setError('Erro ao atualizar veículo.'); setSaving(false); return; }
+      toast.success('Veículo atualizado.');
     } else {
-      const { error: e } = await supabase.from('vehicles').insert(payload);
+      const { data, error: e } = await supabase.from('vehicles').insert(payload).select('*').single();
       if (e) { setError('Erro ao criar veículo.'); setSaving(false); return; }
+      setEditing(data as Vehicle);
+      setForm(data as Vehicle);
+      toast.success('Veículo criado. Adicione a foto abaixo.');
+      setSaving(false);
+      loadData();
+      return;
     }
     setSaving(false);
     setModalOpen(false);
@@ -369,6 +377,21 @@ export default function VehiclesPage() {
               <textarea value={form.notes ?? ''} onChange={f('notes')} className="form-input min-h-[70px] resize-none" />
             </div>
           </div>
+          {editing && (
+            <div className="border-t border-steel-600/20 pt-4">
+              <AssetPhotoField
+                assetKind="vehicle"
+                assetId={editing.id}
+                photoPath={form.photo_path}
+                onPhotoUpdated={(path) => setForm((prev) => ({ ...prev, photo_path: path }))}
+              />
+            </div>
+          )}
+          {!editing && (
+            <p className="text-xs text-steel-500 bg-navy-800/40 rounded-lg px-3 py-2">
+              Salve o veículo para enviar a foto do ativo.
+            </p>
+          )}
           {error && <p className="form-error">{error}</p>}
           <div className="flex justify-end gap-3 pt-2">
             <button onClick={() => setModalOpen(false)} className="btn-secondary">Cancelar</button>
