@@ -5,6 +5,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { Client, ClientSummary, Contract, ContractStatus } from '../../types';
 import Modal from '../../components/Modal';
 import ContractDetailModal from '../../components/contracts/ContractDetailModal';
+import ContractAttachmentsPanel from '../../components/contracts/ContractAttachmentsPanel';
 import BlockOverdraftField, { BlockOverdraftBadge } from '../../components/contracts/BlockOverdraftField';
 import ExportModal from '../../components/ExportModal';
 import type { ExportColumn, ExportSummaryItem } from '../../lib/export';
@@ -125,17 +126,22 @@ export default function ContractsPage() {
     if (editing) {
       const { error: e } = await supabase.from('contracts').update(payload).eq('id', editing.id);
       if (e) { setError('Erro ao atualizar contrato.'); setSaving(false); return; }
+      toast.success('Contrato atualizado.');
     } else {
-      const { error: e } = await supabase.from('contracts').insert({
+      const { data, error: e } = await supabase.from('contracts').insert({
         ...payload,
         committed_value: 0,
         executed_value: 0,
         invoiced_value: 0,
         paid_value: 0,
-      });
+      }).select('*, clients(*)').single();
       if (e) { setError(e.message.includes('unique') ? 'Número de contrato já existe.' : 'Erro ao criar contrato.'); setSaving(false); return; }
+      setEditing(data as ContractWithClient);
+      toast.success('Contrato criado. Anexe os documentos abaixo.');
+      setSaving(false);
+      loadData();
+      return;
     }
-
     setSaving(false);
     setModalOpen(false);
     loadData();
@@ -382,7 +388,7 @@ export default function ContractsPage() {
       />
 
       {canEdit && (
-      <Modal open={modalOpen} onClose={() => setModalOpen(false)} title={editing ? 'Editar Contrato' : 'Novo Contrato'} size="lg">
+      <Modal open={modalOpen} onClose={() => setModalOpen(false)} title={editing ? 'Editar Contrato' : 'Novo Contrato'} size={editing ? 'xl' : 'lg'}>
         <div className="space-y-4">
           <div className="grid grid-cols-2 gap-4">
             <div>
@@ -462,6 +468,21 @@ export default function ContractsPage() {
               <textarea value={form.notes} onChange={f('notes')} className="form-input min-h-[80px] resize-none" />
             </div>
           </div>
+          {editing && (
+            <div className="border-t border-steel-600/20 pt-4">
+              <ContractAttachmentsPanel
+                contractId={editing.id}
+                canUpload
+                canDelete
+                legacyAttachmentUrl={editing.attachment_url}
+              />
+            </div>
+          )}
+          {!editing && (
+            <p className="text-xs text-steel-500 bg-navy-800/40 rounded-lg px-3 py-2">
+              Salve o contrato para anexar documentos (contrato assinado, aditivos, PDFs).
+            </p>
+          )}
           {error && <p className="form-error">{error}</p>}
           <div className="flex justify-end gap-3 pt-2">
             <button onClick={() => setModalOpen(false)} className="btn-secondary">Cancelar</button>

@@ -1,11 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Loader2, Save } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
-import { uploadContractDocument, getSignedDocumentUrl } from '../../lib/storage';
 import { Client, ClientSummary, Contract, ContractStatus } from '../../types';
 import { CONTRACT_STATUS_LABELS, formatCurrency, formatDate } from '../../lib/utils';
 import Modal from '../Modal';
-import PdfUploadField from './PdfUploadField';
+import ContractAttachmentsPanel from './ContractAttachmentsPanel';
 import EmpenhosTab from './EmpenhosTab';
 import BlockOverdraftField, { BlockOverdraftBadge } from './BlockOverdraftField';
 import LedgerExportControls from '../financial/LedgerExportControls';
@@ -36,7 +35,6 @@ export default function ContractDetailModal({
   const [tab, setTab] = useState<Tab>('contrato');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-  const [contractFile, setContractFile] = useState<File | null>(null);
   const [localContract, setLocalContract] = useState<ContractWithClient | null>(null);
   const [form, setForm] = useState({
     contract_number: '',
@@ -59,7 +57,6 @@ export default function ContractDetailModal({
     }
     setLocalContract(contract);
     setTab('contrato');
-    setContractFile(null);
     setError('');
     setForm({
       contract_number: contract.contract_number,
@@ -83,12 +80,6 @@ export default function ContractDetailModal({
   const f = (field: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
     setForm((prev) => ({ ...prev, [field]: e.target.value }));
 
-  async function handleViewContractPdf() {
-    if (!display.attachment_url) return;
-    const url = await getSignedDocumentUrl(display.attachment_url);
-    if (url) window.open(url, '_blank');
-  }
-
   async function handleSaveContract() {
     if (!canEdit) return;
     if (!form.contract_number.trim()) { setError('Número do contrato é obrigatório.'); return; }
@@ -104,17 +95,6 @@ export default function ContractDetailModal({
     setSaving(true);
     setError('');
 
-    let attachmentUrl = display.attachment_url ?? null;
-    if (contractFile) {
-      const upload = await uploadContractDocument(display.id, contractFile, 'contract');
-      if ('error' in upload) {
-        setError(upload.error);
-        setSaving(false);
-        return;
-      }
-      attachmentUrl = upload.path;
-    }
-
     const payload = {
       contract_number: form.contract_number,
       client_id: form.client_id,
@@ -127,7 +107,6 @@ export default function ContractDetailModal({
       block_overdraft: form.block_overdraft,
       payment_term_days: paymentTerm,
       credenciado_payment_buffer_days: bufferDays,
-      attachment_url: attachmentUrl,
       updated_at: new Date().toISOString(),
     };
 
@@ -139,7 +118,6 @@ export default function ContractDetailModal({
     }
 
     setLocalContract((prev) => prev ? { ...prev, ...payload, total_value: value } : prev);
-    setContractFile(null);
     onUpdated();
   }
 
@@ -310,14 +288,11 @@ export default function ContractDetailModal({
               <textarea value={form.notes} onChange={f('notes')} className="form-input min-h-[80px] resize-none" disabled={!canEdit} />
             </div>
             <div className="col-span-2">
-              <PdfUploadField
-                label="Anexar PDF do Contrato"
-                optional
-                file={contractFile}
-                existingPath={display.attachment_url}
-                onFileChange={setContractFile}
-                onViewExisting={display.attachment_url ? handleViewContractPdf : undefined}
-                disabled={!canEdit}
+              <ContractAttachmentsPanel
+                contractId={display.id}
+                canUpload={canEdit}
+                canDelete={canEdit}
+                legacyAttachmentUrl={display.attachment_url}
               />
             </div>
           </div>

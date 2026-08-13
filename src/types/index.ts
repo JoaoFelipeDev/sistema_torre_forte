@@ -312,6 +312,21 @@ export type CredenciadoDocCategory = 'contrato_social' | 'cnpj' | 'alvara' | 'ce
 
 export type ClientDocCategory = 'contrato' | 'cnpj' | 'procuracao' | 'certificado' | 'outro';
 
+export type ContractDocCategory = 'contrato' | 'aditivo' | 'termo' | 'anexo' | 'outro';
+
+export interface ContractAttachment {
+  id: string;
+  contract_id: string;
+  file_path: string;
+  file_name: string;
+  mime_type: string;
+  file_size: number;
+  category: ContractDocCategory;
+  caption?: string | null;
+  uploaded_by: string;
+  created_at: string;
+}
+
 export interface ClientAttachment {
   id: string;
   client_id: string;

@@ -211,6 +211,38 @@ export async function deleteClientDocumentFile(path: string): Promise<{ error?: 
   return {};
 }
 
+const CONTRACT_ATTACHMENT_MAX_BYTES = 10 * 1024 * 1024;
+
+export async function uploadContractAttachment(
+  contractId: string,
+  file: File,
+): Promise<{ path: string; mimeType: string } | { error: string }> {
+  const mimeType = resolveOsAttachmentMime(file);
+  if (!mimeType) {
+    return { error: 'Formato não permitido. Use JPG, PNG, WebP ou PDF.' };
+  }
+  if (file.size > CONTRACT_ATTACHMENT_MAX_BYTES) {
+    return { error: 'Arquivo deve ter no máximo 10 MB.' };
+  }
+
+  const attachmentId = crypto.randomUUID();
+  const ext = extensionForMime(mimeType);
+  const fileName = `contracts/${contractId}/${attachmentId}.${ext}`;
+
+  const { error: uploadError } = await supabase.storage
+    .from(BUCKET)
+    .upload(fileName, file, { upsert: false, contentType: mimeType });
+
+  if (uploadError) return { error: uploadError.message };
+  return { path: fileName, mimeType };
+}
+
+export async function deleteContractAttachmentFile(path: string): Promise<{ error?: string }> {
+  const { error } = await supabase.storage.from(BUCKET).remove([path]);
+  if (error) return { error: error.message };
+  return {};
+}
+
 export async function uploadAssetPhoto(
   assetKind: 'vehicle' | 'vessel',
   assetId: string,
