@@ -302,40 +302,40 @@ export default function VesselsPage() {
           />
         ))}
         desktop={(
-          <table className="w-full min-w-[880px] text-sm table-divider">
+          <table className="w-full min-w-[640px] text-sm table-divider table-fixed lg:table-auto">
             <thead>
               <tr className="bg-navy-800/50 border-b border-steel-600/20">
-                <th className="text-left px-4 py-3 text-xs font-semibold text-steel-400 uppercase">Embarcação</th>
-                <th className="text-left px-4 py-3 text-xs font-semibold text-steel-400 uppercase">Tipo</th>
-                <th className="text-left px-4 py-3 text-xs font-semibold text-steel-400 uppercase">Cliente</th>
-                <th className="text-left px-4 py-3 text-xs font-semibold text-steel-400 uppercase whitespace-nowrap">Comprimento</th>
-                <th className="text-left px-4 py-3 text-xs font-semibold text-steel-400 uppercase whitespace-nowrap">Passageiros</th>
-                <th className="text-left px-4 py-3 text-xs font-semibold text-steel-400 uppercase">Status</th>
-                <th className="px-4 py-3 w-[120px]" />
+                <th className="text-left px-3 lg:px-4 py-3 text-xs font-semibold text-steel-400 uppercase">Embarcação</th>
+                <th className="text-left px-3 lg:px-4 py-3 text-xs font-semibold text-steel-400 uppercase hidden sm:table-cell">Tipo</th>
+                <th className="text-left px-3 lg:px-4 py-3 text-xs font-semibold text-steel-400 uppercase">Cliente</th>
+                <th className="text-left px-3 lg:px-4 py-3 text-xs font-semibold text-steel-400 uppercase whitespace-nowrap hidden xl:table-cell">Comprimento</th>
+                <th className="text-left px-3 lg:px-4 py-3 text-xs font-semibold text-steel-400 uppercase whitespace-nowrap hidden xl:table-cell">Passageiros</th>
+                <th className="text-left px-3 lg:px-4 py-3 text-xs font-semibold text-steel-400 uppercase">Status</th>
+                <th className="table-actions-th px-3 lg:px-4 py-3 w-[108px]" />
               </tr>
             </thead>
             <tbody>
               {filtered.map((v) => (
                 <tr key={v.id} className="table-row-hover">
-                  <td className="px-4 py-3">
+                  <td className="px-3 lg:px-4 py-3">
                     <div className="flex items-center gap-2 min-w-0">
                       <div className="asset-icon w-7 h-7 shrink-0">
                         <Anchor size={13} />
                       </div>
                       <div className="min-w-0">
-                        <p className="font-medium text-fog-100 truncate max-w-[220px]" title={v.name}>{v.name}</p>
+                        <p className="font-medium text-fog-100 truncate" title={v.name}>{v.name}</p>
                         {v.registration_number && <p className="text-xs text-steel-400 truncate">Insc: {v.registration_number}</p>}
                       </div>
                     </div>
                   </td>
-                  <td className="px-4 py-3 text-steel-400 capitalize whitespace-nowrap">{v.vessel_type?.replace(/_/g, ' ')}</td>
-                  <td className="px-4 py-3 text-steel-400">
-                    <span className="block truncate max-w-[200px]" title={v.clients?.razao_social ?? '-'}>{v.clients?.razao_social ?? '-'}</span>
+                  <td className="px-3 lg:px-4 py-3 text-steel-400 capitalize whitespace-nowrap hidden sm:table-cell">{v.vessel_type?.replace(/_/g, ' ')}</td>
+                  <td className="px-3 lg:px-4 py-3 text-steel-400">
+                    <span className="block truncate" title={v.clients?.razao_social ?? '-'}>{v.clients?.razao_social ?? '-'}</span>
                   </td>
-                  <td className="px-4 py-3 text-steel-400 whitespace-nowrap">{v.length_total_m != null ? `${v.length_total_m} m` : '-'}</td>
-                  <td className="px-4 py-3 text-steel-400 whitespace-nowrap">{v.passenger_capacity ?? '-'}</td>
-                  <td className="px-4 py-3 whitespace-nowrap"><span className={`badge ${ASSET_STATUS_COLORS[v.status]}`}>{ASSET_STATUS_LABELS[v.status]}</span></td>
-                  <td className="px-4 py-3">
+                  <td className="px-3 lg:px-4 py-3 text-steel-400 whitespace-nowrap hidden xl:table-cell">{v.length_total_m != null ? `${v.length_total_m} m` : '-'}</td>
+                  <td className="px-3 lg:px-4 py-3 text-steel-400 whitespace-nowrap hidden xl:table-cell">{v.passenger_capacity ?? '-'}</td>
+                  <td className="px-3 lg:px-4 py-3 whitespace-nowrap"><span className={`badge ${ASSET_STATUS_COLORS[v.status]}`}>{ASSET_STATUS_LABELS[v.status]}</span></td>
+                  <td className="table-actions-td px-3 lg:px-4 py-3">
                     <div className="flex items-center justify-end gap-1 flex-nowrap">
                       <button
                         onClick={() => openDetail(v)}
@@ -345,8 +345,8 @@ export default function VesselsPage() {
                       >
                         <ExternalLink size={15} />
                       </button>
-                      <button onClick={() => openEdit(v)} className="p-1.5 rounded hover:bg-navy-800 text-steel-400 hover:text-brass-500 transition-colors"><Edit2 size={15} /></button>
-                      <button onClick={() => handleDelete(v.id)} className="p-1.5 rounded hover:bg-navy-800 text-steel-400 hover:text-red-600 transition-colors"><Trash2 size={15} /></button>
+                      <button onClick={() => openEdit(v)} className="p-1.5 rounded hover:bg-navy-800 text-steel-400 hover:text-brass-500 transition-colors" title="Editar"><Edit2 size={15} /></button>
+                      <button onClick={() => handleDelete(v.id)} className="p-1.5 rounded hover:bg-navy-800 text-steel-400 hover:text-red-600 transition-colors" title="Excluir"><Trash2 size={15} /></button>
                     </div>
                   </td>
                 </tr>

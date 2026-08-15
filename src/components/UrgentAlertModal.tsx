@@ -1,5 +1,5 @@
 import { AlertTriangle, X } from 'lucide-react';
-import { AppNotification, getNotificationPriority, normalizeLinkModule } from '../lib/notifications';
+import { AppNotification, getNotificationPriority, navigateToNotification } from '../lib/notifications';
 
 interface UrgentAlertModalProps {
   open: boolean;
@@ -20,9 +20,7 @@ export default function UrgentAlertModal({
   const isCritical = getNotificationPriority(primary) === 'critical';
 
   function handleResolve(n: AppNotification) {
-    if (n.link_module) {
-      onNavigate(normalizeLinkModule(n.link_module) ?? n.link_module);
-    }
+    navigateToNotification(n, onNavigate);
     onClose();
   }
 
@@ -53,10 +51,16 @@ export default function UrgentAlertModal({
 
         <div className="px-5 py-4 space-y-3 max-h-64 overflow-y-auto">
           {items.slice(0, 5).map((n) => (
-            <div key={n.id} className="rounded-lg border border-accent-gray bg-canvas px-3 py-2.5">
+            <button
+              key={n.id}
+              type="button"
+              onClick={() => handleResolve(n)}
+              className="w-full text-left rounded-lg border border-accent-gray bg-canvas px-3 py-2.5 hover:border-brass-500/40 transition-colors"
+              data-testid={`urgent-modal-item-${n.id}`}
+            >
               <p className="text-sm font-semibold text-ink">{n.title}</p>
               <p className="text-xs text-ink-muted mt-1">{n.message}</p>
-            </div>
+            </button>
           ))}
         </div>
 

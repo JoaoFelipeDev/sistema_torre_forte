@@ -10,6 +10,7 @@ import { notifyCredenciadoUsers } from '../../lib/notifications';
 import { notifyClienteEscolheuProposta } from '../../lib/os-workflow';
 import { printOsFormalDocumentById } from '../../lib/os-formal-document';
 import { toast } from '../../lib/toast';
+import { consumeOpenBudgetOsId, OPEN_TARGET_EVENT } from '../../contexts/NavigationContext';
 
 type BudgetWithRels = Budget & {
   credenciados?: Credenciado;
@@ -42,6 +43,23 @@ export default function ClienteBudgetsPage() {
     }
     loadData();
   }, [profile?.client_id]);
+
+  useEffect(() => {
+    if (loading) return;
+    const openOsId = consumeOpenBudgetOsId();
+    if (openOsId) setExpandedOs(openOsId);
+  }, [loading, budgets]);
+
+  useEffect(() => {
+    function onOpenTarget(e: Event) {
+      const detail = (e as CustomEvent<{ kind?: string; id?: string }>).detail;
+      if (detail?.kind !== 'budget_os' || !detail.id) return;
+      sessionStorage.removeItem('torre_forte_open_budget_os');
+      setExpandedOs(detail.id);
+    }
+    window.addEventListener(OPEN_TARGET_EVENT, onOpenTarget);
+    return () => window.removeEventListener(OPEN_TARGET_EVENT, onOpenTarget);
+  }, []);
 
   async function loadData() {
     setLoading(true);

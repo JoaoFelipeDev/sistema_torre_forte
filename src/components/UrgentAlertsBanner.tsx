@@ -1,5 +1,5 @@
 import { AlertTriangle } from 'lucide-react';
-import { AppNotification, getNotificationPriority, normalizeLinkModule } from '../lib/notifications';
+import { AppNotification, getNotificationPriority, navigateToNotification } from '../lib/notifications';
 
 interface UrgentAlertsBannerProps {
   items: AppNotification[];
@@ -45,11 +45,7 @@ export default function UrgentAlertsBanner({ items, onNavigate }: UrgentAlertsBa
           <button
             type="button"
             data-testid="urgent-banner-resolve"
-            onClick={() => {
-              if (primary.link_module) {
-                onNavigate(normalizeLinkModule(primary.link_module) ?? primary.link_module);
-              }
-            }}
+            onClick={() => navigateToNotification(primary, onNavigate)}
             className={`text-xs font-bold px-3 py-1 rounded-md transition-colors ${
               hasCritical
                 ? 'bg-white text-signal-red-600 hover:bg-red-50'

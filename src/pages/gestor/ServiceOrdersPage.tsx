@@ -11,9 +11,10 @@ import type { ExportColumn, ExportSummaryItem } from '../../lib/export';
 import { OS_STATUS_COLORS, OS_STATUS_LABELS, formatCurrency, formatDate, formatDatetime, formatDecimalInput, parseLocaleDecimal } from '../../lib/utils';
 import { PREVENTIVE_INTERVAL_LABELS } from '../../lib/preventive';
 import { toast } from '../../lib/toast';
+import { resolveNotificationsForServiceOrder } from '../../lib/notifications';
 import { formatDistanceKm, sortCredenciadosByProximity, type GeoPoint } from '../../lib/geo';
 import { useAuth } from '../../contexts/AuthContext';
-import { consumeOpenChamadoRequest, consumeOpenPreventiveOsDraft, useNavigation, type PreventiveOsDraft } from '../../contexts/NavigationContext';
+import { consumeOpenChamadoRequest, consumeOpenPreventiveOsDraft, consumeOpenServiceOrderId, OPEN_TARGET_EVENT, useNavigation, type PreventiveOsDraft } from '../../contexts/NavigationContext';
 import { useConfirm } from '../../components/ConfirmDialog';
 import { pickDefaultAssetId, pickDefaultAssetType } from '../../lib/os-attachments';
 import {
@@ -119,9 +120,25 @@ export default function ServiceOrdersPage() {
       const draft = consumeOpenPreventiveOsDraft();
       if (draft && (profile.role === 'gestor' || profile.role === 'cliente')) {
         void openCreateWithDraft(draft);
+        return;
+      }
+      const openOsId = consumeOpenServiceOrderId();
+      if (openOsId) {
+        void openDetailById(openOsId);
       }
     }
   }, [loading, profile?.role]);
+
+  useEffect(() => {
+    function onOpenTarget(e: Event) {
+      const detail = (e as CustomEvent<{ kind?: string; id?: string }>).detail;
+      if (detail?.kind !== 'service_order' || !detail.id) return;
+      sessionStorage.removeItem('torre_forte_open_service_order');
+      void openDetailById(detail.id);
+    }
+    window.addEventListener(OPEN_TARGET_EVENT, onOpenTarget);
+    return () => window.removeEventListener(OPEN_TARGET_EVENT, onOpenTarget);
+  }, [orders]);
 
   async function loadFleetForClient(clientId: string) {
     const [{ data: ct }, { data: v }, { data: ve }, { data: cl }] = await Promise.all([
@@ -277,6 +294,24 @@ export default function ServiceOrdersPage() {
     setDetailOpen(true);
   }
 
+  async function openDetailById(osId: string) {
+    const existing = orders.find((o) => o.id === osId);
+    if (existing) {
+      await openDetail(existing);
+      return;
+    }
+    const { data: fresh } = await supabase
+      .from('service_orders')
+      .select('*, clients(razao_social), credenciados(razao_social), vehicles(plate, brand, model), vessels(name), preventive_plans(id, title, interval_type, interval_value, next_due_value, next_due_date)')
+      .eq('id', osId)
+      .maybeSingle();
+    if (!fresh) {
+      toast.error('Chamado não encontrado ou sem permissão de acesso.');
+      return;
+    }
+    await openDetail(fresh as OSWithRels);
+  }
+
   const sortedCredenciados = useMemo(
     () => sortCredenciadosByProximity(credenciados, clientLocation),
     [credenciados, clientLocation]
@@ -415,6 +450,9 @@ export default function ServiceOrdersPage() {
       );
     }
 
+    await resolveNotificationsForServiceOrder(selectedOS.id, ['os_aberta']);
+    toast.success('Cotação direcionada. Alerta de novo chamado resolvido.');
+
     setForwarding(false);
     loadData();
     setSelectedOS((prev) => prev ? { ...prev, status: 'aguardando_orcamento' } : null);
@@ -531,6 +569,14 @@ export default function ServiceOrdersPage() {
       await notifyOsEncaminhada({ ...ctx, credenciado_id: os.credenciado_id }, cred?.razao_social);
     } else {
       await notifyOsStatusChange(ctx, status);
+    }
+
+    if (
+      (os.status === 'aberta' || os.status === 'em_analise')
+      && status !== 'aberta'
+      && status !== 'em_analise'
+    ) {
+      await resolveNotificationsForServiceOrder(os.id, ['os_aberta']);
     }
 
     if (status === 'finalizada' && os.preventive_plan_id) {

@@ -8,7 +8,7 @@ import {
   getNotificationPriority,
   markAllNotificationsRead,
   markNotificationRead,
-  normalizeLinkModule,
+  navigateToNotification,
 } from '../lib/notifications';
 import { formatDatetime } from '../lib/utils';
 
@@ -79,8 +79,8 @@ export default function NotificationBell({ onNavigate }: NotificationBellProps) 
       setUnread((u) => Math.max(0, u - 1));
       setItems((prev) => prev.map((i) => (i.id === n.id ? { ...i, read_at: new Date().toISOString() } : i)));
     }
-    if (n.link_module && onNavigate) {
-      onNavigate(normalizeLinkModule(n.link_module) ?? n.link_module);
+    if (onNavigate) {
+      navigateToNotification(n, onNavigate);
       setOpen(false);
     }
   }

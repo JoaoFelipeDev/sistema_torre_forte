@@ -12,6 +12,7 @@ import { notifyPropostaEnviada, notifyOsStatusChange } from '../../lib/os-workfl
 import { toast } from '../../lib/toast';
 import { submitBudgetProposal } from '../../lib/budget-submit';
 import { printOsFormalDocumentById } from '../../lib/os-formal-document';
+import { consumeOpenServiceOrderId, OPEN_TARGET_EVENT } from '../../contexts/NavigationContext';
 
 type OSWithRelations = Omit<ServiceOrder, 'clients' | 'vehicles' | 'vessels'> & {
   clients?: { razao_social: string };
@@ -65,6 +66,27 @@ export default function CredenciadoServiceOrders() {
     }
     loadData();
   }, [profile]);
+
+  useEffect(() => {
+    if (loading) return;
+    const openOsId = consumeOpenServiceOrderId();
+    if (openOsId) {
+      setFilterStatus('all');
+      setExpandedId(openOsId);
+    }
+  }, [loading, orders]);
+
+  useEffect(() => {
+    function onOpenTarget(e: Event) {
+      const detail = (e as CustomEvent<{ kind?: string; id?: string }>).detail;
+      if (detail?.kind !== 'service_order' || !detail.id) return;
+      sessionStorage.removeItem('torre_forte_open_service_order');
+      setFilterStatus('all');
+      setExpandedId(detail.id);
+    }
+    window.addEventListener(OPEN_TARGET_EVENT, onOpenTarget);
+    return () => window.removeEventListener(OPEN_TARGET_EVENT, onOpenTarget);
+  }, []);
 
   async function loadData() {
     setLoading(true);

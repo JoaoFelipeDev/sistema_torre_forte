@@ -169,6 +169,25 @@
   .table-row-hover {
     @apply hover:bg-navy-800/80 transition-colors duration-100;
   }
+  /* Coluna de ações sempre visível ao rolar a tabela horizontalmente */
+  .table-actions-th {
+    @apply sticky right-0 z-20 bg-navy-800/50 border-l border-steel-600/25 shadow-[-8px_0_12px_-8px_rgba(0,0,0,0.25)];
+  }
+  .table-actions-td {
+    @apply sticky right-0 z-10 bg-paper border-l border-accent-gray/70 shadow-[-8px_0_12px_-8px_rgba(0,0,0,0.18)];
+  }
+  .table-row-hover:hover .table-actions-td {
+    @apply bg-navy-800/80;
+  }
+  .theme-dark .table-actions-th {
+    @apply bg-navy-800 border-steel-600/25;
+  }
+  .theme-dark .table-actions-td {
+    @apply bg-navy-900 border-steel-600/30;
+  }
+  .theme-dark .table-row-hover:hover .table-actions-td {
+    @apply bg-navy-800;
+  }
   .page-title {
     @apply text-2xl font-display font-bold text-fog-100 tracking-tight;
   }

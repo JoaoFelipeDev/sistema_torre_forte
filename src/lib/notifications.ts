@@ -1,4 +1,10 @@
 import { supabase } from './supabase';
+import {
+  requestOpenBudgetOs,
+  requestOpenContract,
+  requestOpenPreventivePlan,
+  requestOpenServiceOrder,
+} from '../contexts/NavigationContext';
 
 export type NotificationType =
   | 'orcamento_enviado'
@@ -39,6 +45,42 @@ const LINK_MODULE_ALIASES: Record<string, string> = {
 export function normalizeLinkModule(module?: string | null): string | undefined {
   if (!module) return undefined;
   return LINK_MODULE_ALIASES[module] ?? module;
+}
+
+function metaString(metadata: Record<string, unknown> | undefined, key: string): string | undefined {
+  const value = metadata?.[key];
+  return typeof value === 'string' && value.trim() ? value : undefined;
+}
+
+/**
+ * Navega para o módulo da notificação e sinaliza abertura do item específico
+ * (OS, contrato, plano preventivo ou grupo de cotações).
+ */
+export function navigateToNotification(
+  n: AppNotification,
+  onNavigate: (module: string) => void,
+): void {
+  const module = normalizeLinkModule(n.link_module) ?? n.link_module;
+  const meta = n.metadata ?? {};
+
+  const serviceOrderId = metaString(meta, 'service_order_id');
+  const contractId = metaString(meta, 'contract_id');
+  const preventivePlanId = metaString(meta, 'preventive_plan_id');
+
+  if (module === 'budgets' && serviceOrderId) {
+    requestOpenBudgetOs(serviceOrderId);
+  } else if (serviceOrderId && (module === 'service-orders' || !module)) {
+    requestOpenServiceOrder(serviceOrderId);
+  } else if (contractId && (module === 'contracts' || n.type === 'contrato_alerta')) {
+    requestOpenContract(contractId);
+  } else if (preventivePlanId) {
+    requestOpenPreventivePlan(preventivePlanId);
+  }
+
+  if (module) onNavigate(module);
+  else if (serviceOrderId) onNavigate('service-orders');
+  else if (contractId) onNavigate('contracts');
+  else if (preventivePlanId) onNavigate('preventive-plans');
 }
 
 export function getNotificationPriority(n: AppNotification): NotificationPriority {
@@ -153,6 +195,74 @@ export async function markAllNotificationsRead() {
     .update({ read_at: new Date().toISOString() })
     .is('read_at', null);
   dispatchNotificationsUpdated();
+}
+
+/** Marca como lidas notificações de um chamado (ex.: após direcionar cotação). */
+export async function resolveNotificationsForServiceOrder(
+  serviceOrderId: string,
+  types: string[] = ['os_aberta'],
+): Promise<void> {
+  const { data } = await supabase
+    .from('notifications')
+    .select('id, type, metadata')
+    .is('read_at', null)
+    .in('type', types);
+
+  const ids = (data ?? [])
+    .filter((n) => {
+      const meta = n.metadata as Record<string, unknown> | null;
+      return meta?.service_order_id === serviceOrderId;
+    })
+    .map((n) => n.id as string);
+
+  if (ids.length === 0) return;
+
+  await supabase
+    .from('notifications')
+    .update({ read_at: new Date().toISOString() })
+    .in('id', ids);
+
+  dispatchNotificationsUpdated();
+}
+
+/**
+ * Remove alertas "Novo chamado" obsoletos: OS já saiu de aberta/em_analise
+ * (ex.: cotação já direcionada).
+ */
+export async function resolveStaleOsAbertaNotifications(
+  notifications: AppNotification[],
+): Promise<AppNotification[]> {
+  const candidates = notifications.filter(
+    (n) => !n.read_at && n.type === 'os_aberta' && typeof n.metadata?.service_order_id === 'string',
+  );
+  if (candidates.length === 0) return notifications;
+
+  const osIds = [...new Set(candidates.map((n) => String(n.metadata!.service_order_id)))];
+  const { data: orders } = await supabase
+    .from('service_orders')
+    .select('id, status')
+    .in('id', osIds);
+
+  const stillOpen = new Set(
+    (orders ?? [])
+      .filter((o) => o.status === 'aberta' || o.status === 'em_analise')
+      .map((o) => o.id as string),
+  );
+
+  const staleIds = candidates
+    .filter((n) => !stillOpen.has(String(n.metadata!.service_order_id)))
+    .map((n) => n.id);
+
+  if (staleIds.length === 0) return notifications;
+
+  await supabase
+    .from('notifications')
+    .update({ read_at: new Date().toISOString() })
+    .in('id', staleIds);
+
+  dispatchNotificationsUpdated();
+  const staleSet = new Set(staleIds);
+  return notifications.filter((n) => !staleSet.has(n.id));
 }
 
 export async function countUnreadNotifications(): Promise<number> {

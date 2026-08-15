@@ -12,6 +12,7 @@ import type { ExportColumn, ExportSummaryItem } from '../../lib/export';
 import { CONTRACT_STATUS_LABELS, formatCurrency, formatDate } from '../../lib/utils';
 import { useConfirm } from '../../components/ConfirmDialog';
 import { toast, getContractDeleteErrorMessage } from '../../lib/toast';
+import { consumeOpenContractId, OPEN_TARGET_EVENT } from '../../contexts/NavigationContext';
 
 interface ContractWithClient extends Contract {
   clients: Client;
@@ -47,6 +48,26 @@ export default function ContractsPage() {
   });
 
   useEffect(() => { loadData(); }, []);
+
+  useEffect(() => {
+    if (loading) return;
+    const openId = consumeOpenContractId();
+    if (!openId) return;
+    const found = contracts.find((c) => c.id === openId);
+    if (found) openDetail(found);
+  }, [loading, contracts]);
+
+  useEffect(() => {
+    function onOpenTarget(e: Event) {
+      const detail = (e as CustomEvent<{ kind?: string; id?: string }>).detail;
+      if (detail?.kind !== 'contract' || !detail.id) return;
+      sessionStorage.removeItem('torre_forte_open_contract');
+      const found = contracts.find((c) => c.id === detail.id);
+      if (found) openDetail(found);
+    }
+    window.addEventListener(OPEN_TARGET_EVENT, onOpenTarget);
+    return () => window.removeEventListener(OPEN_TARGET_EVENT, onOpenTarget);
+  }, [contracts]);
 
   async function loadData() {
     setLoading(true);

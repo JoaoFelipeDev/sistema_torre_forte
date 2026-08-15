@@ -10,7 +10,7 @@ import Modal from '../../components/Modal';
 import FleetMobileCard from '../../components/ui/FleetMobileCard';
 import ResponsiveListTable from '../../components/ui/ResponsiveListTable';
 import { useAuth } from '../../contexts/AuthContext';
-import { requestOpenPreventiveOs, useNavigation } from '../../contexts/NavigationContext';
+import { consumeOpenPreventivePlanId, OPEN_TARGET_EVENT, requestOpenPreventiveOs, useNavigation } from '../../contexts/NavigationContext';
 import { useConfirm } from '../../components/ConfirmDialog';
 import { toast, getDeleteErrorMessage } from '../../lib/toast';
 import {
@@ -76,6 +76,24 @@ export default function PreventivePlansPage() {
   const [error, setError] = useState('');
 
   useEffect(() => { void loadData(); }, []);
+
+  useEffect(() => {
+    if (loading) return;
+    const planId = consumeOpenPreventivePlanId();
+    if (!planId) return;
+    focusPlan(planId);
+  }, [loading, plans]);
+
+  useEffect(() => {
+    function onOpenTarget(e: Event) {
+      const detail = (e as CustomEvent<{ kind?: string; id?: string }>).detail;
+      if (detail?.kind !== 'preventive_plan' || !detail.id) return;
+      sessionStorage.removeItem('torre_forte_open_preventive_plan');
+      focusPlan(detail.id);
+    }
+    window.addEventListener(OPEN_TARGET_EVENT, onOpenTarget);
+    return () => window.removeEventListener(OPEN_TARGET_EVENT, onOpenTarget);
+  }, [plans, readOnly]);
 
   function enrichPlan(raw: PreventivePlan): PlanRow {
     const currentMeter = getPlanCurrentMeter(raw);
@@ -190,6 +208,17 @@ export default function PreventivePlansPage() {
     });
     setError('');
     setModalOpen(true);
+  }
+
+  function focusPlan(planId: string) {
+    const plan = plans.find((p) => p.id === planId);
+    if (!plan) {
+      toast.error('Plano preventivo não encontrado.');
+      return;
+    }
+    setUrgencyFilter('all');
+    setSearch(plan.title);
+    if (!readOnly) openEdit(plan);
   }
 
   async function handleSave() {

@@ -36,10 +36,10 @@ export default function ResponsiveListTable({
 
   return (
     <div className="card overflow-hidden">
-      <div className="md:hidden divide-y divide-steel-600/20" data-testid="responsive-mobile-list">
+      <div className="lg:hidden divide-y divide-steel-600/20" data-testid="responsive-mobile-list">
         {mobile}
       </div>
-      <div className="hidden md:block overflow-x-auto" data-testid="responsive-desktop-table">
+      <div className="hidden lg:block overflow-x-auto" data-testid="responsive-desktop-table">
         {desktop}
       </div>
     </div>

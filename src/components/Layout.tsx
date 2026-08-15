@@ -4,7 +4,7 @@ import Sidebar from './Sidebar';
 import NotificationBell from './NotificationBell';
 import UrgentAlertsBanner from './UrgentAlertsBanner';
 import UrgentAlertModal from './UrgentAlertModal';
-import { NavigationProvider } from '../contexts/NavigationContext';
+import { consumeSuppressUrgentModal, NavigationProvider } from '../contexts/NavigationContext';
 import { useUrgentNotifications } from '../hooks/useUrgentNotifications';
 
 interface LayoutProps {
@@ -37,6 +37,10 @@ export default function Layout({ activeModule, onNavigate, children }: LayoutPro
 
     if (prevModuleRef.current !== activeModule) {
       prevModuleRef.current = activeModule;
+      if (consumeSuppressUrgentModal()) {
+        setUrgentModalOpen(false);
+        return;
+      }
       setUrgentModalOpen(true);
     }
   }, [activeModule, criticalItems.length, urgentLoading]);

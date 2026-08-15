@@ -237,23 +237,23 @@ export default function VehiclesPage() {
           />
         ))}
         desktop={(
-          <table className="w-full min-w-[860px] text-sm table-divider">
+          <table className="w-full min-w-[640px] text-sm table-divider">
             <thead>
               <tr className="bg-navy-800/50 border-b border-steel-600/20">
-                <th className="text-left px-4 py-3 text-xs font-semibold text-steel-400 uppercase">Placa</th>
-                <th className="text-left px-4 py-3 text-xs font-semibold text-steel-400 uppercase">Veículo</th>
-                <th className="text-left px-4 py-3 text-xs font-semibold text-steel-400 uppercase">Cliente</th>
-                <th className="text-left px-4 py-3 text-xs font-semibold text-steel-400 uppercase">Ano</th>
-                <th className="text-left px-4 py-3 text-xs font-semibold text-steel-400 uppercase">KM</th>
-                <th className="text-left px-4 py-3 text-xs font-semibold text-steel-400 uppercase">Status</th>
-                <th className="px-4 py-3 w-[120px]" />
+                <th className="text-left px-3 lg:px-4 py-3 text-xs font-semibold text-steel-400 uppercase">Placa</th>
+                <th className="text-left px-3 lg:px-4 py-3 text-xs font-semibold text-steel-400 uppercase">Veículo</th>
+                <th className="text-left px-3 lg:px-4 py-3 text-xs font-semibold text-steel-400 uppercase">Cliente</th>
+                <th className="text-left px-3 lg:px-4 py-3 text-xs font-semibold text-steel-400 uppercase hidden xl:table-cell">Ano</th>
+                <th className="text-left px-3 lg:px-4 py-3 text-xs font-semibold text-steel-400 uppercase hidden xl:table-cell">KM</th>
+                <th className="text-left px-3 lg:px-4 py-3 text-xs font-semibold text-steel-400 uppercase">Status</th>
+                <th className="table-actions-th px-3 lg:px-4 py-3 w-[108px]" />
               </tr>
             </thead>
             <tbody>
               {filtered.map((v) => (
                 <tr key={v.id} className="table-row-hover">
-                  <td className="px-4 py-3 font-mono font-semibold text-fog-100 whitespace-nowrap">{v.plate}</td>
-                  <td className="px-4 py-3">
+                  <td className="px-3 lg:px-4 py-3 font-mono font-semibold text-fog-100 whitespace-nowrap">{v.plate}</td>
+                  <td className="px-3 lg:px-4 py-3">
                     <div className="flex items-center gap-2 min-w-0">
                       <div className="w-7 h-7 bg-chart-5/10 rounded-lg flex items-center justify-center flex-shrink-0">
                         <Car size={14} className="text-brass-500" />
@@ -264,15 +264,15 @@ export default function VehiclesPage() {
                       </div>
                     </div>
                   </td>
-                  <td className="px-4 py-3 text-steel-400"><span className="block truncate max-w-[200px]" title={v.clients?.razao_social ?? '-'}>{v.clients?.razao_social ?? '-'}</span></td>
-                  <td className="px-4 py-3 text-steel-400 whitespace-nowrap">{v.year ?? '-'}</td>
-                  <td className="px-4 py-3 text-steel-400 whitespace-nowrap">{v.current_km.toLocaleString('pt-BR')} km</td>
-                  <td className="px-4 py-3 whitespace-nowrap"><span className={`badge ${ASSET_STATUS_COLORS[v.status]}`}>{ASSET_STATUS_LABELS[v.status]}</span></td>
-                  <td className="px-4 py-3">
+                  <td className="px-3 lg:px-4 py-3 text-steel-400"><span className="block truncate" title={v.clients?.razao_social ?? '-'}>{v.clients?.razao_social ?? '-'}</span></td>
+                  <td className="px-3 lg:px-4 py-3 text-steel-400 whitespace-nowrap hidden xl:table-cell">{v.year ?? '-'}</td>
+                  <td className="px-3 lg:px-4 py-3 text-steel-400 whitespace-nowrap hidden xl:table-cell">{v.current_km.toLocaleString('pt-BR')} km</td>
+                  <td className="px-3 lg:px-4 py-3 whitespace-nowrap"><span className={`badge ${ASSET_STATUS_COLORS[v.status]}`}>{ASSET_STATUS_LABELS[v.status]}</span></td>
+                  <td className="table-actions-td px-3 lg:px-4 py-3">
                     <div className="flex items-center justify-end gap-1 flex-nowrap">
                       <button onClick={() => openDetail(v)} data-testid="open-vehicle-detail" className="p-1.5 rounded hover:bg-navy-800 text-steel-400 hover:text-brass-500 transition-colors" title="Ver histórico"><ExternalLink size={15} /></button>
-                      <button onClick={() => openEdit(v)} className="p-1.5 rounded hover:bg-navy-800 text-steel-400 hover:text-brass-500 transition-colors"><Edit2 size={15} /></button>
-                      <button onClick={() => handleDelete(v.id)} className="p-1.5 rounded hover:bg-navy-800 text-steel-400 hover:text-red-600 transition-colors"><Trash2 size={15} /></button>
+                      <button onClick={() => openEdit(v)} className="p-1.5 rounded hover:bg-navy-800 text-steel-400 hover:text-brass-500 transition-colors" title="Editar"><Edit2 size={15} /></button>
+                      <button onClick={() => handleDelete(v.id)} className="p-1.5 rounded hover:bg-navy-800 text-steel-400 hover:text-red-600 transition-colors" title="Excluir"><Trash2 size={15} /></button>
                     </div>
                   </td>
                 </tr>
