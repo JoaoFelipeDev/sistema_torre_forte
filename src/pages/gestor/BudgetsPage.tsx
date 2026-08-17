@@ -10,9 +10,10 @@ import ResponsiveListTable from '../../components/ui/ResponsiveListTable';
 import type { ExportColumn, ExportSummaryItem } from '../../lib/export';
 import { BUDGET_STATUS_COLORS, BUDGET_STATUS_LABELS, formatCurrency, formatDate } from '../../lib/utils';
 import { useAuth } from '../../contexts/AuthContext';
-import { notifyClientUsers, notifyCredenciadoUsers } from '../../lib/notifications';
+import { notifyClientUsers, notifyCredenciadoUsers, resolveNotificationsForServiceOrder } from '../../lib/notifications';
 import { notifyPropostaEnviada } from '../../lib/os-workflow';
 import { submitBudgetProposal } from '../../lib/budget-submit';
+import { consumeOpenBudgetOsId, OPEN_TARGET_EVENT } from '../../contexts/NavigationContext';
 
 const ELIGIBLE_OS_STATUSES = ['aguardando_orcamento', 'aguardando_aprovacao', 'aguardando_diagnostico', 'em_analise', 'aberta'] as const;
 
@@ -53,6 +54,28 @@ export default function BudgetsPage() {
   const isCredenciado = profile?.role === 'credenciado';
 
   useEffect(() => { loadData(); }, []);
+
+  useEffect(() => {
+    if (loading) return;
+    const openOsId = consumeOpenBudgetOsId();
+    if (!openOsId) return;
+    const match = budgets.find((b) => b.service_order_id === openOsId && b.status === 'pendente')
+      ?? budgets.find((b) => b.service_order_id === openOsId);
+    if (match) void openDetail(match);
+  }, [loading, budgets]);
+
+  useEffect(() => {
+    function onOpenTarget(e: Event) {
+      const detail = (e as CustomEvent<{ kind?: string; id?: string }>).detail;
+      if (detail?.kind !== 'budget_os' || !detail.id) return;
+      sessionStorage.removeItem('torre_forte_open_budget_os');
+      const match = budgets.find((b) => b.service_order_id === detail.id && b.status === 'pendente')
+        ?? budgets.find((b) => b.service_order_id === detail.id);
+      if (match) void openDetail(match);
+    }
+    window.addEventListener(OPEN_TARGET_EVENT, onOpenTarget);
+    return () => window.removeEventListener(OPEN_TARGET_EVENT, onOpenTarget);
+  }, [budgets]);
 
   async function loadEligibleServiceOrders(credenciadoId?: string) {
     const credId = isCredenciado ? profile?.credenciado_id : credenciadoId;
@@ -199,6 +222,8 @@ export default function BudgetsPage() {
       );
     }
 
+    await resolveNotificationsForServiceOrder(form.service_order_id, ['os_encaminhada', 'orcamento_reprovado']);
+
     setSaving(false);
     setModalOpen(false);
     loadData();
@@ -216,13 +241,15 @@ export default function BudgetsPage() {
     const osNum = selectedBudget.service_orders?.os_number ?? 'OS';
     const credId = selectedBudget.credenciado_id;
     const clientId = selectedBudget.service_orders?.client_id;
+    const osId = selectedBudget.service_order_id;
     await Promise.all([
       notifyCredenciadoUsers(
         credId,
         'Orçamento aprovado',
         `O orçamento da ${osNum} foi aprovado no valor de ${formatCurrency(selectedBudget.total_value)}.`,
         'orcamento_aprovado',
-        'credenciado-os'
+        'service-orders',
+        { service_order_id: osId }
       ),
       clientId
         ? notifyClientUsers(
@@ -230,9 +257,11 @@ export default function BudgetsPage() {
             'Orçamento aprovado',
             `Orçamento da ${osNum} aprovado — ${formatCurrency(selectedBudget.total_value)} empenhado no contrato.`,
             'orcamento_aprovado',
-            'cliente-dashboard'
+            'cliente-dashboard',
+            { service_order_id: osId }
           )
         : Promise.resolve(),
+      resolveNotificationsForServiceOrder(osId, ['orcamento_enviado', 'os_encaminhada']),
     ]);
 
     loadData();
@@ -255,11 +284,20 @@ export default function BudgetsPage() {
       ? `Orçamento da ${osNum} reprovado com estorno de ${formatCurrency(selectedBudget.total_value)}. Motivo: ${reason}`
       : `Orçamento da ${osNum} reprovado. Motivo: ${reason}`;
 
+    const osId = selectedBudget.service_order_id;
     await Promise.all([
-      notifyCredenciadoUsers(credId, 'Orçamento reprovado', msg, 'orcamento_reprovado', 'credenciado-os'),
+      notifyCredenciadoUsers(
+        credId,
+        'Orçamento reprovado',
+        msg,
+        'orcamento_reprovado',
+        'service-orders',
+        { service_order_id: osId }
+      ),
       clientId && wasApproved
-        ? notifyClientUsers(clientId, 'Estorno de empenho', msg, 'orcamento_reprovado', 'cliente-dashboard')
+        ? notifyClientUsers(clientId, 'Estorno de empenho', msg, 'orcamento_reprovado', 'cliente-dashboard', { service_order_id: osId })
         : Promise.resolve(),
+      resolveNotificationsForServiceOrder(osId, ['orcamento_enviado']),
     ]);
 
     loadData();

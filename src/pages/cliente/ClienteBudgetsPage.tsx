@@ -6,7 +6,7 @@ import { ApproveBudgetResult, Budget, BudgetItem, Contract, Credenciado, Service
 import Modal from '../../components/Modal';
 import BudgetApprovalModal from '../../components/financial/BudgetApprovalModal';
 import { BUDGET_STATUS_COLORS, BUDGET_STATUS_LABELS, formatCurrency, formatDate } from '../../lib/utils';
-import { notifyCredenciadoUsers } from '../../lib/notifications';
+import { notifyCredenciadoUsers, resolveNotificationsForServiceOrder } from '../../lib/notifications';
 import { notifyClienteEscolheuProposta } from '../../lib/os-workflow';
 import { printOsFormalDocumentById } from '../../lib/os-formal-document';
 import { toast } from '../../lib/toast';
@@ -147,17 +147,19 @@ export default function ClienteBudgetsPage() {
       selectedBudget.credenciados?.razao_social
     );
 
-    await Promise.all(
-      losers.map((l) =>
+    await Promise.all([
+      ...losers.map((l) =>
         notifyCredenciadoUsers(
           l.credenciado_id,
           'Proposta não selecionada',
           `Outra proposta foi escolhida para ${osNum}.`,
           'orcamento_reprovado',
-          'budgets'
+          'service-orders',
+          { service_order_id: selectedBudget.service_order_id }
         )
-      )
-    );
+      ),
+      resolveNotificationsForServiceOrder(selectedBudget.service_order_id, ['orcamento_enviado']),
+    ]);
 
     loadData();
     setDetailOpen(false);
@@ -177,8 +179,16 @@ export default function ClienteBudgetsPage() {
       'Proposta recusada',
       `Proposta para ${osNum} recusada pelo cliente. Motivo: ${reason}`,
       'orcamento_reprovado',
-      'budgets'
+      'service-orders',
+      { service_order_id: selectedBudget.service_order_id }
     );
+
+    const remainingPending = budgets.filter(
+      (b) => b.service_order_id === selectedBudget.service_order_id && b.id !== selectedBudget.id && b.status === 'pendente'
+    );
+    if (remainingPending.length === 0) {
+      await resolveNotificationsForServiceOrder(selectedBudget.service_order_id, ['orcamento_enviado']);
+    }
 
     loadData();
     setDetailOpen(false);

@@ -197,6 +197,14 @@ export async function markAllNotificationsRead() {
   dispatchNotificationsUpdated();
 }
 
+/** Status em que o alerta ainda exige ação do destinatário. */
+const URGENT_STILL_RELEVANT: Record<string, string[]> = {
+  os_aberta: ['aberta', 'em_analise'],
+  os_encaminhada: ['aguardando_orcamento', 'aguardando_diagnostico', 'em_analise'],
+  orcamento_enviado: ['aguardando_aprovacao'],
+  orcamento_reprovado: ['aguardando_orcamento', 'aguardando_diagnostico', 'aguardando_aprovacao'],
+};
+
 /** Marca como lidas notificações de um chamado (ex.: após direcionar cotação). */
 export async function resolveNotificationsForServiceOrder(
   serviceOrderId: string,
@@ -226,14 +234,14 @@ export async function resolveNotificationsForServiceOrder(
 }
 
 /**
- * Remove alertas "Novo chamado" obsoletos: OS já saiu de aberta/em_analise
- * (ex.: cotação já direcionada).
+ * Remove alertas urgentes obsoletos (gestor, cliente e credenciado)
+ * quando a OS já saiu do status que exigia aquela ação.
  */
 export async function resolveStaleOsAbertaNotifications(
   notifications: AppNotification[],
 ): Promise<AppNotification[]> {
   const candidates = notifications.filter(
-    (n) => !n.read_at && n.type === 'os_aberta' && typeof n.metadata?.service_order_id === 'string',
+    (n) => !n.read_at && n.type in URGENT_STILL_RELEVANT && typeof n.metadata?.service_order_id === 'string',
   );
   if (candidates.length === 0) return notifications;
 
@@ -243,14 +251,15 @@ export async function resolveStaleOsAbertaNotifications(
     .select('id, status')
     .in('id', osIds);
 
-  const stillOpen = new Set(
-    (orders ?? [])
-      .filter((o) => o.status === 'aberta' || o.status === 'em_analise')
-      .map((o) => o.id as string),
-  );
+  const statusById = new Map((orders ?? []).map((o) => [o.id as string, o.status as string]));
 
   const staleIds = candidates
-    .filter((n) => !stillOpen.has(String(n.metadata!.service_order_id)))
+    .filter((n) => {
+      const osId = String(n.metadata!.service_order_id);
+      const status = statusById.get(osId);
+      if (!status) return true;
+      return !URGENT_STILL_RELEVANT[n.type].includes(status);
+    })
     .map((n) => n.id);
 
   if (staleIds.length === 0) return notifications;

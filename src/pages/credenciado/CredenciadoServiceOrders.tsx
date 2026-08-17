@@ -13,6 +13,7 @@ import { toast } from '../../lib/toast';
 import { submitBudgetProposal } from '../../lib/budget-submit';
 import { printOsFormalDocumentById } from '../../lib/os-formal-document';
 import { consumeOpenServiceOrderId, OPEN_TARGET_EVENT } from '../../contexts/NavigationContext';
+import { resolveNotificationsForServiceOrder } from '../../lib/notifications';
 
 type OSWithRelations = Omit<ServiceOrder, 'clients' | 'vehicles' | 'vessels'> & {
   clients?: { razao_social: string };
@@ -252,6 +253,8 @@ export default function CredenciadoServiceOrders() {
       formatCurrency(grandTotal)
     );
 
+    await resolveNotificationsForServiceOrder(budgetModalOS.id, ['os_encaminhada', 'orcamento_reprovado']);
+
     setSaving(false);
     setBudgetModalOS(null);
     toast.success('Proposta enviada — aguardando escolha do cliente.');
@@ -285,6 +288,10 @@ export default function CredenciadoServiceOrders() {
       newStatus as OsStatus,
       { notifyGestor: true }
     );
+
+    if (['em_execucao', 'finalizada', 'faturada'].includes(newStatus)) {
+      await resolveNotificationsForServiceOrder(os.id, ['os_encaminhada', 'orcamento_reprovado']);
+    }
 
     loadData();
   }
