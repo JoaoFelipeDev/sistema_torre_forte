@@ -8,6 +8,8 @@ import ExportModal from '../../components/ExportModal';
 import type { ExportColumn } from '../../lib/export';
 import { useConfirm } from '../../components/ConfirmDialog';
 import { toast, getDeleteErrorMessage } from '../../lib/toast';
+import CnpjLookupField from '../../components/CnpjLookupField';
+import type { CnpjCompany } from '../../lib/cnpj';
 
 const EMPTY_CLIENT: Omit<Client, 'id' | 'created_at'> = {
   razao_social: '', cnpj: '', email: '', phone: '', address: '', city: '', state: '', contact_name: '', status: 'ativo', notes: '',
@@ -97,6 +99,20 @@ export default function ClientsPage() {
 
   const f = (field: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
     setForm((prev) => ({ ...prev, [field]: e.target.value }));
+
+  function applyCnpjCompany(company: CnpjCompany) {
+    setForm((prev) => ({
+      ...prev,
+      cnpj: company.cnpj,
+      razao_social: company.razaoSocial || prev.razao_social,
+      email: company.email || prev.email,
+      phone: company.phone || prev.phone,
+      address: company.address || prev.address,
+      city: company.city || prev.city,
+      state: company.state || prev.state,
+      contact_name: prev.contact_name || company.contactName,
+    }));
+  }
 
   const exportColumns: ExportColumn[] = [
     { key: 'razao_social', label: 'Razão Social' },
@@ -207,9 +223,12 @@ export default function ClientsPage() {
               <label className="form-label">Razão Social *</label>
               <input value={form.razao_social} onChange={f('razao_social')} className="form-input" placeholder="Nome da empresa" />
             </div>
-            <div>
-              <label className="form-label">CNPJ</label>
-              <input value={form.cnpj} onChange={f('cnpj')} className="form-input" placeholder="00.000.000/0000-00" />
+            <div className="col-span-2">
+              <CnpjLookupField
+                value={form.cnpj}
+                onChange={(cnpj) => setForm((prev) => ({ ...prev, cnpj }))}
+                onFound={applyCnpjCompany}
+              />
             </div>
             <div>
               <label className="form-label">Status</label>
