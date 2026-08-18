@@ -5,6 +5,7 @@ import AssetPhotoField from '../../components/assets/AssetPhotoField';
 import FleetClientScope from '../../components/assets/FleetClientScope';
 import FleetMobileCard from '../../components/ui/FleetMobileCard';
 import ResponsiveListTable from '../../components/ui/ResponsiveListTable';
+import VesselEnginesEditor from '../../components/vessels/VesselEnginesEditor';
 import { supabase } from '../../lib/supabase';
 import { ClientSummary, Contract, Vessel } from '../../types';
 import Modal from '../../components/Modal';
@@ -13,6 +14,15 @@ import type { ExportColumn } from '../../lib/export';
 import { ASSET_STATUS_COLORS, ASSET_STATUS_LABELS } from '../../lib/utils';
 import { useConfirm } from '../../components/ConfirmDialog';
 import { toast, getDeleteErrorMessage } from '../../lib/toast';
+import {
+  draftFromEngine,
+  emptyEngineDraft,
+  fetchVesselEngines,
+  legacyEngineDraft,
+  saveVesselEngines,
+  summarizeEngines,
+  type VesselEngineDraft,
+} from '../../lib/vessel-engines';
 
 type VesselWithClient = Vessel & { clients?: ClientSummary };
 
@@ -48,6 +58,7 @@ export default function VesselsPage() {
   const [detailOpen, setDetailOpen] = useState(false);
   const [selected, setSelected] = useState<VesselWithClient | null>(null);
   const [form, setForm] = useState<Partial<Vessel>>({ ...EMPTY });
+  const [engines, setEngines] = useState<VesselEngineDraft[]>([emptyEngineDraft()]);
 
   useEffect(() => { loadData(); }, []);
 
@@ -67,6 +78,7 @@ export default function VesselsPage() {
   function openCreate() {
     setEditing(null);
     setForm({ ...EMPTY, client_id: '' });
+    setEngines([emptyEngineDraft()]);
     setFilteredContracts([]);
     setError('');
     setModalOpen(true);
@@ -77,15 +89,19 @@ export default function VesselsPage() {
     setDetailOpen(true);
   }
 
-  function openEdit(v: Vessel) {
+  async function openEdit(v: Vessel) {
     setEditing(v);
-    setForm({
-      ...v,
-      contract_hour_meter: v.contract_hour_meter ?? v.hour_meter ?? 0,
-    });
+    setForm({ ...v });
     setFilteredContracts(contracts.filter((c) => c.client_id === v.client_id));
     setError('');
     setModalOpen(true);
+
+    const rows = await fetchVesselEngines(v.id);
+    setEngines(
+      rows.length > 0
+        ? rows.map(draftFromEngine)
+        : [legacyEngineDraft(v)],
+    );
   }
 
   function handleClientChange(clientId: string) {
@@ -97,8 +113,13 @@ export default function VesselsPage() {
     if (!form.name?.trim()) { setError('Nome da embarcação é obrigatório.'); return; }
     if (!form.client_id) { setError('Selecione o cliente.'); return; }
     if (!(Number(form.tank_capacity_liters) > 0)) { setError('Capacidade do tanque é obrigatória.'); return; }
-    const contractHour = Number(form.contract_hour_meter ?? 0);
-    if (contractHour < 0) { setError('Horímetro inicial do contrato inválido.'); return; }
+
+    const summary = summarizeEngines(engines);
+    if (summary.engine_count === 0) {
+      setError('Cadastre ao menos um motor na seção Propulsão.');
+      return;
+    }
+
     setSaving(true);
     setError('');
 
@@ -111,8 +132,8 @@ export default function VesselsPage() {
       manufacturer: form.manufacturer || null,
       model: form.model || null,
       year: form.year || null,
-      motorization: form.motorization || null,
-      contract_hour_meter: contractHour,
+      motorization: summary.motorization,
+      contract_hour_meter: summary.contract_hour_meter,
       tank_capacity_liters: form.tank_capacity_liters,
       capacity: form.capacity || null,
       operation_location: form.operation_location || null,
@@ -125,8 +146,8 @@ export default function VesselsPage() {
       max_speed_knots: form.max_speed_knots ?? null,
       hull_material: form.hull_material || null,
       armament: form.armament || null,
-      engine_count: form.engine_count ?? null,
-      engine_power_hp: form.engine_power_hp ?? null,
+      engine_count: summary.engine_count,
+      engine_power_hp: summary.engine_power_hp,
       propeller_count: form.propeller_count ?? null,
       cargo_type: form.cargo_type || null,
       crew_count: form.crew_count ?? null,
@@ -140,25 +161,40 @@ export default function VesselsPage() {
     };
 
     if (!editing) {
-      payload.hour_meter = contractHour;
+      payload.hour_meter = summary.hour_meter;
     }
 
-    if (editing) {
-      const { error: e } = await supabase.from('vessels').update(payload).eq('id', editing.id);
+    let vesselId = editing?.id;
+    const wasEditing = !!editing;
+
+    if (wasEditing) {
+      const { error: e } = await supabase.from('vessels').update(payload).eq('id', editing!.id);
       if (e) { setError('Erro ao atualizar embarcação.'); setSaving(false); return; }
-      toast.success('Embarcação atualizada.');
     } else {
       const { data, error: e } = await supabase.from('vessels').insert(payload).select('*').single();
       if (e) { setError('Erro ao criar embarcação.'); setSaving(false); return; }
+      vesselId = (data as Vessel).id;
       setEditing(data as Vessel);
       setForm(data as Partial<Vessel>);
-      toast.success('Embarcação criada. Adicione a foto abaixo.');
+    }
+
+    const engineError = await saveVesselEngines(vesselId!, engines);
+    if (engineError) {
+      setError(engineError);
       setSaving(false);
+      return;
+    }
+
+    if (wasEditing) {
+      toast.success('Embarcação atualizada.');
+      setSaving(false);
+      setModalOpen(false);
       loadData();
       return;
     }
+
+    toast.success('Embarcação criada. Adicione a foto abaixo.');
     setSaving(false);
-    setModalOpen(false);
     loadData();
   }
 
@@ -464,18 +500,11 @@ export default function VesselsPage() {
             </div>
 
             <SectionTitle>Propulsão</SectionTitle>
-            <div className="col-span-2">
-              <label className="form-label">Propulsão (motores)</label>
-              <input value={form.motorization ?? ''} onChange={f('motorization')} className="form-input" placeholder="Ex: Motores Scania e Reversor ZF" />
-            </div>
-            <div>
-              <label className="form-label">Nº de MCP (motores)</label>
-              <input type="number" min="0" value={form.engine_count ?? ''} onChange={f('engine_count')} className="form-input" />
-            </div>
-            <div>
-              <label className="form-label">Potência por Motor (HP)</label>
-              <input type="number" step="0.01" value={form.engine_power_hp ?? ''} onChange={f('engine_power_hp')} className="form-input" />
-            </div>
+            <VesselEnginesEditor
+              engines={engines}
+              onChange={setEngines}
+              readOnlyHourMeter={!!editing}
+            />
             <div>
               <label className="form-label">Nº de Hélices</label>
               <input type="number" min="0" value={form.propeller_count ?? ''} onChange={f('propeller_count')} className="form-input" />
@@ -493,36 +522,6 @@ export default function VesselsPage() {
                 data-testid="vessel-tank-capacity"
               />
             </div>
-            <div>
-              <label className="form-label">Horímetro inicial — início do contrato (h) *</label>
-              <input
-                type="number"
-                step="0.1"
-                value={form.contract_hour_meter ?? 0}
-                onChange={f('contract_hour_meter')}
-                className="form-input"
-                min="0"
-                data-testid="vessel-contract-hour-meter"
-              />
-              <p className="text-xs text-steel-500 mt-1">
-                Leitura quando o contrato começou (ex.: 1.000 h)
-              </p>
-            </div>
-            {editing && (
-              <div>
-                <label className="form-label">Horímetro atual (h)</label>
-                <input
-                  type="text"
-                  readOnly
-                  value={(editing.hour_meter ?? 0).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}
-                  className="form-input bg-navy-900/50 cursor-not-allowed"
-                  data-testid="vessel-hour-meter-readonly"
-                />
-                <p className="text-xs text-steel-500 mt-1">
-                  Atualizado automaticamente por abastecimentos e preventivas
-                </p>
-              </div>
-            )}
 
             <SectionTitle>Carga e Pessoal</SectionTitle>
             <div>

@@ -253,6 +253,24 @@ export interface Vessel {
   photo_path?: string | null;
   created_at: string;
   clients?: Client;
+  engines?: VesselEngine[];
+}
+
+export interface VesselEngine {
+  id: string;
+  vessel_id: string;
+  name: string;
+  manufacturer?: string | null;
+  model?: string | null;
+  power_hp?: number | null;
+  serial_number?: string | null;
+  fuel_type?: string | null;
+  contract_hour_meter: number;
+  hour_meter: number;
+  notes?: string | null;
+  sort_order: number;
+  created_at: string;
+  updated_at: string;
 }
 
 export interface Machine {

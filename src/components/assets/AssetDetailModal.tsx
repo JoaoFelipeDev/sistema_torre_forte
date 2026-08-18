@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Anchor, Car } from 'lucide-react';
 import Modal from '../Modal';
 import AssetHistoryTimeline from './AssetHistoryTimeline';
 import { AssetHistoryKind } from '../../lib/asset-history';
-import { Vehicle, Vessel } from '../../types';
+import { fetchVesselEngines } from '../../lib/vessel-engines';
+import { Vehicle, Vessel, VesselEngine } from '../../types';
 import { ASSET_STATUS_LABELS } from '../../lib/utils';
 
 type Tab = 'dados' | 'historico';
@@ -26,6 +27,15 @@ export default function AssetDetailModal({
   clientName,
 }: AssetDetailModalProps) {
   const [tab, setTab] = useState<Tab>('historico');
+  const [engines, setEngines] = useState<VesselEngine[]>([]);
+
+  useEffect(() => {
+    if (!open || kind !== 'vessel' || !vessel?.id) {
+      setEngines([]);
+      return;
+    }
+    void fetchVesselEngines(vessel.id).then(setEngines);
+  }, [open, kind, vessel?.id]);
 
   const asset = kind === 'vehicle' ? vehicle : vessel;
   if (!open || !asset) return null;
@@ -86,9 +96,26 @@ export default function AssetDetailModal({
               <Info label="Registro" value={vessel.registration_number ?? '—'} />
               <Info label="Tipo" value={vessel.vessel_type ?? '—'} />
               <Info label="Fabricante" value={vessel.manufacturer ?? '—'} />
-              <Info label="Horímetro atual" value={vessel.hour_meter?.toLocaleString('pt-BR') ?? '—'} />
+              <Info label="Horímetro atual (embarcação)" value={vessel.hour_meter?.toLocaleString('pt-BR') ?? '—'} />
               <Info label="Horímetro início contrato" value={vessel.contract_hour_meter?.toLocaleString('pt-BR') ?? '—'} />
               <Info label="Cap. tanque" value={vessel.tank_capacity_liters ? `${vessel.tank_capacity_liters.toLocaleString('pt-BR')} L` : '—'} />
+              {engines.length > 0 && (
+                <div className="col-span-2 space-y-2">
+                  <p className="text-xs text-steel-500 uppercase">Motores ({engines.length})</p>
+                  <div className="space-y-2">
+                    {engines.map((engine) => (
+                      <div key={engine.id} className="bg-navy-800/50 rounded-lg p-3 text-sm">
+                        <p className="font-medium text-fog-100">{engine.name}</p>
+                        <p className="text-steel-400 text-xs mt-1">
+                          {[engine.manufacturer, engine.model].filter(Boolean).join(' ') || '—'}
+                          {engine.power_hp ? ` · ${engine.power_hp} HP` : ''}
+                          {` · ${engine.hour_meter.toLocaleString('pt-BR')} h`}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </>
           )}
           {asset.notes && (

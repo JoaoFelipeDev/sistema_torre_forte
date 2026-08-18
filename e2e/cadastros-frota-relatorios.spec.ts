@@ -95,6 +95,8 @@ test.describe('Frota — Embarcações (ANEXO III)', () => {
     await expect(page.getByRole('heading', { name: 'Identificação' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Dimensões e Navegação' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Propulsão' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Adicionar motor' })).toBeVisible();
+    await expect(page.getByText('Nome / identificação *')).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Carga e Pessoal' })).toBeVisible();
     await expect(page.getByText('Comprimento Total (m)')).toBeVisible();
     await expect(page.getByText('Velocidade Máxima (nós)')).toBeVisible();
