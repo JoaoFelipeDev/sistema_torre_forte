@@ -419,22 +419,15 @@ export default function ServiceOrdersPage() {
     if (!selectedOS || forwardCredenciadoIds.length === 0) return;
     setForwarding(true);
 
-    const { error: e } = await supabase.from('service_orders').update({
-      status: 'aguardando_orcamento',
-      updated_at: new Date().toISOString(),
-    }).eq('id', selectedOS.id);
-
-    if (e) {
+    const { error: forwardError } = await supabase.rpc('forward_os_quotes', {
+      p_service_order_id: selectedOS.id,
+      p_credenciado_ids: forwardCredenciadoIds,
+    });
+    if (forwardError) {
+      toast.error(forwardError.message);
       setForwarding(false);
       return;
     }
-
-    const inviteRows = forwardCredenciadoIds.map((credenciado_id) => ({
-      service_order_id: selectedOS.id,
-      credenciado_id,
-      invited_by: user?.id ?? null,
-    }));
-    await supabase.from('service_order_invites').upsert(inviteRows, { onConflict: 'service_order_id,credenciado_id' });
 
     for (const credId of forwardCredenciadoIds) {
       const cred = credenciados.find((c) => c.id === credId);
@@ -772,39 +765,43 @@ export default function ServiceOrdersPage() {
           />
         ))}
         desktop={(
-          <table className="w-full min-w-[900px] text-sm table-divider">
+          <table className="w-full min-w-[640px] text-sm table-divider table-fixed">
             <thead>
               <tr className="bg-navy-800/50 border-b border-steel-600/20">
-                <th className="text-left px-5 py-3 text-xs font-semibold text-steel-400 uppercase">OS</th>
-                <th className="text-left px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Título</th>
-                <th className="text-left px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Cliente</th>
-                <th className="text-left px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Tipo</th>
-                <th className="text-left px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Status</th>
-                <th className="text-left px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Abertura</th>
-                <th className="text-right px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Valor</th>
-                <th className="px-5 py-3" />
+                <th className="text-left px-3 lg:px-4 py-3 text-xs font-semibold text-steel-400 uppercase whitespace-nowrap w-[108px]">OS</th>
+                <th className="text-left px-3 lg:px-4 py-3 text-xs font-semibold text-steel-400 uppercase">Título</th>
+                <th className="text-left px-3 lg:px-4 py-3 text-xs font-semibold text-steel-400 uppercase">Cliente</th>
+                <th className="text-left px-3 lg:px-4 py-3 text-xs font-semibold text-steel-400 uppercase whitespace-nowrap">Tipo</th>
+                <th className="text-left px-3 lg:px-4 py-3 text-xs font-semibold text-steel-400 uppercase">Status</th>
+                <th className="text-left px-3 lg:px-4 py-3 text-xs font-semibold text-steel-400 uppercase whitespace-nowrap">Abertura</th>
+                <th className="text-right px-3 lg:px-4 py-3 text-xs font-semibold text-steel-400 uppercase whitespace-nowrap">Valor</th>
+                <th className="table-actions-th px-3 lg:px-4 py-3 w-[88px]" />
               </tr>
             </thead>
             <tbody>
               {filtered.map((o) => (
                 <tr key={o.id} className="table-row-hover">
-                  <td className="px-5 py-3 font-mono text-xs text-brass-500 font-semibold">{o.os_number}</td>
-                  <td className="px-5 py-3 font-medium text-ink max-w-xs truncate">{o.title}</td>
-                  <td className="px-5 py-3 text-ink-muted">{o.clients?.razao_social ?? '-'}</td>
-                  <td className="px-5 py-3">
+                  <td className="px-3 lg:px-4 py-3 font-mono text-xs text-brass-500 font-semibold whitespace-nowrap">{o.os_number}</td>
+                  <td className="px-3 lg:px-4 py-3 font-medium text-ink min-w-0">
+                    <span className="block truncate" title={o.title}>{o.title}</span>
+                  </td>
+                  <td className="px-3 lg:px-4 py-3 text-ink-muted min-w-0">
+                    <span className="block truncate" title={o.clients?.razao_social ?? '-'}>{o.clients?.razao_social ?? '-'}</span>
+                  </td>
+                  <td className="px-3 lg:px-4 py-3 whitespace-nowrap">
                     <span className={`badge ${o.maintenance_type === 'preventiva' ? 'bg-cyan-500/15 text-cyan-800' : 'bg-amber-500/15 text-amber-800'}`}>
                       {o.maintenance_type === 'preventiva' ? 'Preventiva' : 'Corretiva'}
                     </span>
                   </td>
-                  <td className="px-5 py-3">
+                  <td className="px-3 lg:px-4 py-3 whitespace-nowrap">
                     <span className={`badge ${OS_STATUS_COLORS[o.status] ?? 'bg-navy-800 text-steel-400'}`}>{OS_STATUS_LABELS[o.status]}</span>
                   </td>
-                  <td className="px-5 py-3 text-ink-muted text-xs">{formatDate(o.opened_at)}</td>
-                  <td className="px-5 py-3 text-right font-medium text-ink">
+                  <td className="px-3 lg:px-4 py-3 text-ink-muted text-xs whitespace-nowrap">{formatDate(o.opened_at)}</td>
+                  <td className="px-3 lg:px-4 py-3 text-right font-medium text-ink whitespace-nowrap">
                     {o.approved_value > 0 ? formatCurrency(o.approved_value) : '-'}
                   </td>
-                  <td className="px-5 py-3">
-                    <div className="flex items-center justify-end gap-1">
+                  <td className="table-actions-td px-3 lg:px-4 py-3">
+                    <div className="flex items-center justify-end gap-1 flex-nowrap">
                       <button onClick={() => openDetail(o)} className="p-1.5 rounded hover:bg-navy-800 text-steel-400 hover:text-brass-500 transition-colors text-xs font-medium px-2">Ver</button>
                       {isGestor && (
                         <button onClick={() => openEdit(o)} className="p-1.5 rounded hover:bg-navy-800 text-steel-400 hover:text-brass-500 transition-colors"><Edit2 size={15} /></button>

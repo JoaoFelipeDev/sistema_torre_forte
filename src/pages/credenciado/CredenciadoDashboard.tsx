@@ -7,6 +7,7 @@ import { motion } from 'motion/react';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../contexts/AuthContext';
 import { Budget, ServiceOrder } from '../../types';
+import { fetchCredenciadoServiceOrders } from '../../lib/credenciado-os';
 import {
   BUDGET_STATUS_COLORS, BUDGET_STATUS_LABELS, OS_STATUS_COLORS, OS_STATUS_LABELS,
   formatCurrency, formatDate,
@@ -53,18 +54,14 @@ export default function CredenciadoDashboard() {
     const credenciadoId = profile?.credenciado_id;
     if (!credenciadoId) return;
     const [os, b] = await Promise.all([
-      supabase
-        .from('service_orders')
-        .select('*, clients(razao_social), vehicles(plate, brand, model), vessels(name)')
-        .eq('credenciado_id', credenciadoId)
-        .order('created_at', { ascending: false }),
+      fetchCredenciadoServiceOrders(credenciadoId),
       supabase
         .from('budgets')
         .select('*, service_orders(os_number, title)')
         .eq('credenciado_id', credenciadoId)
         .order('created_at', { ascending: false }),
     ]);
-    setOrders((os.data ?? []) as ServiceOrder[]);
+    setOrders(os.orders as ServiceOrder[]);
     setBudgets((b.data ?? []) as Budget[]);
     setLastUpdated(new Date());
     setLoading(false);

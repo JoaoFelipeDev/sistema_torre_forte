@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AlertCircle, CheckCircle, ChevronDown, ChevronUp, ClipboardList, Clock, FileText, Loader2, Plus, Printer, RefreshCw, Wrench,
 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../contexts/AuthContext';
-import { ServiceOrder, OsStatus, OsAttachmentCategory } from '../../types';
+import { OsStatus, OsAttachmentCategory } from '../../types';
 import { OS_STATUS_COLORS, OS_STATUS_LABELS, formatCurrency, formatDate, formatDatetime } from '../../lib/utils';
 import Modal from '../../components/Modal';
 import OsAttachmentsPanel from '../../components/service-orders/OsAttachmentsPanel';
@@ -14,12 +14,13 @@ import { submitBudgetProposal } from '../../lib/budget-submit';
 import { printOsFormalDocumentById } from '../../lib/os-formal-document';
 import { consumeOpenServiceOrderId, OPEN_TARGET_EVENT } from '../../contexts/NavigationContext';
 import { resolveNotificationsForServiceOrder } from '../../lib/notifications';
+import {
+  fetchCredenciadoServiceOrderById,
+  fetchCredenciadoServiceOrders,
+  type CredenciadoServiceOrder,
+} from '../../lib/credenciado-os';
 
-type OSWithRelations = Omit<ServiceOrder, 'clients' | 'vehicles' | 'vessels'> & {
-  clients?: { razao_social: string };
-  vehicles?: { plate: string; brand: string; model: string };
-  vessels?: { name: string };
-};
+type OSWithRelations = CredenciadoServiceOrder;
 
 interface BudgetForm {
   notes: string;
@@ -58,6 +59,27 @@ export default function CredenciadoServiceOrders() {
   const [budgetForm, setBudgetForm] = useState<BudgetForm>(EMPTY_BUDGET);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const triedOpenRef = useRef<Set<string>>(new Set());
+
+  const loadData = useCallback(async () => {
+    const credId = profile?.credenciado_id;
+    if (!credId) return;
+    setLoading(true);
+
+    const [{ orders: loaded, error: loadError }, { data: myBudgets }] = await Promise.all([
+      fetchCredenciadoServiceOrders(credId),
+      supabase
+        .from('budgets')
+        .select('service_order_id')
+        .eq('credenciado_id', credId)
+        .in('status', ['pendente', 'aprovado']),
+    ]);
+
+    if (loadError) toast.error(loadError);
+    setOrders(loaded);
+    setMyBudgetOsIds(new Set((myBudgets ?? []).map((b) => b.service_order_id)));
+    setLoading(false);
+  }, [profile?.credenciado_id]);
 
   useEffect(() => {
     if (!profile) return;
@@ -65,8 +87,8 @@ export default function CredenciadoServiceOrders() {
       setLoading(false);
       return;
     }
-    loadData();
-  }, [profile]);
+    void loadData();
+  }, [profile, loadData]);
 
   useEffect(() => {
     if (loading) return;
@@ -75,7 +97,7 @@ export default function CredenciadoServiceOrders() {
       setFilterStatus('all');
       setExpandedId(openOsId);
     }
-  }, [loading, orders]);
+  }, [loading]);
 
   useEffect(() => {
     function onOpenTarget(e: Event) {
@@ -84,46 +106,36 @@ export default function CredenciadoServiceOrders() {
       sessionStorage.removeItem('torre_forte_open_service_order');
       setFilterStatus('all');
       setExpandedId(detail.id);
+      void loadData();
     }
     window.addEventListener(OPEN_TARGET_EVENT, onOpenTarget);
     return () => window.removeEventListener(OPEN_TARGET_EVENT, onOpenTarget);
-  }, []);
+  }, [loadData]);
 
-  async function loadData() {
-    setLoading(true);
-    const credId = profile!.credenciado_id!;
-
-    const [{ data: invites }, { data: assigned }, { data: myBudgets }] = await Promise.all([
-      supabase.from('service_order_invites').select('service_order_id').eq('credenciado_id', credId),
-      supabase
-        .from('service_orders')
-        .select('*, clients(razao_social), vehicles(plate, brand, model), vessels(name)')
-        .eq('credenciado_id', credId)
-        .order('created_at', { ascending: false }),
-      supabase
-        .from('budgets')
-        .select('service_order_id')
-        .eq('credenciado_id', credId)
-        .in('status', ['pendente', 'aprovado']),
-    ]);
-
-    const inviteIds = (invites ?? []).map((i) => i.service_order_id);
-    let invitedOrders: OSWithRelations[] = [];
-    if (inviteIds.length > 0) {
-      const { data } = await supabase
-        .from('service_orders')
-        .select('*, clients(razao_social), vehicles(plate, brand, model), vessels(name)')
-        .in('id', inviteIds)
-        .order('created_at', { ascending: false });
-      invitedOrders = (data ?? []) as OSWithRelations[];
+  useEffect(() => {
+    if (loading || !expandedId) return;
+    if (orders.some((o) => o.id === expandedId)) {
+      const el = document.querySelector(`[data-os-id="${expandedId}"]`);
+      el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
     }
+    if (triedOpenRef.current.has(expandedId)) return;
+    triedOpenRef.current.add(expandedId);
 
-    const byId = new Map<string, OSWithRelations>();
-    for (const o of [...(assigned ?? []), ...invitedOrders]) byId.set(o.id, o as OSWithRelations);
-    setOrders(Array.from(byId.values()).sort((a, b) => b.created_at.localeCompare(a.created_at)));
-    setMyBudgetOsIds(new Set((myBudgets ?? []).map((b) => b.service_order_id)));
-    setLoading(false);
-  }
+    let cancelled = false;
+    void (async () => {
+      const { order } = await fetchCredenciadoServiceOrderById(expandedId);
+      if (cancelled) return;
+      if (order) {
+        setOrders((prev) => (prev.some((o) => o.id === order.id) ? prev : [order, ...prev]));
+        return;
+      }
+      toast.error('Esta ordem de serviço ainda não está disponível para a sua oficina.');
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [loading, expandedId, orders]);
 
   const filtered = filterStatus === 'all' ? orders : orders.filter((o) => o.status === filterStatus);
 
@@ -367,7 +379,7 @@ export default function CredenciadoServiceOrders() {
                 || (os.status === 'finalizada' && !os.invoice_submitted_at);
 
             return (
-              <div key={os.id} className="card overflow-hidden">
+              <div key={os.id} data-os-id={os.id} className="card overflow-hidden">
                 <div
                   className="px-5 py-4 flex items-center justify-between cursor-pointer hover:bg-navy-800/50 transition-colors"
                   onClick={() => setExpandedId(isExpanded ? null : os.id)}

@@ -480,59 +480,56 @@ export default function PreventivePlansPage() {
           />
         ))}
         desktop={(
-          <table className="w-full min-w-[920px] text-sm table-divider">
+          <table className="w-full min-w-[640px] text-sm table-divider table-fixed">
             <thead>
               <tr className="bg-navy-800/50 border-b border-steel-600/20">
-                <th className="text-left px-4 py-3 text-xs font-semibold text-steel-400 uppercase tracking-wide min-w-[140px]">Plano</th>
+                <th className="text-left px-3 lg:px-4 py-3 text-xs font-semibold text-steel-400 uppercase">Plano</th>
                 {!readOnly && (
-                  <th className="text-left px-4 py-3 text-xs font-semibold text-steel-400 uppercase tracking-wide min-w-[180px]">Cliente</th>
+                  <th className="text-left px-3 lg:px-4 py-3 text-xs font-semibold text-steel-400 uppercase">Cliente</th>
                 )}
-                <th className="text-left px-4 py-3 text-xs font-semibold text-steel-400 uppercase tracking-wide min-w-[200px]">Ativo</th>
-                <th className="text-left px-4 py-3 text-xs font-semibold text-steel-400 uppercase tracking-wide whitespace-nowrap min-w-[90px]">Intervalo</th>
-                <th className="text-left px-4 py-3 text-xs font-semibold text-steel-400 uppercase tracking-wide whitespace-nowrap min-w-[110px]">Próx. venc.</th>
-                <th className="text-left px-4 py-3 text-xs font-semibold text-steel-400 uppercase tracking-wide whitespace-nowrap min-w-[90px]">Status</th>
-                <th className="text-right px-4 py-3 text-xs font-semibold text-steel-400 uppercase tracking-wide whitespace-nowrap min-w-[120px]">Ações</th>
+                <th className="text-left px-3 lg:px-4 py-3 text-xs font-semibold text-steel-400 uppercase">Ativo</th>
+                <th className="text-left px-3 lg:px-4 py-3 text-xs font-semibold text-steel-400 uppercase whitespace-nowrap">Intervalo</th>
+                <th className="text-left px-3 lg:px-4 py-3 text-xs font-semibold text-steel-400 uppercase whitespace-nowrap">Próx. venc.</th>
+                <th className="text-left px-3 lg:px-4 py-3 text-xs font-semibold text-steel-400 uppercase">Status</th>
+                <th className="table-actions-th px-3 lg:px-4 py-3 w-[140px]" />
               </tr>
             </thead>
             <tbody>
               {filtered.map((plan) => (
-                <tr key={plan.id} className={`table-row-hover align-top ${!plan.active ? 'opacity-50' : ''}`}>
-                  <td className="px-4 py-3">
-                    <p className="font-medium text-fog-100 truncate max-w-[200px]" title={plan.title}>{plan.title}</p>
+                <tr key={plan.id} className={`table-row-hover ${!plan.active ? 'opacity-50' : ''}`}>
+                  <td className="px-3 lg:px-4 py-3 min-w-0">
+                    <p className="font-medium text-fog-100 truncate" title={plan.title}>{plan.title}</p>
                     {!plan.active && <span className="text-[10px] text-steel-500 uppercase">Inativo</span>}
                   </td>
                   {!readOnly && (
-                    <td className="px-4 py-3">
-                      <span
-                        className="block text-steel-400 text-sm truncate max-w-[240px]"
-                        title={plan.clients?.razao_social ?? undefined}
-                      >
+                    <td className="px-3 lg:px-4 py-3 min-w-0">
+                      <span className="block text-steel-400 text-sm truncate" title={plan.clients?.razao_social ?? undefined}>
                         {plan.clients?.razao_social ?? '—'}
                       </span>
                     </td>
                   )}
-                  <td className="px-4 py-3">
+                  <td className="px-3 lg:px-4 py-3 min-w-0">
                     <span className="text-[10px] uppercase text-steel-500 block tracking-wide">
                       {PREVENTIVE_ASSET_LABELS[plan.asset_type]}
                     </span>
-                    <span className="block text-sm text-fog-200 truncate max-w-[260px]" title={plan.assetLabel}>
+                    <span className="block text-sm text-fog-200 truncate" title={plan.assetLabel}>
                       {plan.assetLabel}
                     </span>
                   </td>
-                  <td className="px-4 py-3 text-sm text-steel-400 whitespace-nowrap">
+                  <td className="px-3 lg:px-4 py-3 text-sm text-steel-400 whitespace-nowrap">
                     {plan.interval_value.toLocaleString('pt-BR')}
                     {' '}
                     {plan.interval_type === 'km' ? 'km' : plan.interval_type === 'horas' ? 'h' : 'dias'}
                   </td>
-                  <td className="px-4 py-3 text-sm font-mono text-fog-200 whitespace-nowrap">
+                  <td className="px-3 lg:px-4 py-3 text-sm font-mono text-fog-200 whitespace-nowrap">
                     {formatDueSummary(plan)}
                   </td>
-                  <td className="px-4 py-3 whitespace-nowrap">
+                  <td className="px-3 lg:px-4 py-3 whitespace-nowrap">
                     <span className={`badge ${urgencyBadgeClass(plan.urgency)}`}>
                       {urgencyLabel(plan.urgency)}
                     </span>
                   </td>
-                  <td className="px-4 py-3">
+                  <td className="table-actions-td px-3 lg:px-4 py-3">
                     <div className="flex items-center justify-end gap-1 flex-nowrap">
                       {(plan.asset_type === 'veiculo' || plan.asset_type === 'embarcacao') && plan.active && (
                         <button

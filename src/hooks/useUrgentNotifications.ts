@@ -13,8 +13,7 @@ export function useUrgentNotifications() {
 
   const refresh = useCallback(async () => {
     const all = await fetchNotifications(50);
-    const urgent = all.filter(isUrgentNotification);
-    const cleaned = await resolveStaleOsAbertaNotifications(urgent);
+    const cleaned = await resolveStaleOsAbertaNotifications(all);
     setItems(cleaned.filter(isUrgentNotification));
     setLoading(false);
   }, []);

@@ -107,6 +107,23 @@ export function isUrgentNotification(n: AppNotification): boolean {
   return !n.read_at && getNotificationPriority(n) !== 'normal';
 }
 
+/**
+ * Pendências de ação: clicou no sininho só navega.
+ * Só somem quando a pendência é resolvida (proposta enviada, OS tratada, etc.).
+ */
+export const ACTION_REQUIRED_NOTIFICATION_TYPES = new Set<string>([
+  'os_encaminhada',
+  'os_aberta',
+  'orcamento_enviado',
+  'orcamento_reprovado',
+  'preventiva_vencendo',
+  'contrato_alerta',
+]);
+
+export function isActionRequiredNotification(n: Pick<AppNotification, 'type'>): boolean {
+  return ACTION_REQUIRED_NOTIFICATION_TYPES.has(n.type);
+}
+
 export function dispatchNotificationsUpdated() {
   window.dispatchEvent(new Event('notifications-updated'));
 }
@@ -190,10 +207,21 @@ export async function markNotificationRead(id: string) {
 }
 
 export async function markAllNotificationsRead() {
+  const { data } = await supabase
+    .from('notifications')
+    .select('id, type')
+    .is('read_at', null);
+
+  const ids = (data ?? [])
+    .filter((n) => !ACTION_REQUIRED_NOTIFICATION_TYPES.has(n.type))
+    .map((n) => n.id as string);
+
+  if (ids.length === 0) return;
+
   await supabase
     .from('notifications')
     .update({ read_at: new Date().toISOString() })
-    .is('read_at', null);
+    .in('id', ids);
   dispatchNotificationsUpdated();
 }
 
@@ -234,18 +262,19 @@ export async function resolveNotificationsForServiceOrder(
 }
 
 /**
- * Remove alertas urgentes obsoletos (gestor, cliente e credenciado)
- * quando a OS já saiu do status que exigia aquela ação.
+ * Sincroniza alertas de OS:
+ * - marca como lidos os que já não exigem ação (status avançou);
+ * - reabre os de ação ainda pendentes que tinham sido marcados só por clique.
  */
 export async function resolveStaleOsAbertaNotifications(
   notifications: AppNotification[],
 ): Promise<AppNotification[]> {
-  const candidates = notifications.filter(
-    (n) => !n.read_at && n.type in URGENT_STILL_RELEVANT && typeof n.metadata?.service_order_id === 'string',
+  const tracked = notifications.filter(
+    (n) => n.type in URGENT_STILL_RELEVANT && typeof n.metadata?.service_order_id === 'string',
   );
-  if (candidates.length === 0) return notifications;
+  if (tracked.length === 0) return notifications;
 
-  const osIds = [...new Set(candidates.map((n) => String(n.metadata!.service_order_id)))];
+  const osIds = [...new Set(tracked.map((n) => String(n.metadata!.service_order_id)))];
   const { data: orders } = await supabase
     .from('service_orders')
     .select('id, status')
@@ -253,25 +282,38 @@ export async function resolveStaleOsAbertaNotifications(
 
   const statusById = new Map((orders ?? []).map((o) => [o.id as string, o.status as string]));
 
-  const staleIds = candidates
-    .filter((n) => {
-      const osId = String(n.metadata!.service_order_id);
-      const status = statusById.get(osId);
-      if (!status) return true;
-      return !URGENT_STILL_RELEVANT[n.type].includes(status);
-    })
-    .map((n) => n.id);
+  const stillRelevant = (n: AppNotification) => {
+    const status = statusById.get(String(n.metadata!.service_order_id));
+    if (!status) return false;
+    return URGENT_STILL_RELEVANT[n.type].includes(status);
+  };
 
-  if (staleIds.length === 0) return notifications;
+  const staleIds = tracked.filter((n) => !n.read_at && !stillRelevant(n)).map((n) => n.id);
+  const reopenIds = tracked.filter((n) => n.read_at && stillRelevant(n)).map((n) => n.id);
 
-  await supabase
-    .from('notifications')
-    .update({ read_at: new Date().toISOString() })
-    .in('id', staleIds);
+  if (staleIds.length > 0) {
+    await supabase
+      .from('notifications')
+      .update({ read_at: new Date().toISOString() })
+      .in('id', staleIds);
+  }
+  if (reopenIds.length > 0) {
+    await supabase
+      .from('notifications')
+      .update({ read_at: null })
+      .in('id', reopenIds);
+  }
+  if (staleIds.length === 0 && reopenIds.length === 0) return notifications;
 
   dispatchNotificationsUpdated();
   const staleSet = new Set(staleIds);
-  return notifications.filter((n) => !staleSet.has(n.id));
+  const reopenSet = new Set(reopenIds);
+  const now = new Date().toISOString();
+  return notifications.map((n) => {
+    if (staleSet.has(n.id)) return { ...n, read_at: now };
+    if (reopenSet.has(n.id)) return { ...n, read_at: undefined };
+    return n;
+  });
 }
 
 export async function countUnreadNotifications(): Promise<number> {

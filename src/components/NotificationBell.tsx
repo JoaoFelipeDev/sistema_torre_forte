@@ -3,9 +3,9 @@ import { Bell, CheckCheck } from 'lucide-react';
 import {
   AppNotification,
   countUnreadNotifications,
-  dispatchNotificationsUpdated,
   fetchNotifications,
   getNotificationPriority,
+  isActionRequiredNotification,
   markAllNotificationsRead,
   markNotificationRead,
   navigateToNotification,
@@ -56,13 +56,17 @@ export default function NotificationBell({ onNavigate }: NotificationBellProps) 
     const [list, count] = await Promise.all([fetchNotifications(), countUnreadNotifications()]);
     setItems(list);
     setUnread(count);
-    dispatchNotificationsUpdated();
   }
 
   useEffect(() => {
-    load();
-    const interval = setInterval(load, 30000);
-    return () => clearInterval(interval);
+    void load();
+    const interval = setInterval(() => void load(), 30000);
+    const onUpdate = () => void load();
+    window.addEventListener('notifications-updated', onUpdate);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('notifications-updated', onUpdate);
+    };
   }, []);
 
   useEffect(() => {
@@ -74,7 +78,7 @@ export default function NotificationBell({ onNavigate }: NotificationBellProps) 
   }, [open]);
 
   async function handleClick(n: AppNotification) {
-    if (!n.read_at) {
+    if (!n.read_at && !isActionRequiredNotification(n)) {
       await markNotificationRead(n.id);
       setUnread((u) => Math.max(0, u - 1));
       setItems((prev) => prev.map((i) => (i.id === n.id ? { ...i, read_at: new Date().toISOString() } : i)));
@@ -87,8 +91,13 @@ export default function NotificationBell({ onNavigate }: NotificationBellProps) 
 
   async function handleMarkAll() {
     await markAllNotificationsRead();
-    setUnread(0);
-    setItems((prev) => prev.map((i) => ({ ...i, read_at: i.read_at ?? new Date().toISOString() })));
+    setItems((prev) => {
+      const next = prev.map((i) => (
+        isActionRequiredNotification(i) ? i : { ...i, read_at: i.read_at ?? new Date().toISOString() }
+      ));
+      setUnread(next.filter((i) => !i.read_at).length);
+      return next;
+    });
   }
 
   return (
@@ -111,7 +120,7 @@ export default function NotificationBell({ onNavigate }: NotificationBellProps) 
         <div className="absolute right-0 top-full mt-2 w-80 sm:w-96 bg-paper border border-accent-gray rounded-xl shadow-panel z-50 overflow-hidden">
           <div className="flex items-center justify-between px-4 py-3 border-b border-accent-gray bg-canvas">
             <p className="text-sm font-display font-semibold text-fog-100">Notificações</p>
-            {unread > 0 && (
+            {items.some((i) => !i.read_at && !isActionRequiredNotification(i)) && (
               <button type="button" onClick={handleMarkAll} className="text-xs text-brass-500 hover:text-brass-400 flex items-center gap-1">
                 <CheckCheck size={14} /> Marcar todas
               </button>
