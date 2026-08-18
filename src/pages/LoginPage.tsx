@@ -24,7 +24,7 @@ const LOGIN_ROLES: {
 }[] = [
   {
     role: 'cliente',
-    title: 'Cliente',
+    title: 'Empresa Cliente',
     description: 'Empresas e frota sob contrato',
     icon: Building2,
     tileClass: 'bg-brass-500',
@@ -35,7 +35,7 @@ const LOGIN_ROLES: {
   },
   {
     role: 'credenciado',
-    title: 'Credenciado',
+    title: 'Oficina Credenciado',
     description: 'Oficinas e rede de serviços',
     icon: Store,
     tileClass: 'bg-accent-orange',
