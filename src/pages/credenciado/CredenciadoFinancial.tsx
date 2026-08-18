@@ -1,19 +1,36 @@
 import { useEffect, useMemo, useState } from 'react';
-import { CheckCircle, Clock, DollarSign, FileText, TrendingUp, Wrench } from 'lucide-react';
+import { CheckCircle, Clock, DollarSign, Download, FileText, TrendingUp, Wrench } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../contexts/AuthContext';
-import { ServiceOrder } from '../../types';
+import { Credenciado, ServiceOrder } from '../../types';
 import { OS_STATUS_COLORS, OS_STATUS_LABELS, formatCurrency, formatDate } from '../../lib/utils';
+import ExportModal from '../../components/ExportModal';
+import type { ExportColumn, ExportSummaryItem } from '../../lib/export';
+import {
+  cadastroForMonths,
+  computePaymentDueDate,
+  monthKeyFromDate,
+  osLineFinance,
+  statementForOrders,
+} from '../../lib/credenciado-finance';
 
 type OsFinancial = ServiceOrder & {
   clients?: { razao_social: string };
 };
 
+function currentYearMonth() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+}
+
 export default function CredenciadoFinancial() {
   const { profile } = useAuth();
   const [orders, setOrders] = useState<OsFinancial[]>([]);
+  const [cred, setCred] = useState<Credenciado | null>(null);
   const [nfOsIds, setNfOsIds] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
+  const [exportOpen, setExportOpen] = useState(false);
+  const [period, setPeriod] = useState<string>('all');
 
   useEffect(() => {
     if (!profile) return;
@@ -27,15 +44,19 @@ export default function CredenciadoFinancial() {
   async function loadData() {
     setLoading(true);
     const credId = profile!.credenciado_id!;
-    const { data } = await supabase
-      .from('service_orders')
-      .select('*, clients(razao_social)')
-      .eq('credenciado_id', credId)
-      .in('status', ['em_execucao', 'finalizada', 'faturada', 'paga'])
-      .order('updated_at', { ascending: false });
+    const [{ data: osData }, { data: credData }] = await Promise.all([
+      supabase
+        .from('service_orders')
+        .select('*, clients(razao_social)')
+        .eq('credenciado_id', credId)
+        .in('status', ['em_execucao', 'finalizada', 'faturada', 'paga'])
+        .order('updated_at', { ascending: false }),
+      supabase.from('credenciados').select('*').eq('id', credId).maybeSingle(),
+    ]);
 
-    const list = (data ?? []) as OsFinancial[];
+    const list = (osData ?? []) as OsFinancial[];
     setOrders(list);
+    setCred((credData as Credenciado | null) ?? null);
 
     const ids = list.map((o) => o.id);
     if (ids.length > 0) {
@@ -51,30 +72,64 @@ export default function CredenciadoFinancial() {
     setLoading(false);
   }
 
+  const feePct = cred?.torre_fee_percent ?? 0;
+  const cadastroFee = cred?.cadastro_fee ?? 0;
+  const paymentDays = cred?.payment_days_after_close ?? 45;
+
+  const periodOptions = useMemo(() => {
+    const months = new Set<string>([currentYearMonth()]);
+    for (const o of orders) {
+      const key = monthKeyFromDate(o.invoiced_at ?? o.invoice_submitted_at ?? o.created_at);
+      if (key) months.add(key);
+    }
+    return Array.from(months).sort().reverse();
+  }, [orders]);
+
+  const periodOrders = useMemo(() => {
+    if (period === 'all') return orders;
+    return orders.filter((o) => {
+      const key = monthKeyFromDate(o.invoiced_at ?? o.invoice_submitted_at ?? o.created_at);
+      return key === period;
+    });
+  }, [orders, period]);
+
   const stats = useMemo(() => {
-    const aReceber = orders.filter((o) => o.status === 'faturada');
-    const pagos = orders.filter((o) => o.status === 'paga');
-    const aFaturar = orders.filter((o) =>
+    const aReceber = periodOrders.filter((o) => o.status === 'faturada');
+    const pagos = periodOrders.filter((o) => o.status === 'paga');
+    const aFaturar = periodOrders.filter((o) =>
       o.status === 'em_execucao' || (o.status === 'finalizada' && !o.invoice_submitted_at)
     );
-    const totalAReceber = aReceber.reduce((s, o) => s + (o.approved_value ?? 0), 0);
-    const totalPago = pagos.reduce((s, o) => s + (o.approved_value ?? 0), 0);
-    const totalFaturado = totalAReceber + totalPago;
+    const billed = [...aReceber, ...pagos];
+    const statement = statementForOrders(billed, { torre_fee_percent: feePct, cadastro_fee: cadastroFee });
+    const aReceberStmt = statementForOrders(aReceber, { torre_fee_percent: feePct, cadastro_fee: 0 });
+    const pagosStmt = statementForOrders(pagos, { torre_fee_percent: feePct, cadastro_fee: 0 });
     return {
       aReceber,
       pagos,
       aFaturar,
-      totalAReceber,
-      totalPago,
-      totalFaturado,
+      aReceberNet: aReceberStmt.net,
+      pagosNet: pagosStmt.net,
+      statement,
       aFaturarCount: aFaturar.length,
     };
-  }, [orders]);
+  }, [periodOrders, feePct, cadastroFee]);
 
   const tableRows = useMemo(
-    () => orders.filter((o) => ['faturada', 'paga', 'em_execucao', 'finalizada'].includes(o.status)),
-    [orders],
+    () => periodOrders.filter((o) => ['faturada', 'paga', 'em_execucao', 'finalizada'].includes(o.status)),
+    [periodOrders],
   );
+
+  const cadastroMonths = useMemo(
+    () => cadastroForMonths(periodOrders, cadastroFee),
+    [periodOrders, cadastroFee],
+  );
+
+  function dueDateFor(os: OsFinancial): string | null {
+    if (os.payment_due_date) return os.payment_due_date;
+    const from = os.invoiced_at ?? os.invoice_submitted_at;
+    const computed = computePaymentDueDate(from, paymentDays);
+    return computed ? computed.toISOString().slice(0, 10) : null;
+  }
 
   function financialLabel(os: OsFinancial): { label: string; className: string } {
     if (os.status === 'paga') return { label: 'Pago', className: 'bg-signal-green-600/10 text-signal-green-600' };
@@ -84,6 +139,42 @@ export default function CredenciadoFinancial() {
     }
     return { label: OS_STATUS_LABELS[os.status] ?? os.status, className: OS_STATUS_COLORS[os.status] ?? '' };
   }
+
+  const exportColumns: ExportColumn[] = [
+    { key: 'os', label: 'OS' },
+    { key: 'cliente', label: 'Cliente' },
+    { key: 'servico', label: 'Serviço' },
+    { key: 'status', label: 'Status' },
+    { key: 'nf', label: 'NF' },
+    { key: 'previsao', label: 'Previsão pgto' },
+    { key: 'bruto', label: 'Bruto', currency: true },
+    { key: 'taxa_pct', label: 'Taxa %', numeric: true },
+    { key: 'taxa', label: 'Taxa Torre', currency: true },
+    { key: 'liquido', label: 'Líquido OS', currency: true },
+  ];
+
+  const exportRows = tableRows.map((o) => {
+    const line = osLineFinance(o.approved_value ?? 0, feePct);
+    return {
+      os: o.os_number,
+      cliente: o.clients?.razao_social ?? '—',
+      servico: o.title,
+      status: financialLabel(o).label,
+      nf: o.invoice_number ?? (nfOsIds.has(o.id) ? 'Anexada' : '—'),
+      previsao: dueDateFor(o) ? formatDate(dueDateFor(o)) : '—',
+      bruto: line.gross,
+      taxa_pct: feePct,
+      taxa: line.fee,
+      liquido: line.net,
+    };
+  });
+
+  const exportSummary: ExportSummaryItem[] = [
+    { label: 'Bruto', value: formatCurrency(stats.statement.gross) },
+    { label: `Taxa Torre (${feePct.toLocaleString('pt-BR')}%)`, value: formatCurrency(stats.statement.fee) },
+    { label: 'Cadastro', value: formatCurrency(stats.statement.cadastro) },
+    { label: 'Líquido', value: formatCurrency(stats.statement.net) },
+  ];
 
   if (!profile?.credenciado_id) {
     return (
@@ -95,37 +186,51 @@ export default function CredenciadoFinancial() {
 
   return (
     <div className="p-6 space-y-6">
-      <div className="flex items-center gap-3">
-        <div className="w-10 h-10 bg-emerald-500/15 rounded-xl flex items-center justify-center">
-          <DollarSign size={20} className="text-emerald-400" />
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 bg-emerald-500/15 rounded-xl flex items-center justify-center">
+            <DollarSign size={20} className="text-emerald-400" />
+          </div>
+          <div>
+            <h1 className="text-2xl font-bold text-fog-100">Extrato financeiro</h1>
+            <p className="text-steel-400 text-sm mt-0.5">
+              Bruto da OS, taxa da Torre e líquido. Fechamento no último dia do mês + {paymentDays} dias.
+            </p>
+          </div>
         </div>
-        <div>
-          <h1 className="text-2xl font-bold text-fog-100">Financeiro</h1>
-          <p className="text-steel-400 text-sm mt-0.5">
-            Valores das OS concluídas com nota fiscal
-          </p>
+        <div className="flex items-center gap-2">
+          <select value={period} onChange={(e) => setPeriod(e.target.value)} className="form-select w-auto">
+            <option value="all">Todos os períodos</option>
+            {periodOptions.map((m) => {
+              const [y, mo] = m.split('-');
+              return <option key={m} value={m}>{`${mo}/${y}`}</option>;
+            })}
+          </select>
+          <button type="button" onClick={() => setExportOpen(true)} className="btn-secondary gap-2">
+            <Download size={16} /> Exportar
+          </button>
         </div>
       </div>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {[
           {
-            label: 'A receber',
-            value: formatCurrency(stats.totalAReceber),
+            label: 'A receber (líquido)',
+            value: formatCurrency(stats.aReceberNet),
             color: 'text-amber-300',
             bg: 'bg-amber-500/10',
             icon: <Clock size={18} className="text-amber-400" />,
           },
           {
-            label: 'Pago',
-            value: formatCurrency(stats.totalPago),
+            label: 'Pago (líquido)',
+            value: formatCurrency(stats.pagosNet),
             color: 'text-emerald-400',
             bg: 'bg-emerald-500/15',
             icon: <CheckCircle size={18} className="text-emerald-400" />,
           },
           {
-            label: 'Total faturado',
-            value: formatCurrency(stats.totalFaturado),
+            label: 'Bruto do período',
+            value: formatCurrency(stats.statement.gross),
             color: 'text-cyan-300',
             bg: 'bg-chart-5/10',
             icon: <TrendingUp size={18} className="text-brass-500" />,
@@ -148,10 +253,34 @@ export default function CredenciadoFinancial() {
         ))}
       </div>
 
+      <div className="card p-4 grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
+        <div>
+          <p className="text-xs text-steel-400">Taxa Torre</p>
+          <p className="font-semibold text-fog-100">{feePct.toLocaleString('pt-BR')}% · {formatCurrency(stats.statement.fee)}</p>
+        </div>
+        <div>
+          <p className="text-xs text-steel-400">Manutenção de cadastro</p>
+          <p className="font-semibold text-fog-100">{formatCurrency(stats.statement.cadastro)}</p>
+          <p className="text-[11px] text-steel-500 mt-0.5">
+            {cadastroMonths.months.length > 0
+              ? `${cadastroMonths.months.length} mês(es) com movimento × ${formatCurrency(cadastroFee)}`
+              : 'Só incide no mês com NF'}
+          </p>
+        </div>
+        <div>
+          <p className="text-xs text-steel-400">Líquido do período</p>
+          <p className="font-bold text-emerald-400">{formatCurrency(stats.statement.net)}</p>
+        </div>
+        <div>
+          <p className="text-xs text-steel-400">Prazo após fechamento</p>
+          <p className="font-semibold text-fog-100">{paymentDays} dias corridos</p>
+        </div>
+      </div>
+
       <div className="card overflow-hidden">
         <div className="px-5 py-4 border-b border-steel-600/20 flex items-center justify-between">
-          <h3 className="text-sm font-semibold text-fog-200">Ordens de serviço</h3>
-          <span className="text-xs text-steel-500">{tableRows.length} total</span>
+          <h3 className="text-sm font-semibold text-fog-200">Movimentação</h3>
+          <span className="text-xs text-steel-500">{tableRows.length} OS</span>
         </div>
         {loading ? (
           <div className="flex items-center justify-center py-12">
@@ -165,37 +294,34 @@ export default function CredenciadoFinancial() {
                   <th className="text-left px-5 py-3 text-xs font-semibold text-steel-400 uppercase">OS</th>
                   <th className="text-left px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Cliente</th>
                   <th className="text-left px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Serviço</th>
-                  <th className="text-left px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Status OS</th>
                   <th className="text-left px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Financeiro</th>
                   <th className="text-left px-5 py-3 text-xs font-semibold text-steel-400 uppercase">NF</th>
                   <th className="text-left px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Previsão pgto</th>
-                  <th className="text-right px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Valor</th>
+                  <th className="text-right px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Bruto</th>
+                  <th className="text-right px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Taxa</th>
+                  <th className="text-right px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Líquido</th>
                 </tr>
               </thead>
               <tbody>
                 {tableRows.length === 0 ? (
                   <tr>
-                    <td colSpan={8} className="px-5 py-10 text-center text-steel-500">
-                      Nenhuma OS em execução ou faturada ainda. Finalize o serviço e envie a NF em Solicitações.
+                    <td colSpan={9} className="px-5 py-10 text-center text-steel-500">
+                      Nenhuma OS em execução ou faturada neste período. Finalize o serviço e envie a NF em Solicitações.
                     </td>
                   </tr>
                 ) : (
                   tableRows.map((o) => {
                     const fin = financialLabel(o);
-                    const due = o.payment_due_date;
+                    const due = dueDateFor(o);
                     const overdue = Boolean(
                       due && o.status === 'faturada' && new Date(due + 'T12:00:00') < new Date(new Date().toDateString())
                     );
+                    const line = osLineFinance(o.approved_value ?? 0, feePct);
                     return (
                       <tr key={o.id} className="table-row-hover">
                         <td className="px-5 py-3 font-mono text-xs text-cyan-300 font-semibold">{o.os_number}</td>
                         <td className="px-5 py-3 text-fog-200">{o.clients?.razao_social ?? '—'}</td>
                         <td className="px-5 py-3 text-fog-200 max-w-xs truncate">{o.title}</td>
-                        <td className="px-5 py-3">
-                          <span className={`badge ${OS_STATUS_COLORS[o.status] ?? 'bg-navy-800 text-steel-400'}`}>
-                            {OS_STATUS_LABELS[o.status]}
-                          </span>
-                        </td>
                         <td className="px-5 py-3">
                           <span className={`badge ${fin.className}`}>{fin.label}</span>
                         </td>
@@ -220,8 +346,14 @@ export default function CredenciadoFinancial() {
                             </>
                           ) : '—'}
                         </td>
+                        <td className="px-5 py-3 text-right text-fog-100">
+                          {line.gross > 0 ? formatCurrency(line.gross) : '—'}
+                        </td>
+                        <td className="px-5 py-3 text-right text-steel-400">
+                          {line.gross > 0 ? formatCurrency(line.fee) : '—'}
+                        </td>
                         <td className="px-5 py-3 text-right font-bold text-fog-100">
-                          {o.approved_value > 0 ? formatCurrency(o.approved_value) : '—'}
+                          {line.gross > 0 ? formatCurrency(line.net) : '—'}
                         </td>
                       </tr>
                     );
@@ -232,6 +364,21 @@ export default function CredenciadoFinancial() {
           </div>
         )}
       </div>
+
+      <ExportModal
+        open={exportOpen}
+        onClose={() => setExportOpen(false)}
+        title="Extrato financeiro da oficina"
+        subtitle="Torre Forte — bruto, taxa e líquido"
+        columns={exportColumns}
+        rows={exportRows}
+        filters={{
+          Período: period === 'all' ? 'Todos' : period,
+          'Taxa Torre': `${feePct}%`,
+        }}
+        summary={exportSummary}
+        filename="extrato-financeiro-oficina"
+      />
     </div>
   );
 }

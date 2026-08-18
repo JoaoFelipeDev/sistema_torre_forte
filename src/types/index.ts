@@ -79,8 +79,12 @@ export interface Contract {
   block_overdraft?: boolean;
   /** Prazo de recebimento do contrato (dias), ex.: 20 Marinha */
   payment_term_days?: number;
-  /** Margem extra (dias) para pagar o credenciado após o prazo do contrato (padrão 25) */
+  /** @deprecated Pagamento da oficina usa payment_days_after_close no credenciado */
   credenciado_payment_buffer_days?: number;
+  /** Desconto da licitação (%). Oficina não edita. */
+  contractual_discount_percent?: number;
+  /** Destinatário retém impostos federais na NF */
+  tax_withholding?: boolean;
   cost_center?: string;
   status: ContractStatus;
   notes?: string;
@@ -188,6 +192,11 @@ export interface Credenciado {
   bank_agency?: string;
   bank_account?: string;
   bank_account_type?: string;
+  torre_fee_percent?: number;
+  payment_days_after_close?: 15 | 30 | 45 | 60;
+  cadastro_fee?: number;
+  agreement_accepted_at?: string | null;
+  agreement_accepted_by?: string | null;
 }
 
 export interface Vehicle {
@@ -326,7 +335,14 @@ export interface Aircraft {
 
 export type OsAttachmentCategory = 'diagnostico' | 'execucao' | 'finalizacao' | 'nota_fiscal' | 'outro';
 
-export type CredenciadoDocCategory = 'contrato_social' | 'cnpj' | 'alvara' | 'certificado' | 'outro';
+export type CredenciadoDocCategory =
+  | 'contrato_social'
+  | 'cnpj'
+  | 'alvara'
+  | 'certificado'
+  | 'contrato'
+  | 'termo_adesao'
+  | 'outro';
 
 export type ClientDocCategory = 'contrato' | 'cnpj' | 'procuracao' | 'certificado' | 'outro';
 
@@ -411,7 +427,7 @@ export interface ServiceOrder {
   invoice_number?: string | null;
   invoice_submitted_at?: string | null;
   invoice_submitted_by?: string | null;
-  /** Previsão de pagamento ao credenciado (contrato + buffer) */
+  /** Previsão de pagamento à oficina (fechamento do mês + prazo do credenciado) */
   payment_due_date?: string | null;
   notes?: string;
   created_at: string;
@@ -442,6 +458,10 @@ export interface Budget {
   submitted_at: string;
   reviewed_at?: string;
   notes?: string;
+  delivery_days?: number | null;
+  valid_until?: string | null;
+  start_forecast?: string | null;
+  contractual_discount_percent?: number;
   created_at: string;
   credenciados?: Credenciado;
   service_orders?: ServiceOrder;
@@ -475,6 +495,15 @@ export interface BudgetItem {
   quantity: number;
   unit_price: number;
   total_price: number;
+  sku?: string | null;
+  brand?: string | null;
+  category?: string | null;
+  origin?: string | null;
+  discount_percent?: number;
+  labor_minutes?: number | null;
+  hourly_rate?: number | null;
+  warranty_months?: number | null;
+  warranty_km?: number | null;
   created_at: string;
 }
 

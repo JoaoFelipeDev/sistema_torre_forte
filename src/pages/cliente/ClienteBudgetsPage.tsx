@@ -11,6 +11,7 @@ import { notifyClienteEscolheuProposta } from '../../lib/os-workflow';
 import { printOsFormalDocumentById } from '../../lib/os-formal-document';
 import { toast } from '../../lib/toast';
 import { consumeOpenBudgetOsId, OPEN_TARGET_EVENT } from '../../contexts/NavigationContext';
+import { budgetNetTotal } from '../../lib/credenciado-finance';
 
 type BudgetWithRels = Budget & {
   credenciados?: Credenciado;
@@ -96,7 +97,7 @@ export default function ClienteBudgetsPage() {
     }
     return Array.from(map.values()).map((g) => ({
       ...g,
-      budgets: [...g.budgets].sort((a, b) => a.total_value - b.total_value),
+      budgets: [...g.budgets].sort((a, b) => budgetNetTotal(a) - budgetNetTotal(b)),
     }));
   }, [budgets]);
 
@@ -143,7 +144,7 @@ export default function ClienteBudgetsPage() {
         client_id: selectedBudget.service_orders?.client_id ?? profile!.client_id!,
         credenciado_id: selectedBudget.credenciado_id,
       },
-      formatCurrency(selectedBudget.total_value),
+      formatCurrency(result.amount),
       selectedBudget.credenciados?.razao_social
     );
 
@@ -239,7 +240,7 @@ export default function ClienteBudgetsPage() {
             ) : (
               pendingGroups.map((group) => {
                 const isOpen = expandedOs === group.osId;
-                const lowest = group.budgets[0]?.total_value ?? 0;
+                const lowest = group.budgets[0] ? budgetNetTotal(group.budgets[0]) : 0;
                 return (
                   <div key={group.osId} className="card overflow-hidden">
                     <button
@@ -275,7 +276,7 @@ export default function ClienteBudgetsPage() {
                                   {idx === 0 && group.budgets.length > 1 && <Award size={14} className="inline text-emerald-400 mr-1" />}
                                   {b.credenciados?.razao_social}
                                 </td>
-                                <td className="py-3 text-right font-bold">{formatCurrency(b.total_value)}</td>
+                                <td className="py-3 text-right font-bold">{formatCurrency(budgetNetTotal(b))}</td>
                                 <td className="py-3 text-xs text-steel-400">{formatDate(b.submitted_at)}</td>
                                 <td className="py-3 text-right whitespace-nowrap">
                                   <button type="button" onClick={() => openDetail(b)} className="text-xs px-2 py-1 border rounded mr-2">Ver</button>
@@ -304,7 +305,7 @@ export default function ClienteBudgetsPage() {
                         <td className="px-5 py-3 font-mono text-cyan-300">{b.service_orders?.os_number}</td>
                         <td className="px-5 py-3">{b.credenciados?.razao_social}</td>
                         <td className="px-5 py-3"><span className={`badge ${BUDGET_STATUS_COLORS[b.status]}`}>{BUDGET_STATUS_LABELS[b.status]}</span></td>
-                        <td className="px-5 py-3 text-right font-semibold">{formatCurrency(b.total_value)}</td>
+                        <td className="px-5 py-3 text-right font-semibold">{formatCurrency(budgetNetTotal(b))}</td>
                         <td className="px-5 py-3"><button type="button" onClick={() => openDetail(b)} className="text-xs border px-2 py-1 rounded">Ver</button></td>
                       </tr>
                     ))}
@@ -333,6 +334,13 @@ export default function ClienteBudgetsPage() {
                 </tbody>
               </table>
             )}
+            {(selectedBudget.contractual_discount_percent ?? 0) > 0 && (
+              <p className="text-xs text-steel-400">
+                Desconto contratual {Number(selectedBudget.contractual_discount_percent).toLocaleString('pt-BR')}% —
+                líquido {formatCurrency(budgetNetTotal(selectedBudget))}
+              </p>
+            )}
+            <p className="text-sm font-bold text-right">Total {formatCurrency(budgetNetTotal(selectedBudget))}</p>
             {selectedBudget.status === 'pendente' && (
               <div className="flex gap-3">
                 <button type="button" onClick={() => { setApprovalMode('reject'); setApprovalOpen(true); }} className="btn-danger flex-1 justify-center">

@@ -1,5 +1,6 @@
 import { supabase } from './supabase';
 import { formatCurrency } from './utils';
+import { contractualNet, lineItemNet, summarizeBudgetItems } from './credenciado-finance';
 
 export interface OsFormalDocumentItem {
   description: string;
@@ -30,6 +31,10 @@ export interface OsFormalDocumentData {
   contractNumber?: string;
   items: OsFormalDocumentItem[];
   total: number;
+  netTotal?: number;
+  contractualDiscountPercent?: number;
+  contractualDiscountAmount?: number;
+  taxWithholding?: boolean;
   budgetNotes?: string;
   paymentMethods?: string;
   pixKey?: string;
@@ -43,6 +48,8 @@ type BudgetRow = {
   id: string;
   status: string;
   notes?: string | null;
+  total_value?: number | null;
+  contractual_discount_percent?: number | null;
   credenciados?: {
     razao_social: string;
     cnpj?: string | null;
@@ -110,7 +117,7 @@ export async function loadOsFormalDocument(
     .select(`
       id, os_number, title, description, opened_at, approved_budget_id, asset_type,
       clients(razao_social, cnpj, email, phone, address, city, state, contact_name),
-      contracts(contract_number),
+      contracts(contract_number, contractual_discount_percent, tax_withholding),
       vehicles(plate, brand, model),
       vessels(name)
     `)
@@ -124,7 +131,7 @@ export async function loadOsFormalDocument(
   const { data: budgets, error: budgetError } = await supabase
     .from('budgets')
     .select(`
-      id, status, notes,
+      id, status, notes, total_value, contractual_discount_percent,
       credenciados(razao_social, cnpj, email, phone, address, city, state, contact_name,
         payment_methods, pix_key, bank_name, bank_agency, bank_account, bank_account_type)
     `)
@@ -134,7 +141,7 @@ export async function loadOsFormalDocument(
 
   if (budgetError) return { data: null, error: budgetError.message };
 
-  const list = (budgets ?? []) as BudgetRow[];
+  const list = (budgets ?? []) as unknown as BudgetRow[];
   let budget: BudgetRow | undefined;
   if (preferredBudgetId) budget = list.find((b) => b.id === preferredBudgetId);
   if (!budget && os.approved_budget_id) budget = list.find((b) => b.id === os.approved_budget_id);
@@ -155,7 +162,7 @@ export async function loadOsFormalDocument(
     return { data: null, error: 'A proposta não possui itens para impressão.' };
   }
 
-  const clientRaw = os.clients as {
+  const clientRaw = os.clients as unknown as {
     razao_social: string;
     cnpj?: string | null;
     email?: string | null;
@@ -182,11 +189,36 @@ export async function loadOsFormalDocument(
     unit: itemUnit(it.item_type),
     quantity: Number(it.quantity),
     unitPrice: Number(it.unit_price),
-    totalPrice: Number(it.total_price ?? Number(it.quantity) * Number(it.unit_price)),
+    totalPrice: lineItemNet({
+      item_type: it.item_type,
+      quantity: Number(it.quantity),
+      unit_price: Number(it.unit_price),
+      discount_percent: Number(it.discount_percent ?? 0),
+      labor_minutes: it.labor_minutes != null ? Number(it.labor_minutes) : null,
+      hourly_rate: it.hourly_rate != null ? Number(it.hourly_rate) : null,
+    }),
   }));
 
-  const total = docItems.reduce((s, i) => s + i.totalPrice, 0);
-  const contract = os.contracts as { contract_number?: string } | null;
+  const summary = summarizeBudgetItems(
+    items.map((it) => ({
+      item_type: it.item_type,
+      quantity: Number(it.quantity),
+      unit_price: Number(it.unit_price),
+      discount_percent: Number(it.discount_percent ?? 0),
+      labor_minutes: it.labor_minutes != null ? Number(it.labor_minutes) : null,
+      hourly_rate: it.hourly_rate != null ? Number(it.hourly_rate) : null,
+    })),
+    Number(budget.contractual_discount_percent ?? 0),
+  );
+
+  const contract = os.contracts as unknown as {
+    contract_number?: string;
+    contractual_discount_percent?: number;
+    tax_withholding?: boolean;
+  } | null;
+  const discountPct = Number(budget.contractual_discount_percent ?? contract?.contractual_discount_percent ?? 0);
+  const grossTotal = summary.subtotal;
+  const netTotal = contractualNet(grossTotal, discountPct);
 
   return {
     data: {
@@ -199,7 +231,11 @@ export async function loadOsFormalDocument(
       assetLabel,
       contractNumber: contract?.contract_number,
       items: docItems,
-      total,
+      total: grossTotal,
+      netTotal,
+      contractualDiscountPercent: discountPct,
+      contractualDiscountAmount: summary.contractualDiscount,
+      taxWithholding: contract?.tax_withholding === true,
       budgetNotes: budget.notes ?? undefined,
       paymentMethods: cred.payment_methods ?? 'Boleto, transferência bancária, dinheiro, cartão de crédito, cartão de débito ou PIX.',
       pixKey: cred.pix_key ?? cred.cnpj ?? undefined,
@@ -329,7 +365,14 @@ export function printOsFormalDocument(data: OsFormalDocumentData): { ok: true } 
       <thead><tr><th>Descrição</th><th>Unidade</th><th>Preço unitário</th><th>Qtd.</th><th>Preço</th></tr></thead>
       <tbody>${rowsHtml}</tbody>
     </table>
-    <div class="total-row">Total ${formatCurrency(data.total)}</div>
+    <div class="total-row">
+      ${data.contractualDiscountPercent && data.contractualDiscountPercent > 0
+        ? `<div>Subtotal ${formatCurrency(data.total)}</div>
+           <div>Desc. contratual (${data.contractualDiscountPercent.toLocaleString('pt-BR')}%) − ${formatCurrency(data.contractualDiscountAmount ?? 0)}</div>
+           <div>Total líquido ${formatCurrency(data.netTotal ?? data.total)}</div>`
+        : `Total ${formatCurrency(data.netTotal ?? data.total)}`}
+    </div>
+    ${data.taxWithholding ? '<p class="notes" style="color:#9a3412;"><strong>Atenção:</strong> o destinatário retém impostos federais (IR, PIS, COFINS, CSLL). Destaque as retenções na nota fiscal.</p>' : ''}
     <div class="section-title">Pagamento</div>
     <div class="payment-grid">
       <div class="payment-box"><h4>Meios de pagamento</h4><p>${esc(data.paymentMethods)}</p></div>

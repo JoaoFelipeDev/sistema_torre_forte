@@ -47,7 +47,8 @@ export default function ContractDetailModal({
     notes: '',
     block_overdraft: true,
     payment_term_days: '30',
-    credenciado_payment_buffer_days: '25',
+    contractual_discount_percent: '0',
+    tax_withholding: false,
   });
 
   useEffect(() => {
@@ -69,7 +70,8 @@ export default function ContractDetailModal({
       notes: contract.notes ?? '',
       block_overdraft: contract.block_overdraft !== false,
       payment_term_days: String(contract.payment_term_days ?? 30),
-      credenciado_payment_buffer_days: String(contract.credenciado_payment_buffer_days ?? 25),
+      contractual_discount_percent: String(contract.contractual_discount_percent ?? 0),
+      tax_withholding: contract.tax_withholding === true,
     });
   }, [contract]);
 
@@ -88,9 +90,9 @@ export default function ContractDetailModal({
     const value = parseFloat(form.total_value);
     if (isNaN(value) || value <= 0) { setError('Valor do contrato deve ser positivo.'); return; }
     const paymentTerm = parseInt(form.payment_term_days, 10);
-    const bufferDays = parseInt(form.credenciado_payment_buffer_days, 10);
+    const discountPct = parseFloat(form.contractual_discount_percent);
     if (isNaN(paymentTerm) || paymentTerm < 0) { setError('Prazo de recebimento (dias) inválido.'); return; }
-    if (isNaN(bufferDays) || bufferDays < 0) { setError('Margem para credenciado (dias) inválida.'); return; }
+    if (isNaN(discountPct) || discountPct < 0 || discountPct > 100) { setError('Desconto contratual deve estar entre 0 e 100%.'); return; }
 
     setSaving(true);
     setError('');
@@ -106,7 +108,8 @@ export default function ContractDetailModal({
       notes: form.notes,
       block_overdraft: form.block_overdraft,
       payment_term_days: paymentTerm,
-      credenciado_payment_buffer_days: bufferDays,
+      contractual_discount_percent: discountPct,
+      tax_withholding: form.tax_withholding,
       updated_at: new Date().toISOString(),
     };
 
@@ -260,20 +263,29 @@ export default function ContractDetailModal({
               <p className="text-[11px] text-steel-500 mt-1">Prazo do contrato (ex.: Marinha 20 dias).</p>
             </div>
             <div>
-              <label className="form-label">Margem credenciado (dias)</label>
+              <label className="form-label">Desconto da licitação (%)</label>
               <input
                 type="number"
                 min="0"
-                step="1"
-                value={form.credenciado_payment_buffer_days}
-                onChange={f('credenciado_payment_buffer_days')}
+                max="100"
+                step="0.01"
+                value={form.contractual_discount_percent}
+                onChange={f('contractual_discount_percent')}
                 className="form-input"
                 disabled={!canEdit}
               />
-              <p className="text-[11px] text-steel-500 mt-1">
-                Previsão de pgto ao credenciado = prazo + margem (
-                {Number(form.payment_term_days || 0) + Number(form.credenciado_payment_buffer_days || 0)} dias após faturar).
-              </p>
+              <p className="text-[11px] text-steel-500 mt-1">Aplicado na cotação; a oficina não altera.</p>
+            </div>
+            <div className="col-span-2">
+              <label className="flex items-center gap-2 text-sm text-fog-200">
+                <input
+                  type="checkbox"
+                  checked={form.tax_withholding}
+                  disabled={!canEdit}
+                  onChange={(e) => setForm((prev) => ({ ...prev, tax_withholding: e.target.checked }))}
+                />
+                Destinatário retém impostos federais (IR, PIS etc.)
+              </label>
             </div>
             <div className="col-span-2">
               <BlockOverdraftField

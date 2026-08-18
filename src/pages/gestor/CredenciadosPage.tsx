@@ -7,6 +7,7 @@ import CredenciadoAttachmentsPanel from '../../components/credenciados/Credencia
 import ExportModal from '../../components/ExportModal';
 import type { ExportColumn } from '../../lib/export';
 import { CREDENCIADO_TYPE_LABELS } from '../../lib/utils';
+import { PAYMENT_DAYS_OPTIONS } from '../../lib/credenciado-finance';
 import { useConfirm } from '../../components/ConfirmDialog';
 import { toast, getDeleteErrorMessage } from '../../lib/toast';
 import CnpjLookupField from '../../components/CnpjLookupField';
@@ -16,6 +17,7 @@ const EMPTY: Partial<Credenciado> = {
   razao_social: '', cnpj: '', type: 'oficina_mecanica', email: '', phone: '', address: '',
   city: '', state: '', contact_name: '', specialties: '', status: 'ativo', notes: '',
   payment_methods: '', pix_key: '', bank_name: '', bank_agency: '', bank_account: '', bank_account_type: '',
+  torre_fee_percent: 0, payment_days_after_close: 45, cadastro_fee: 0,
 };
 
 export default function CredenciadosPage() {
@@ -46,12 +48,23 @@ export default function CredenciadosPage() {
     if (!form.razao_social?.trim()) { setError('Razão social é obrigatória.'); return; }
     setSaving(true);
     setError('');
+    const fee = Math.min(35, Math.max(0, Number(form.torre_fee_percent) || 0));
+    const days = PAYMENT_DAYS_OPTIONS.includes(Number(form.payment_days_after_close) as 15)
+      ? Number(form.payment_days_after_close)
+      : 45;
+    const cadastro = Math.max(0, Number(form.cadastro_fee) || 0);
+    const payload = {
+      ...form,
+      torre_fee_percent: fee,
+      payment_days_after_close: days,
+      cadastro_fee: cadastro,
+    };
     if (editing) {
-      const { error: e } = await supabase.from('credenciados').update({ ...form, updated_at: new Date().toISOString() }).eq('id', editing.id);
+      const { error: e } = await supabase.from('credenciados').update({ ...payload, updated_at: new Date().toISOString() }).eq('id', editing.id);
       if (e) { setError('Erro ao atualizar credenciado.'); setSaving(false); return; }
       toast.success('Credenciado atualizado.');
     } else {
-      const { data, error: e } = await supabase.from('credenciados').insert(form).select('*').single();
+      const { data, error: e } = await supabase.from('credenciados').insert(payload).select('*').single();
       if (e) { setError('Erro ao criar credenciado.'); setSaving(false); return; }
       setEditing(data as Credenciado);
       setForm(data as Credenciado);
@@ -260,6 +273,47 @@ export default function CredenciadosPage() {
             <div className="col-span-2">
               <label className="form-label">Observações</label>
               <textarea value={form.notes ?? ''} onChange={f('notes')} className="form-input min-h-[70px] resize-none" />
+            </div>
+            <div className="col-span-2 border-t border-steel-600/20 pt-4 mt-1">
+              <p className="text-xs font-semibold text-steel-400 uppercase mb-3">Contrato da oficina — taxas e prazo</p>
+            </div>
+            <div>
+              <label className="form-label">Taxa Torre (%) *</label>
+              <input
+                type="number"
+                min={0}
+                max={35}
+                step="0.01"
+                value={form.torre_fee_percent ?? 0}
+                onChange={f('torre_fee_percent')}
+                className="form-input"
+              />
+              <p className="text-[11px] text-steel-500 mt-1">0 a 35% sobre o orçamento bruto aprovado.</p>
+            </div>
+            <div>
+              <label className="form-label">Prazo após fechamento</label>
+              <select
+                value={form.payment_days_after_close ?? 45}
+                onChange={f('payment_days_after_close')}
+                className="form-select"
+              >
+                {PAYMENT_DAYS_OPTIONS.map((d) => (
+                  <option key={d} value={d}>{d} dias corridos</option>
+                ))}
+              </select>
+              <p className="text-[11px] text-steel-500 mt-1">NF no mês fecha no dia 30; o prazo começa daí.</p>
+            </div>
+            <div className="col-span-2">
+              <label className="form-label">Taxa de manutenção de cadastro (R$)</label>
+              <input
+                type="number"
+                min={0}
+                step="0.01"
+                value={form.cadastro_fee ?? 0}
+                onChange={f('cadastro_fee')}
+                className="form-input"
+              />
+              <p className="text-[11px] text-steel-500 mt-1">Descontada no extrato do mês em que houver movimento. Texto jurídico: pendente.</p>
             </div>
             <div className="col-span-2 border-t border-steel-600/20 pt-4 mt-1">
               <p className="text-xs font-semibold text-steel-400 uppercase mb-3">Pagamento — documento formal da OS</p>

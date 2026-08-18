@@ -15,6 +15,8 @@ const CATEGORY_LABELS: Record<CredenciadoDocCategory, string> = {
   cnpj: 'CNPJ / Cartão CNPJ',
   alvara: 'Alvará / Licença',
   certificado: 'Certificado',
+  contrato: 'Contrato da oficina',
+  termo_adesao: 'Termo de adesão',
   outro: 'Outro',
 };
 
@@ -22,6 +24,7 @@ interface CredenciadoAttachmentsPanelProps {
   credenciadoId: string;
   canUpload?: boolean;
   canDelete?: boolean;
+  categories?: CredenciadoDocCategory[];
 }
 
 function isPreviewableImage(mime: string) {
@@ -32,11 +35,16 @@ export default function CredenciadoAttachmentsPanel({
   credenciadoId,
   canUpload = false,
   canDelete = false,
+  categories,
 }: CredenciadoAttachmentsPanelProps) {
   const [attachments, setAttachments] = useState<CredenciadoAttachment[]>([]);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
-  const [category, setCategory] = useState<CredenciadoDocCategory>('cnpj');
+  const [category, setCategory] = useState<CredenciadoDocCategory>(categories?.[0] ?? 'cnpj');
+  const categoryKey = (categories ?? []).join(',');
+  const labelEntries = categories
+    ? Object.entries(CATEGORY_LABELS).filter(([k]) => categories.includes(k as CredenciadoDocCategory))
+    : Object.entries(CATEGORY_LABELS);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [previewName, setPreviewName] = useState('');
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -48,9 +56,14 @@ export default function CredenciadoAttachmentsPanel({
       .select('*')
       .eq('credenciado_id', credenciadoId)
       .order('created_at', { ascending: false });
-    setAttachments((data ?? []) as CredenciadoAttachment[]);
+    setAttachments(
+      ((data ?? []) as CredenciadoAttachment[]).filter((att) => {
+        if (!categoryKey) return true;
+        return categoryKey.split(',').includes(att.category);
+      }),
+    );
     setLoading(false);
-  }, [credenciadoId]);
+  }, [credenciadoId, categoryKey]);
 
   useEffect(() => {
     void loadAttachments();
@@ -141,7 +154,7 @@ export default function CredenciadoAttachmentsPanel({
               onChange={(e) => setCategory(e.target.value as CredenciadoDocCategory)}
               className="form-select text-xs py-1.5 w-auto"
             >
-              {Object.entries(CATEGORY_LABELS).map(([k, v]) => (
+              {labelEntries.map(([k, v]) => (
                 <option key={k} value={k}>{v}</option>
               ))}
             </select>

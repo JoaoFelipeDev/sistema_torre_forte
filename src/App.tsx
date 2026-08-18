@@ -35,6 +35,7 @@ import ClienteBudgetsPage from './pages/cliente/ClienteBudgetsPage';
 import CredenciadoDashboard from './pages/credenciado/CredenciadoDashboard';
 import CredenciadoServiceOrders from './pages/credenciado/CredenciadoServiceOrders';
 import CredenciadoFinancial from './pages/credenciado/CredenciadoFinancial';
+import CredenciadoContractPage from './pages/credenciado/CredenciadoContractPage';
 
 function AppContent() {
   const { user, profile, loading, verifyingLogin } = useAuth();
@@ -119,6 +120,7 @@ function AppContent() {
         case 'service-orders': return <CredenciadoServiceOrders />;
         case 'budgets': return <BudgetsPage />;
         case 'financial': return <CredenciadoFinancial />;
+        case 'contracts': return <CredenciadoContractPage />;
         default: return <CredenciadoDashboard />;
       }
     }

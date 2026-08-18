@@ -112,6 +112,7 @@ export default function Sidebar({ activeModule, onNavigate }: SidebarProps) {
     { id: 'service-orders', label: 'Solicitações', icon: <ClipboardList size={18} /> },
     { id: 'budgets', label: 'Meus Orçamentos', icon: <DollarSign size={18} /> },
     { id: 'financial', label: 'Financeiro', icon: <BarChart3 size={18} /> },
+    { id: 'contracts', label: 'Contrato', icon: <FileText size={18} /> },
   ];
 
   const navEntries: NavEntry[] = useMemo(() => {

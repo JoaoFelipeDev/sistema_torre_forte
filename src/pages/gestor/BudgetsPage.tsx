@@ -13,6 +13,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { notifyClientUsers, notifyCredenciadoUsers, resolveNotificationsForServiceOrder } from '../../lib/notifications';
 import { notifyPropostaEnviada } from '../../lib/os-workflow';
 import { submitBudgetProposal } from '../../lib/budget-submit';
+import { budgetNetTotal } from '../../lib/credenciado-finance';
 import { consumeOpenBudgetOsId, OPEN_TARGET_EVENT } from '../../contexts/NavigationContext';
 
 const ELIGIBLE_OS_STATUSES = ['aguardando_orcamento', 'aguardando_aprovacao', 'aguardando_diagnostico', 'em_analise', 'aberta'] as const;
@@ -185,15 +186,15 @@ export default function BudgetsPage() {
     setSaving(true);
     setError('');
 
-    const { data: budgetId, error: submitError } = await supabase.rpc('submit_budget_proposal', {
-      p_service_order_id: form.service_order_id,
-      p_credenciado_id: form.credenciado_id,
-      p_total_parts: totalParts,
-      p_total_services: totalServices,
-      p_total_labor: totalLabor,
-      p_notes: form.notes || null,
-      p_items: items.map((item) => ({
-        item_type: item.item_type,
+    const { budgetId, error: submitError } = await submitBudgetProposal({
+      serviceOrderId: form.service_order_id,
+      credenciadoId: form.credenciado_id,
+      totalParts,
+      totalServices,
+      totalLabor,
+      notes: form.notes,
+      items: items.map((item) => ({
+        item_type: item.item_type as 'peca' | 'servico' | 'mao_de_obra',
         description: item.description,
         quantity: item.quantity,
         unit_price: item.unit_price,
@@ -201,7 +202,7 @@ export default function BudgetsPage() {
     });
 
     if (submitError || !budgetId) {
-      setError(submitError?.message ?? 'Erro ao criar orçamento.');
+      setError(submitError ?? 'Erro ao criar orçamento.');
       setSaving(false);
       return;
     }
@@ -246,7 +247,7 @@ export default function BudgetsPage() {
       notifyCredenciadoUsers(
         credId,
         'Orçamento aprovado',
-        `O orçamento da ${osNum} foi aprovado no valor de ${formatCurrency(selectedBudget.total_value)}.`,
+        `O orçamento da ${osNum} foi aprovado no valor de ${formatCurrency(result.amount)}.`,
         'orcamento_aprovado',
         'service-orders',
         { service_order_id: osId }
@@ -255,7 +256,7 @@ export default function BudgetsPage() {
         ? notifyClientUsers(
             clientId,
             'Orçamento aprovado',
-            `Orçamento da ${osNum} aprovado — ${formatCurrency(selectedBudget.total_value)} empenhado no contrato.`,
+            `Orçamento da ${osNum} aprovado — ${formatCurrency(result.amount)} empenhado no contrato.`,
             'orcamento_aprovado',
             'cliente-dashboard',
             { service_order_id: osId }
@@ -281,7 +282,7 @@ export default function BudgetsPage() {
     const credId = selectedBudget.credenciado_id;
     const clientId = selectedBudget.service_orders?.client_id;
     const msg = wasApproved
-      ? `Orçamento da ${osNum} reprovado com estorno de ${formatCurrency(selectedBudget.total_value)}. Motivo: ${reason}`
+      ? `Orçamento da ${osNum} reprovado com estorno de ${formatCurrency(budgetNetTotal(selectedBudget))}. Motivo: ${reason}`
       : `Orçamento da ${osNum} reprovado. Motivo: ${reason}`;
 
     const osId = selectedBudget.service_order_id;
@@ -339,12 +340,12 @@ export default function BudgetsPage() {
     pecas: b.total_parts,
     servicos: b.total_services,
     mao_obra: b.total_labor,
-    total: b.total_value,
+    total: budgetNetTotal(b),
   }));
 
   const exportSummary: ExportSummaryItem[] = [
     { label: 'Orçamentos', value: String(exportRows.length) },
-    { label: 'Valor Total', value: formatCurrency(filtered.reduce((s, b) => s + b.total_value, 0)) },
+    { label: 'Valor Total', value: formatCurrency(filtered.reduce((s, b) => s + budgetNetTotal(b), 0)) },
   ];
 
   return (
@@ -388,7 +389,7 @@ export default function BudgetsPage() {
               { label: 'Peças', value: formatCurrency(b.total_parts) },
               { label: 'Serviços', value: formatCurrency(b.total_services) },
               { label: 'M.O.', value: formatCurrency(b.total_labor) },
-              { label: 'Total', value: <span className="font-bold">{formatCurrency(b.total_value)}</span> },
+              { label: 'Total', value: <span className="font-bold">{formatCurrency(budgetNetTotal(b))}</span> },
             ]}
             actions={(
               <button onClick={() => openDetail(b)} className="text-xs px-3 py-1.5 rounded border border-steel-600/25 text-steel-400 hover:border-brass-500/40 hover:text-brass-500 transition-colors">Ver</button>
@@ -422,7 +423,7 @@ export default function BudgetsPage() {
                   <td className="px-5 py-3 text-right text-fog-200">{formatCurrency(b.total_parts)}</td>
                   <td className="px-5 py-3 text-right text-fog-200">{formatCurrency(b.total_services)}</td>
                   <td className="px-5 py-3 text-right text-fog-200">{formatCurrency(b.total_labor)}</td>
-                  <td className="px-5 py-3 text-right font-bold text-fog-100">{formatCurrency(b.total_value)}</td>
+                  <td className="px-5 py-3 text-right font-bold text-fog-100">{formatCurrency(budgetNetTotal(b))}</td>
                   <td className="px-5 py-3">
                     <button onClick={() => openDetail(b)} className="text-xs px-2 py-1 rounded border border-steel-600/25 text-steel-400 hover:border-brass-500/40 hover:text-brass-500 transition-colors">Ver</button>
                   </td>
@@ -603,14 +604,20 @@ export default function BudgetsPage() {
                 { label: 'Peças', value: selectedBudget.total_parts },
                 { label: 'Serviços', value: selectedBudget.total_services },
                 { label: 'Mão de Obra', value: selectedBudget.total_labor },
-                { label: 'Total', value: selectedBudget.total_value },
+                { label: 'Líquido', value: budgetNetTotal(selectedBudget) },
               ].map((s) => (
                 <div key={s.label}>
                   <p className="text-xs text-brass-500 mb-0.5">{s.label}</p>
-                  <p className={`font-bold ${s.label === 'Total' ? 'text-cyan-200 text-base' : 'text-cyan-300'}`}>{formatCurrency(s.value)}</p>
+                  <p className={`font-bold ${s.label === 'Líquido' ? 'text-cyan-200 text-base' : 'text-cyan-300'}`}>{formatCurrency(s.value)}</p>
                 </div>
               ))}
             </div>
+            {(selectedBudget.contractual_discount_percent ?? 0) > 0 && (
+              <p className="text-xs text-steel-400">
+                Desconto contratual {Number(selectedBudget.contractual_discount_percent).toLocaleString('pt-BR')}%
+                sobre {formatCurrency(selectedBudget.total_value)}.
+              </p>
+            )}
 
             {selectedBudget.rejection_reason && (
               <div className="bg-signal-red-600/10 rounded-lg p-3">

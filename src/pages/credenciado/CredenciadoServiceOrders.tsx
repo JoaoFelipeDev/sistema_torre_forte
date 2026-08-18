@@ -11,6 +11,8 @@ import OsAttachmentsPanel from '../../components/service-orders/OsAttachmentsPan
 import { notifyPropostaEnviada, notifyOsStatusChange } from '../../lib/os-workflow';
 import { toast } from '../../lib/toast';
 import { submitBudgetProposal } from '../../lib/budget-submit';
+import { printBudgetProposal } from '../../lib/budget-proposal-document';
+import { lineItemNet, summarizeBudgetItems } from '../../lib/credenciado-finance';
 import { printOsFormalDocumentById } from '../../lib/os-formal-document';
 import { consumeOpenServiceOrderId, OPEN_TARGET_EVENT } from '../../contexts/NavigationContext';
 import { resolveNotificationsForServiceOrder } from '../../lib/notifications';
@@ -22,14 +24,52 @@ import {
 
 type OSWithRelations = CredenciadoServiceOrder;
 
+interface BudgetFormItem {
+  item_type: 'peca' | 'servico' | 'mao_de_obra';
+  description: string;
+  quantity: string;
+  unit_price: string;
+  sku: string;
+  brand: string;
+  category: string;
+  origin: string;
+  discount_percent: string;
+  labor_minutes: string;
+  hourly_rate: string;
+  warranty_months: string;
+  warranty_km: string;
+}
+
 interface BudgetForm {
   notes: string;
-  items: { item_type: 'peca' | 'servico' | 'mao_de_obra'; description: string; quantity: string; unit_price: string }[];
+  delivery_days: string;
+  valid_until: string;
+  start_forecast: string;
+  items: BudgetFormItem[];
 }
+
+const EMPTY_ITEM: BudgetFormItem = {
+  item_type: 'peca',
+  description: '',
+  quantity: '1',
+  unit_price: '0',
+  sku: '',
+  brand: '',
+  category: '',
+  origin: '',
+  discount_percent: '0',
+  labor_minutes: '',
+  hourly_rate: '',
+  warranty_months: '',
+  warranty_km: '',
+};
 
 const EMPTY_BUDGET: BudgetForm = {
   notes: '',
-  items: [{ item_type: 'peca', description: '', quantity: '1', unit_price: '0' }],
+  delivery_days: '',
+  valid_until: '',
+  start_forecast: '',
+  items: [{ ...EMPTY_ITEM }],
 };
 
 const ITEM_TYPE_LABELS = { peca: 'Peça', servico: 'Serviço', mao_de_obra: 'Mão de Obra' };
@@ -57,6 +97,7 @@ export default function CredenciadoServiceOrders() {
   const [submittingInvoice, setSubmittingInvoice] = useState(false);
   const [invoiceError, setInvoiceError] = useState('');
   const [budgetForm, setBudgetForm] = useState<BudgetForm>(EMPTY_BUDGET);
+  const [contractDiscount, setContractDiscount] = useState(0);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const triedOpenRef = useRef<Set<string>>(new Set());
@@ -200,11 +241,12 @@ export default function CredenciadoServiceOrders() {
   function openBudgetModal(os: OSWithRelations) {
     setBudgetModalOS(os);
     setBudgetForm(EMPTY_BUDGET);
+    setContractDiscount(Number(os.contracts?.contractual_discount_percent ?? 0));
     setError('');
   }
 
   function addItem() {
-    setBudgetForm((f) => ({ ...f, items: [...f.items, { item_type: 'peca', description: '', quantity: '1', unit_price: '0' }] }));
+    setBudgetForm((f) => ({ ...f, items: [...f.items, { ...EMPTY_ITEM }] }));
   }
 
   function removeItem(idx: number) {
@@ -215,10 +257,40 @@ export default function CredenciadoServiceOrders() {
     setBudgetForm((f) => ({ ...f, items: f.items.map((it, i) => i === idx ? { ...it, [field]: value } : it) }));
   }
 
-  const totalParts = budgetForm.items.filter((i) => i.item_type === 'peca').reduce((s, i) => s + (parseFloat(i.quantity) || 0) * (parseFloat(i.unit_price) || 0), 0);
-  const totalServices = budgetForm.items.filter((i) => i.item_type === 'servico').reduce((s, i) => s + (parseFloat(i.quantity) || 0) * (parseFloat(i.unit_price) || 0), 0);
-  const totalLabor = budgetForm.items.filter((i) => i.item_type === 'mao_de_obra').reduce((s, i) => s + (parseFloat(i.quantity) || 0) * (parseFloat(i.unit_price) || 0), 0);
-  const grandTotal = totalParts + totalServices + totalLabor;
+  function parsedItems() {
+    return budgetForm.items.map((it) => {
+      const laborMinutes = it.labor_minutes ? Number(it.labor_minutes) : null;
+      const hourlyRate = it.hourly_rate ? Number(it.hourly_rate) : null;
+      let quantity = parseFloat(it.quantity) || 0;
+      let unitPrice = parseFloat(it.unit_price) || 0;
+      if (it.item_type === 'mao_de_obra' && laborMinutes && hourlyRate) {
+        quantity = laborMinutes / 60;
+        unitPrice = hourlyRate;
+      }
+      return {
+        item_type: it.item_type,
+        description: it.description,
+        quantity,
+        unit_price: unitPrice,
+        sku: it.sku || null,
+        brand: it.brand || null,
+        category: it.category || null,
+        origin: it.origin || null,
+        discount_percent: parseFloat(it.discount_percent) || 0,
+        labor_minutes: laborMinutes,
+        hourly_rate: hourlyRate,
+        warranty_months: it.warranty_months ? Number(it.warranty_months) : null,
+        warranty_km: it.warranty_km ? Number(it.warranty_km) : null,
+      };
+    });
+  }
+
+  const budgetSummary = summarizeBudgetItems(parsedItems(), contractDiscount);
+  const totalParts = budgetSummary.partsNet;
+  const totalServices = budgetSummary.servicesNet;
+  const totalLabor = budgetSummary.laborNet;
+  const grandTotal = budgetSummary.subtotal;
+  const netTotal = budgetSummary.net;
 
   async function handleSubmitBudget() {
     if (!budgetModalOS) return;
@@ -230,9 +302,14 @@ export default function CredenciadoServiceOrders() {
       setError('O valor total do orçamento deve ser maior que zero.');
       return;
     }
+    if (netTotal <= 0) {
+      setError('O valor líquido após o desconto contratual deve ser maior que zero.');
+      return;
+    }
     setSaving(true);
     setError('');
 
+    const items = parsedItems();
     const { budgetId, error: submitError } = await submitBudgetProposal({
       serviceOrderId: budgetModalOS.id,
       credenciadoId: profile!.credenciado_id!,
@@ -240,12 +317,12 @@ export default function CredenciadoServiceOrders() {
       totalServices,
       totalLabor,
       notes: budgetForm.notes,
-      items: budgetForm.items.map((it) => ({
-        item_type: it.item_type,
-        description: it.description,
-        quantity: parseFloat(it.quantity) || 1,
-        unit_price: parseFloat(it.unit_price) || 0,
-      })),
+      items,
+      meta: {
+        delivery_days: budgetForm.delivery_days ? Number(budgetForm.delivery_days) : null,
+        valid_until: budgetForm.valid_until || null,
+        start_forecast: budgetForm.start_forecast || null,
+      },
     });
 
     if (submitError || !budgetId) {
@@ -262,7 +339,7 @@ export default function CredenciadoServiceOrders() {
         client_id: budgetModalOS.client_id,
         credenciado_id: profile!.credenciado_id!,
       },
-      formatCurrency(grandTotal)
+      formatCurrency(netTotal)
     );
 
     await resolveNotificationsForServiceOrder(budgetModalOS.id, ['os_encaminhada', 'orcamento_reprovado']);
@@ -537,7 +614,7 @@ export default function CredenciadoServiceOrders() {
         </div>
       )}
 
-      <Modal open={!!budgetModalOS} onClose={() => setBudgetModalOS(null)} title={`Proposta — ${budgetModalOS?.os_number}`} size="xl">
+      <Modal open={!!budgetModalOS} onClose={() => setBudgetModalOS(null)} title={`Proposta — ${budgetModalOS?.os_number}`} size="2xl">
         <div className="space-y-5">
           {error && (
             <div className="flex items-center gap-2 fin-tile fin-tile-danger rounded-lg px-4 py-3 text-red-400 text-sm">
@@ -550,6 +627,37 @@ export default function CredenciadoServiceOrders() {
             <p className="font-semibold">{budgetModalOS?.title}</p>
             <p className="text-xs text-brass-500 mt-0.5">{budgetModalOS?.description}</p>
             <p className="text-xs text-brass-500 mt-2">O cliente comparará sua proposta com as demais e escolherá a melhor.</p>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label className="form-label">Prazo de entrega (dias)</label>
+              <input
+                className="form-input"
+                type="number"
+                min="0"
+                value={budgetForm.delivery_days}
+                onChange={(e) => setBudgetForm((f) => ({ ...f, delivery_days: e.target.value }))}
+              />
+            </div>
+            <div>
+              <label className="form-label">Validade da proposta</label>
+              <input
+                className="form-input"
+                type="date"
+                value={budgetForm.valid_until}
+                onChange={(e) => setBudgetForm((f) => ({ ...f, valid_until: e.target.value }))}
+              />
+            </div>
+            <div>
+              <label className="form-label">Previsão de início</label>
+              <input
+                className="form-input"
+                type="date"
+                value={budgetForm.start_forecast}
+                onChange={(e) => setBudgetForm((f) => ({ ...f, start_forecast: e.target.value }))}
+              />
+            </div>
           </div>
 
           <div>
@@ -583,34 +691,79 @@ export default function CredenciadoServiceOrders() {
                       />
                     </div>
                   </div>
-                  <div className="grid grid-cols-3 gap-2">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                     <div>
-                      <label className="form-label">Qtd</label>
-                      <input
-                        className="form-input"
-                        type="number"
-                        min="0"
-                        step="0.01"
-                        value={item.quantity}
-                        onChange={(e) => updateItem(idx, 'quantity', e.target.value)}
-                      />
+                      <label className="form-label">Código</label>
+                      <input className="form-input" value={item.sku} onChange={(e) => updateItem(idx, 'sku', e.target.value)} />
                     </div>
                     <div>
-                      <label className="form-label">Valor Unit. (R$)</label>
-                      <input
-                        className="form-input"
-                        type="number"
-                        min="0"
-                        step="0.01"
-                        value={item.unit_price}
-                        onChange={(e) => updateItem(idx, 'unit_price', e.target.value)}
-                      />
+                      <label className="form-label">Marca</label>
+                      <input className="form-input" value={item.brand} onChange={(e) => updateItem(idx, 'brand', e.target.value)} />
                     </div>
                     <div>
-                      <label className="form-label">Total</label>
-                      <div className="form-input bg-navy-800 text-fog-200 font-semibold">
-                        {formatCurrency((parseFloat(item.quantity) || 0) * (parseFloat(item.unit_price) || 0))}
+                      <label className="form-label">Categoria</label>
+                      <input className="form-input" value={item.category} onChange={(e) => updateItem(idx, 'category', e.target.value)} />
+                    </div>
+                    <div>
+                      <label className="form-label">Origem</label>
+                      <select className="form-select" value={item.origin} onChange={(e) => updateItem(idx, 'origin', e.target.value)}>
+                        <option value="">—</option>
+                        <option value="original">Original</option>
+                        <option value="genuino">Genuíno</option>
+                      </select>
+                    </div>
+                  </div>
+                  {item.item_type === 'mao_de_obra' ? (
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                      <div>
+                        <label className="form-label">Tempo MO (min)</label>
+                        <input className="form-input" type="number" min="0" value={item.labor_minutes} onChange={(e) => updateItem(idx, 'labor_minutes', e.target.value)} />
                       </div>
+                      <div>
+                        <label className="form-label">Valor hora (R$)</label>
+                        <input className="form-input" type="number" min="0" step="0.01" value={item.hourly_rate} onChange={(e) => updateItem(idx, 'hourly_rate', e.target.value)} />
+                      </div>
+                      <div>
+                        <label className="form-label">Desc. item (%)</label>
+                        <input className="form-input" type="number" min="0" max="100" step="0.01" value={item.discount_percent} onChange={(e) => updateItem(idx, 'discount_percent', e.target.value)} />
+                      </div>
+                      <div>
+                        <label className="form-label">Total</label>
+                        <div className="form-input bg-navy-800 text-fog-200 font-semibold">
+                          {formatCurrency(lineItemNet(parsedItems()[idx]))}
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                      <div>
+                        <label className="form-label">Qtd</label>
+                        <input className="form-input" type="number" min="0" step="0.01" value={item.quantity} onChange={(e) => updateItem(idx, 'quantity', e.target.value)} />
+                      </div>
+                      <div>
+                        <label className="form-label">Valor Unit. (R$)</label>
+                        <input className="form-input" type="number" min="0" step="0.01" value={item.unit_price} onChange={(e) => updateItem(idx, 'unit_price', e.target.value)} />
+                      </div>
+                      <div>
+                        <label className="form-label">Desc. item (%)</label>
+                        <input className="form-input" type="number" min="0" max="100" step="0.01" value={item.discount_percent} onChange={(e) => updateItem(idx, 'discount_percent', e.target.value)} />
+                      </div>
+                      <div>
+                        <label className="form-label">Total</label>
+                        <div className="form-input bg-navy-800 text-fog-200 font-semibold">
+                          {formatCurrency(lineItemNet(parsedItems()[idx]))}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="form-label">Garantia (meses)</label>
+                      <input className="form-input" type="number" min="0" value={item.warranty_months} onChange={(e) => updateItem(idx, 'warranty_months', e.target.value)} />
+                    </div>
+                    <div>
+                      <label className="form-label">Garantia (km)</label>
+                      <input className="form-input" type="number" min="0" value={item.warranty_km} onChange={(e) => updateItem(idx, 'warranty_km', e.target.value)} />
                     </div>
                   </div>
                   {budgetForm.items.length > 1 && (
@@ -624,12 +777,26 @@ export default function CredenciadoServiceOrders() {
           </div>
 
           <div className="bg-navy-800/50 rounded-xl p-4 space-y-2 text-sm">
-            {totalParts > 0 && <div className="flex justify-between"><span className="text-steel-400">Peças</span><span>{formatCurrency(totalParts)}</span></div>}
-            {totalServices > 0 && <div className="flex justify-between"><span className="text-steel-400">Serviços</span><span>{formatCurrency(totalServices)}</span></div>}
-            {totalLabor > 0 && <div className="flex justify-between"><span className="text-steel-400">Mão de Obra</span><span>{formatCurrency(totalLabor)}</span></div>}
+            {budgetSummary.partsGross > 0 && <div className="flex justify-between"><span className="text-steel-400">Peças</span><span>{formatCurrency(budgetSummary.partsGross)}</span></div>}
+            {budgetSummary.partsDiscount > 0 && <div className="flex justify-between text-steel-500"><span>Desc. peças</span><span>- {formatCurrency(budgetSummary.partsDiscount)}</span></div>}
+            {budgetSummary.servicesGross > 0 && <div className="flex justify-between"><span className="text-steel-400">Serviços</span><span>{formatCurrency(budgetSummary.servicesGross)}</span></div>}
+            {budgetSummary.servicesDiscount > 0 && <div className="flex justify-between text-steel-500"><span>Desc. serviços</span><span>- {formatCurrency(budgetSummary.servicesDiscount)}</span></div>}
+            {budgetSummary.laborGross > 0 && <div className="flex justify-between"><span className="text-steel-400">Mão de obra</span><span>{formatCurrency(budgetSummary.laborGross)}</span></div>}
+            {budgetSummary.laborDiscount > 0 && <div className="flex justify-between text-steel-500"><span>Desc. M.O.</span><span>- {formatCurrency(budgetSummary.laborDiscount)}</span></div>}
+            <div className="flex justify-between pt-1 border-t border-steel-600/25">
+              <span className="text-steel-400">Subtotal</span>
+              <span>{formatCurrency(grandTotal)}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-steel-400">
+                Desconto contratual do órgão ({contractDiscount.toLocaleString('pt-BR')}%)
+              </span>
+              <span className="text-steel-400">- {formatCurrency(budgetSummary.contractualDiscount)}</span>
+            </div>
+            <p className="text-[11px] text-steel-500">Aplicado automaticamente pelo contrato. A oficina não altera este percentual.</p>
             <div className="flex justify-between font-bold text-base pt-2 border-t border-steel-600/25">
-              <span>Total Geral</span>
-              <span className="text-emerald-400">{formatCurrency(grandTotal)}</span>
+              <span>Total líquido</span>
+              <span className="text-emerald-400">{formatCurrency(netTotal)}</span>
             </div>
           </div>
 
@@ -640,12 +807,33 @@ export default function CredenciadoServiceOrders() {
               rows={3}
               value={budgetForm.notes}
               onChange={(e) => setBudgetForm((f) => ({ ...f, notes: e.target.value }))}
-              placeholder="Prazo estimado, condições, garantia..."
+              placeholder="Condições, observações técnicas..."
             />
           </div>
 
           <div className="flex justify-end gap-3 pt-2">
             <button onClick={() => setBudgetModalOS(null)} className="btn-secondary">Cancelar</button>
+            <button
+              type="button"
+              onClick={() => {
+                if (!budgetModalOS) return;
+                const result = printBudgetProposal({
+                  osNumber: budgetModalOS.os_number,
+                  title: budgetModalOS.title,
+                  description: budgetModalOS.description,
+                  deliveryDays: budgetForm.delivery_days ? Number(budgetForm.delivery_days) : null,
+                  validUntil: budgetForm.valid_until || null,
+                  startForecast: budgetForm.start_forecast || null,
+                  contractualDiscountPercent: contractDiscount,
+                  items: parsedItems(),
+                  notes: budgetForm.notes,
+                });
+                if (!result.ok) toast.error(result.error);
+              }}
+              className="btn-secondary gap-2"
+            >
+              <Printer size={16} /> Imprimir
+            </button>
             <button onClick={handleSubmitBudget} disabled={saving} className="btn-primary gap-2">
               {saving ? <div className="w-4 h-4 border-2 border-brass-500 border-t-transparent rounded-full animate-spin" /> : <CheckCircle size={16} />}
               Enviar Proposta
@@ -674,6 +862,16 @@ export default function CredenciadoServiceOrders() {
                 </p>
               )}
             </div>
+
+            {invoiceModalOS.contracts?.tax_withholding && (
+              <div className="flex items-start gap-2 rounded-lg px-4 py-3 bg-amber-500/10 text-amber-200 text-sm">
+                <AlertCircle size={16} className="flex-shrink-0 mt-0.5" />
+                <p>
+                  O destinatário deste contrato retém impostos federais (IR, PIS, COFINS, CSLL etc.).
+                  Destaque as retenções na nota fiscal conforme a legislação aplicável.
+                </p>
+              </div>
+            )}
 
             <div className="grid grid-cols-2 gap-3">
               <div className={`rounded-lg px-3 py-2 text-sm flex items-center gap-2 ${
