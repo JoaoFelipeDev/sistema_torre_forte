@@ -57,7 +57,7 @@ export default function CredenciadoDashboard() {
       fetchCredenciadoServiceOrders(credenciadoId),
       supabase
         .from('budgets')
-        .select('*, service_orders(os_number, title)')
+        .select('*, service_orders:service_orders!budgets_service_order_id_fkey(os_number, title)')
         .eq('credenciado_id', credenciadoId)
         .order('created_at', { ascending: false }),
     ]);

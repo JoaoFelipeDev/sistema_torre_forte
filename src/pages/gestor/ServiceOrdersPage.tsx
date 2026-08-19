@@ -183,7 +183,7 @@ export default function ServiceOrdersPage() {
     if (isClienteUser && ownClientId) {
       const { data: pendingBudgets } = await supabase
         .from('budgets')
-        .select('id, service_orders!inner(client_id)')
+        .select('id, service_orders:service_orders!budgets_service_order_id_fkey!inner(client_id)')
         .eq('status', 'pendente')
         .eq('service_orders.client_id', ownClientId);
       setPendingProposalCount(pendingBudgets?.length ?? 0);

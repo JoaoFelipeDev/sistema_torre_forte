@@ -112,6 +112,28 @@ export default function UsersPage() {
     loadData();
   }
 
+  function translateAuthError(msg: string): string {
+    const m = msg.toLowerCase();
+    if (m.includes('invalid format') || m.includes('unable to validate email')) return 'E-mail inválido. Verifique o formato (ex.: nome@dominio.com.br).';
+    if (m.includes('already registered') || m.includes('already been registered') || m.includes('already exists')) return 'Já existe um usuário cadastrado com este e-mail.';
+    if (m.includes('password should be at least')) return 'Senha deve ter no mínimo 6 caracteres.';
+    return msg;
+  }
+
+  async function edgeFunctionErrorMessage(fnError: unknown): Promise<string | null> {
+    const ctx = (fnError as { context?: unknown } | null)?.context;
+    if (ctx instanceof Response) {
+      try {
+        const body = (await ctx.clone().json()) as { error?: string; msg?: string; message?: string };
+        const raw = body?.error ?? body?.msg ?? body?.message;
+        if (raw) return translateAuthError(String(raw));
+      } catch {
+        // corpo não-JSON; usa mensagem genérica
+      }
+    }
+    return null;
+  }
+
   async function handleDelete(p: ProfileRow) {
     if (p.id === currentUser?.id) {
       toast.warning('Você não pode excluir a própria conta.');
@@ -138,7 +160,8 @@ export default function UsersPage() {
         : null;
 
     if (fnError) {
-      toast.error(responseError ?? fnError.message ?? 'Erro ao excluir usuário.');
+      const detailed = responseError ?? (await edgeFunctionErrorMessage(fnError));
+      toast.error(detailed ?? fnError.message ?? 'Erro ao excluir usuário.');
       return;
     }
     if (responseError) {
@@ -157,6 +180,10 @@ export default function UsersPage() {
     }
     if (!createForm.email.trim()) {
       setCreateError('E-mail é obrigatório.');
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(createForm.email.trim())) {
+      setCreateError('E-mail inválido. Verifique o formato (ex.: nome@dominio.com.br).');
       return;
     }
     if (createForm.password.length < 6) {
@@ -195,7 +222,8 @@ export default function UsersPage() {
         : null;
 
     if (fnError) {
-      setCreateError(responseError ?? fnError.message ?? 'Erro ao criar usuário.');
+      const detailed = responseError ?? (await edgeFunctionErrorMessage(fnError));
+      setCreateError(detailed ?? fnError.message ?? 'Erro ao criar usuário.');
       return;
     }
     if (responseError) {

@@ -139,7 +139,7 @@ export default function BudgetsPage() {
   async function loadData() {
     setLoading(true);
     const [b, cr] = await Promise.all([
-      supabase.from('budgets').select('*, credenciados(razao_social), service_orders(os_number, title, status, client_id, diagnosis, description, clients(razao_social), contracts(*))').order('created_at', { ascending: false }),
+      supabase.from('budgets').select('*, credenciados(razao_social), service_orders:service_orders!budgets_service_order_id_fkey(os_number, title, status, client_id, diagnosis, description, clients(razao_social), contracts(*))').order('created_at', { ascending: false }),
       supabase.from('credenciados').select('id, razao_social').eq('status', 'ativo').order('razao_social'),
     ]);
     setBudgets(b.data as BudgetWithRels[] ?? []);

@@ -66,7 +66,7 @@ export default function ClienteBudgetsPage() {
     setLoading(true);
     const { data, error } = await supabase
       .from('budgets')
-      .select('*, credenciados(razao_social), service_orders!inner(os_number, title, status, client_id, contracts(*))')
+      .select('*, credenciados(razao_social), service_orders:service_orders!budgets_service_order_id_fkey!inner(os_number, title, status, client_id, contracts(*))')
       .order('created_at', { ascending: false });
 
     if (error) {

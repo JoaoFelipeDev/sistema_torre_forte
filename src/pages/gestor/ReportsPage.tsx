@@ -254,7 +254,7 @@ export default function ReportsPage() {
       filename: 'orcamentos',
       title: 'Relatório de Orçamentos',
       load: async () => {
-        const { data } = await supabase.from('budgets').select('*, credenciados(razao_social), service_orders(os_number)').order('created_at', { ascending: false });
+        const { data } = await supabase.from('budgets').select('*, credenciados(razao_social), service_orders:service_orders!budgets_service_order_id_fkey(os_number)').order('created_at', { ascending: false });
         return {
           columns: [
             { key: 'os', label: 'OS' },
