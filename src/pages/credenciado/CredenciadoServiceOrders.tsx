@@ -89,6 +89,17 @@ function makeEmptyItem(discounts: CredenciadoDiscounts): BudgetFormItem {
   };
 }
 
+function isItemFilled(item: BudgetFormItem): boolean {
+  return item.description.trim().length > 0;
+}
+
+/** Linha em branco no topo; itens com descrição vão para o final. */
+function orderBudgetItems(items: BudgetFormItem[]): BudgetFormItem[] {
+  const empty = items.filter((i) => !isItemFilled(i));
+  const filled = items.filter((i) => isItemFilled(i));
+  return [...empty, ...filled];
+}
+
 function defaultAttachmentCategory(status: OsStatus): OsAttachmentCategory {
   if (status === 'em_execucao') return 'execucao';
   if (['finalizada', 'faturada', 'paga'].includes(status)) return 'finalizacao';
@@ -280,7 +291,10 @@ export default function CredenciadoServiceOrders() {
   }
 
   function addItem() {
-    setBudgetForm((f) => ({ ...f, items: [...f.items, makeEmptyItem(credenciadoDiscounts)] }));
+    setBudgetForm((f) => ({
+      ...f,
+      items: orderBudgetItems([makeEmptyItem(credenciadoDiscounts), ...f.items]),
+    }));
   }
 
   function removeItem(idx: number) {
