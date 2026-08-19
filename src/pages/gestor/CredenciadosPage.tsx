@@ -18,6 +18,7 @@ const EMPTY: Partial<Credenciado> = {
   city: '', state: '', contact_name: '', specialties: '', status: 'ativo', notes: '',
   payment_methods: '', pix_key: '', bank_name: '', bank_agency: '', bank_account: '', bank_account_type: '',
   torre_fee_percent: 0, payment_days_after_close: 45, cadastro_fee: 0,
+  parts_discount_percent: 0, services_discount_percent: 0,
 };
 
 export default function CredenciadosPage() {
@@ -53,11 +54,15 @@ export default function CredenciadosPage() {
       ? Number(form.payment_days_after_close)
       : 45;
     const cadastro = Math.max(0, Number(form.cadastro_fee) || 0);
+    const partsDisc = Math.min(100, Math.max(0, Number(form.parts_discount_percent) || 0));
+    const servicesDisc = Math.min(100, Math.max(0, Number(form.services_discount_percent) || 0));
     const payload = {
       ...form,
       torre_fee_percent: fee,
       payment_days_after_close: days,
       cadastro_fee: cadastro,
+      parts_discount_percent: partsDisc,
+      services_discount_percent: servicesDisc,
     };
     if (editing) {
       const { error: e } = await supabase.from('credenciados').update({ ...payload, updated_at: new Date().toISOString() }).eq('id', editing.id);
@@ -314,6 +319,32 @@ export default function CredenciadosPage() {
                 className="form-input"
               />
               <p className="text-[11px] text-steel-500 mt-1">Descontada no extrato do mês em que houver movimento. Texto jurídico: pendente.</p>
+            </div>
+            <div>
+              <label className="form-label">Desconto peças (%)</label>
+              <input
+                type="number"
+                min={0}
+                max={100}
+                step="0.01"
+                value={form.parts_discount_percent ?? 0}
+                onChange={f('parts_discount_percent')}
+                className="form-input"
+              />
+              <p className="text-[11px] text-steel-500 mt-1">Aplicado automaticamente em itens do tipo peça na cotação.</p>
+            </div>
+            <div>
+              <label className="form-label">Desconto serviços / M.O. (%)</label>
+              <input
+                type="number"
+                min={0}
+                max={100}
+                step="0.01"
+                value={form.services_discount_percent ?? 0}
+                onChange={f('services_discount_percent')}
+                className="form-input"
+              />
+              <p className="text-[11px] text-steel-500 mt-1">Aplicado em serviços e mão de obra. A oficina não altera na proposta.</p>
             </div>
             <div className="col-span-2 border-t border-steel-600/20 pt-4 mt-1">
               <p className="text-xs font-semibold text-steel-400 uppercase mb-3">Pagamento — documento formal da OS</p>

@@ -195,6 +195,8 @@ export interface Credenciado {
   torre_fee_percent?: number;
   payment_days_after_close?: 15 | 30 | 45 | 60;
   cadastro_fee?: number;
+  parts_discount_percent?: number;
+  services_discount_percent?: number;
   agreement_accepted_at?: string | null;
   agreement_accepted_by?: string | null;
 }

@@ -43,8 +43,6 @@ interface BudgetFormItem {
 interface BudgetForm {
   notes: string;
   delivery_days: string;
-  valid_until: string;
-  start_forecast: string;
   items: BudgetFormItem[];
 }
 
@@ -67,12 +65,29 @@ const EMPTY_ITEM: BudgetFormItem = {
 const EMPTY_BUDGET: BudgetForm = {
   notes: '',
   delivery_days: '',
-  valid_until: '',
-  start_forecast: '',
   items: [{ ...EMPTY_ITEM }],
 };
 
 const ITEM_TYPE_LABELS = { peca: 'Peça', servico: 'Serviço', mao_de_obra: 'Mão de Obra' };
+
+interface CredenciadoDiscounts {
+  parts: number;
+  services: number;
+}
+
+function discountForType(
+  itemType: BudgetFormItem['item_type'],
+  discounts: CredenciadoDiscounts,
+): number {
+  return itemType === 'peca' ? discounts.parts : discounts.services;
+}
+
+function makeEmptyItem(discounts: CredenciadoDiscounts): BudgetFormItem {
+  return {
+    ...EMPTY_ITEM,
+    discount_percent: String(discountForType('peca', discounts)),
+  };
+}
 
 function defaultAttachmentCategory(status: OsStatus): OsAttachmentCategory {
   if (status === 'em_execucao') return 'execucao';
@@ -91,6 +106,7 @@ export default function CredenciadoServiceOrders() {
   const [filterStatus, setFilterStatus] = useState<string>('all');
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [budgetModalOS, setBudgetModalOS] = useState<OSWithRelations | null>(null);
+  const [credenciadoDiscounts, setCredenciadoDiscounts] = useState<CredenciadoDiscounts>({ parts: 0, services: 0 });
   const [invoiceModalOS, setInvoiceModalOS] = useState<OSWithRelations | null>(null);
   const [invoiceNumber, setInvoiceNumber] = useState('');
   const [invoiceChecklist, setInvoiceChecklist] = useState({ hasPhoto: false, hasNf: false });
@@ -238,15 +254,33 @@ export default function CredenciadoServiceOrders() {
     void loadData();
   }
 
-  function openBudgetModal(os: OSWithRelations) {
+  async function openBudgetModal(os: OSWithRelations) {
     setBudgetModalOS(os);
-    setBudgetForm(EMPTY_BUDGET);
     setContractDiscount(Number(os.contracts?.contractual_discount_percent ?? 0));
     setError('');
+
+    let discounts: CredenciadoDiscounts = { parts: 0, services: 0 };
+    const credId = profile?.credenciado_id;
+    if (credId) {
+      const { data } = await supabase
+        .from('credenciados')
+        .select('parts_discount_percent, services_discount_percent')
+        .eq('id', credId)
+        .maybeSingle();
+      discounts = {
+        parts: Number(data?.parts_discount_percent ?? 0),
+        services: Number(data?.services_discount_percent ?? 0),
+      };
+    }
+    setCredenciadoDiscounts(discounts);
+    setBudgetForm({
+      ...EMPTY_BUDGET,
+      items: [makeEmptyItem(discounts)],
+    });
   }
 
   function addItem() {
-    setBudgetForm((f) => ({ ...f, items: [...f.items, { ...EMPTY_ITEM }] }));
+    setBudgetForm((f) => ({ ...f, items: [...f.items, makeEmptyItem(credenciadoDiscounts)] }));
   }
 
   function removeItem(idx: number) {
@@ -254,7 +288,19 @@ export default function CredenciadoServiceOrders() {
   }
 
   function updateItem(idx: number, field: string, value: string) {
-    setBudgetForm((f) => ({ ...f, items: f.items.map((it, i) => i === idx ? { ...it, [field]: value } : it) }));
+    setBudgetForm((f) => ({
+      ...f,
+      items: f.items.map((it, i) => {
+        if (i !== idx) return it;
+        const next = { ...it, [field]: value };
+        if (field === 'item_type') {
+          next.discount_percent = String(
+            discountForType(value as BudgetFormItem['item_type'], credenciadoDiscounts),
+          );
+        }
+        return next;
+      }),
+    }));
   }
 
   function parsedItems() {
@@ -320,8 +366,6 @@ export default function CredenciadoServiceOrders() {
       items,
       meta: {
         delivery_days: budgetForm.delivery_days ? Number(budgetForm.delivery_days) : null,
-        valid_until: budgetForm.valid_until || null,
-        start_forecast: budgetForm.start_forecast || null,
       },
     });
 
@@ -614,7 +658,7 @@ export default function CredenciadoServiceOrders() {
         </div>
       )}
 
-      <Modal open={!!budgetModalOS} onClose={() => setBudgetModalOS(null)} title={`Proposta — ${budgetModalOS?.os_number}`} size="2xl">
+      <Modal open={!!budgetModalOS} onClose={() => setBudgetModalOS(null)} title={`Proposta — ${budgetModalOS?.os_number}`} size="3xl">
         <div className="space-y-5">
           {error && (
             <div className="flex items-center gap-2 fin-tile fin-tile-danger rounded-lg px-4 py-3 text-red-400 text-sm">
@@ -629,150 +673,155 @@ export default function CredenciadoServiceOrders() {
             <p className="text-xs text-brass-500 mt-2">O cliente comparará sua proposta com as demais e escolherá a melhor.</p>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div>
-              <label className="form-label">Prazo de entrega (dias)</label>
-              <input
-                className="form-input"
-                type="number"
-                min="0"
-                value={budgetForm.delivery_days}
-                onChange={(e) => setBudgetForm((f) => ({ ...f, delivery_days: e.target.value }))}
-              />
-            </div>
-            <div>
-              <label className="form-label">Validade da proposta</label>
-              <input
-                className="form-input"
-                type="date"
-                value={budgetForm.valid_until}
-                onChange={(e) => setBudgetForm((f) => ({ ...f, valid_until: e.target.value }))}
-              />
-            </div>
-            <div>
-              <label className="form-label">Previsão de início</label>
-              <input
-                className="form-input"
-                type="date"
-                value={budgetForm.start_forecast}
-                onChange={(e) => setBudgetForm((f) => ({ ...f, start_forecast: e.target.value }))}
-              />
-            </div>
+          <div className="max-w-xs">
+            <label className="form-label">Prazo de entrega (dias)</label>
+            <input
+              className="form-input"
+              type="number"
+              min="0"
+              value={budgetForm.delivery_days}
+              onChange={(e) => setBudgetForm((f) => ({ ...f, delivery_days: e.target.value }))}
+            />
+          </div>
+
+          <div className="rounded-lg border border-steel-600/25 bg-navy-800/30 px-3 py-2 text-xs text-steel-400">
+            Descontos do credenciado (cadastro): peças <strong className="text-fog-200">{credenciadoDiscounts.parts.toLocaleString('pt-BR')}%</strong>
+            {' · '}serviços/M.O. <strong className="text-fog-200">{credenciadoDiscounts.services.toLocaleString('pt-BR')}%</strong>
+            {' — '}aplicados automaticamente; a oficina não altera na proposta.
           </div>
 
           <div>
             <div className="flex items-center justify-between mb-3">
               <h4 className="text-sm font-semibold text-fog-200">Itens da Proposta</h4>
-              <button onClick={addItem} className="btn-secondary text-xs gap-1.5 py-1.5">
+              <button type="button" onClick={addItem} className="btn-secondary text-xs gap-1.5 py-1.5">
                 <Plus size={13} /> Adicionar Item
               </button>
             </div>
-            <div className="space-y-3">
-              {budgetForm.items.map((item, idx) => (
-                <div key={idx} className="bg-navy-800/50 rounded-xl p-3 space-y-2">
-                  <div className="grid grid-cols-2 gap-2">
-                    <div>
-                      <label className="form-label">Tipo</label>
-                      <select
-                        className="form-select"
-                        value={item.item_type}
-                        onChange={(e) => updateItem(idx, 'item_type', e.target.value)}
-                      >
-                        {Object.entries(ITEM_TYPE_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-                      </select>
-                    </div>
-                    <div>
-                      <label className="form-label">Descrição</label>
-                      <input
-                        className="form-input"
-                        value={item.description}
-                        onChange={(e) => updateItem(idx, 'description', e.target.value)}
-                        placeholder="Ex: Filtro de óleo"
-                      />
-                    </div>
-                  </div>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                    <div>
-                      <label className="form-label">Código</label>
-                      <input className="form-input" value={item.sku} onChange={(e) => updateItem(idx, 'sku', e.target.value)} />
-                    </div>
-                    <div>
-                      <label className="form-label">Marca</label>
-                      <input className="form-input" value={item.brand} onChange={(e) => updateItem(idx, 'brand', e.target.value)} />
-                    </div>
-                    <div>
-                      <label className="form-label">Categoria</label>
-                      <input className="form-input" value={item.category} onChange={(e) => updateItem(idx, 'category', e.target.value)} />
-                    </div>
-                    <div>
-                      <label className="form-label">Origem</label>
-                      <select className="form-select" value={item.origin} onChange={(e) => updateItem(idx, 'origin', e.target.value)}>
-                        <option value="">—</option>
-                        <option value="original">Original</option>
-                        <option value="genuino">Genuíno</option>
-                      </select>
-                    </div>
-                  </div>
-                  {item.item_type === 'mao_de_obra' ? (
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                      <div>
-                        <label className="form-label">Tempo MO (min)</label>
-                        <input className="form-input" type="number" min="0" value={item.labor_minutes} onChange={(e) => updateItem(idx, 'labor_minutes', e.target.value)} />
-                      </div>
-                      <div>
-                        <label className="form-label">Valor hora (R$)</label>
-                        <input className="form-input" type="number" min="0" step="0.01" value={item.hourly_rate} onChange={(e) => updateItem(idx, 'hourly_rate', e.target.value)} />
-                      </div>
-                      <div>
-                        <label className="form-label">Desc. item (%)</label>
-                        <input className="form-input" type="number" min="0" max="100" step="0.01" value={item.discount_percent} onChange={(e) => updateItem(idx, 'discount_percent', e.target.value)} />
-                      </div>
-                      <div>
-                        <label className="form-label">Total</label>
-                        <div className="form-input bg-navy-800 text-fog-200 font-semibold">
+            <div className="overflow-x-auto rounded-xl border border-steel-600/25">
+              <table className="w-full min-w-[1080px] text-xs">
+                <thead>
+                  <tr className="bg-navy-800/80 text-steel-400 uppercase tracking-wide">
+                    <th className="px-2 py-2 text-left font-semibold w-24">Tipo</th>
+                    <th className="px-2 py-2 text-left font-semibold min-w-[140px]">Descrição</th>
+                    <th className="px-2 py-2 text-left font-semibold w-20">Código</th>
+                    <th className="px-2 py-2 text-left font-semibold w-24">Marca</th>
+                    <th className="px-2 py-2 text-left font-semibold w-24">Categoria</th>
+                    <th className="px-2 py-2 text-left font-semibold w-24">Origem</th>
+                    <th className="px-2 py-2 text-left font-semibold w-20">Qtd / Tempo</th>
+                    <th className="px-2 py-2 text-left font-semibold w-24">Valor / Hora</th>
+                    <th className="px-2 py-2 text-right font-semibold w-16">Desc. %</th>
+                    <th className="px-2 py-2 text-left font-semibold w-16">Gar. m</th>
+                    <th className="px-2 py-2 text-left font-semibold w-16">Gar. km</th>
+                    <th className="px-2 py-2 text-right font-semibold w-24">Total</th>
+                    <th className="px-2 py-2 w-8" />
+                  </tr>
+                </thead>
+                <tbody>
+                  {budgetForm.items.map((item, idx) => {
+                    const isLabor = item.item_type === 'mao_de_obra';
+                    return (
+                      <tr key={idx} className="border-t border-steel-600/20 even:bg-navy-800/20">
+                        <td className="px-2 py-2 align-top">
+                          <select
+                            className="form-select text-xs py-1.5"
+                            value={item.item_type}
+                            onChange={(e) => updateItem(idx, 'item_type', e.target.value)}
+                          >
+                            {Object.entries(ITEM_TYPE_LABELS).map(([k, v]) => (
+                              <option key={k} value={k}>{v}</option>
+                            ))}
+                          </select>
+                        </td>
+                        <td className="px-2 py-2 align-top">
+                          <input
+                            className="form-input text-xs py-1.5 min-w-[120px]"
+                            value={item.description}
+                            onChange={(e) => updateItem(idx, 'description', e.target.value)}
+                            placeholder="Ex: Filtro de óleo"
+                          />
+                        </td>
+                        <td className="px-2 py-2 align-top">
+                          <input className="form-input text-xs py-1.5" value={item.sku} onChange={(e) => updateItem(idx, 'sku', e.target.value)} />
+                        </td>
+                        <td className="px-2 py-2 align-top">
+                          <input className="form-input text-xs py-1.5" value={item.brand} onChange={(e) => updateItem(idx, 'brand', e.target.value)} />
+                        </td>
+                        <td className="px-2 py-2 align-top">
+                          <input className="form-input text-xs py-1.5" value={item.category} onChange={(e) => updateItem(idx, 'category', e.target.value)} />
+                        </td>
+                        <td className="px-2 py-2 align-top">
+                          <select className="form-select text-xs py-1.5" value={item.origin} onChange={(e) => updateItem(idx, 'origin', e.target.value)}>
+                            <option value="">—</option>
+                            <option value="original">Original</option>
+                            <option value="genuino">Genuíno</option>
+                          </select>
+                        </td>
+                        <td className="px-2 py-2 align-top">
+                          {isLabor ? (
+                            <input
+                              className="form-input text-xs py-1.5 w-20"
+                              type="number"
+                              min="0"
+                              placeholder="min"
+                              value={item.labor_minutes}
+                              onChange={(e) => updateItem(idx, 'labor_minutes', e.target.value)}
+                            />
+                          ) : (
+                            <input
+                              className="form-input text-xs py-1.5 w-20"
+                              type="number"
+                              min="0"
+                              step="0.01"
+                              value={item.quantity}
+                              onChange={(e) => updateItem(idx, 'quantity', e.target.value)}
+                            />
+                          )}
+                        </td>
+                        <td className="px-2 py-2 align-top">
+                          {isLabor ? (
+                            <input
+                              className="form-input text-xs py-1.5 w-24"
+                              type="number"
+                              min="0"
+                              step="0.01"
+                              value={item.hourly_rate}
+                              onChange={(e) => updateItem(idx, 'hourly_rate', e.target.value)}
+                            />
+                          ) : (
+                            <input
+                              className="form-input text-xs py-1.5 w-24"
+                              type="number"
+                              min="0"
+                              step="0.01"
+                              value={item.unit_price}
+                              onChange={(e) => updateItem(idx, 'unit_price', e.target.value)}
+                            />
+                          )}
+                        </td>
+                        <td className="px-2 py-2 align-top text-right text-steel-400 font-medium whitespace-nowrap">
+                          {Number(item.discount_percent || 0).toLocaleString('pt-BR')}%
+                        </td>
+                        <td className="px-2 py-2 align-top">
+                          <input className="form-input text-xs py-1.5 w-16" type="number" min="0" value={item.warranty_months} onChange={(e) => updateItem(idx, 'warranty_months', e.target.value)} />
+                        </td>
+                        <td className="px-2 py-2 align-top">
+                          <input className="form-input text-xs py-1.5 w-16" type="number" min="0" value={item.warranty_km} onChange={(e) => updateItem(idx, 'warranty_km', e.target.value)} />
+                        </td>
+                        <td className="px-2 py-2 align-top text-right font-semibold text-fog-200 whitespace-nowrap">
                           {formatCurrency(lineItemNet(parsedItems()[idx]))}
-                        </div>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                      <div>
-                        <label className="form-label">Qtd</label>
-                        <input className="form-input" type="number" min="0" step="0.01" value={item.quantity} onChange={(e) => updateItem(idx, 'quantity', e.target.value)} />
-                      </div>
-                      <div>
-                        <label className="form-label">Valor Unit. (R$)</label>
-                        <input className="form-input" type="number" min="0" step="0.01" value={item.unit_price} onChange={(e) => updateItem(idx, 'unit_price', e.target.value)} />
-                      </div>
-                      <div>
-                        <label className="form-label">Desc. item (%)</label>
-                        <input className="form-input" type="number" min="0" max="100" step="0.01" value={item.discount_percent} onChange={(e) => updateItem(idx, 'discount_percent', e.target.value)} />
-                      </div>
-                      <div>
-                        <label className="form-label">Total</label>
-                        <div className="form-input bg-navy-800 text-fog-200 font-semibold">
-                          {formatCurrency(lineItemNet(parsedItems()[idx]))}
-                        </div>
-                      </div>
-                    </div>
-                  )}
-                  <div className="grid grid-cols-2 gap-2">
-                    <div>
-                      <label className="form-label">Garantia (meses)</label>
-                      <input className="form-input" type="number" min="0" value={item.warranty_months} onChange={(e) => updateItem(idx, 'warranty_months', e.target.value)} />
-                    </div>
-                    <div>
-                      <label className="form-label">Garantia (km)</label>
-                      <input className="form-input" type="number" min="0" value={item.warranty_km} onChange={(e) => updateItem(idx, 'warranty_km', e.target.value)} />
-                    </div>
-                  </div>
-                  {budgetForm.items.length > 1 && (
-                    <button onClick={() => removeItem(idx)} className="text-xs text-red-500 hover:text-red-400">
-                      Remover item
-                    </button>
-                  )}
-                </div>
-              ))}
+                        </td>
+                        <td className="px-2 py-2 align-top">
+                          {budgetForm.items.length > 1 && (
+                            <button type="button" onClick={() => removeItem(idx)} className="text-red-500 hover:text-red-400 p-1" title="Remover">
+                              ×
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
           </div>
 
@@ -822,8 +871,6 @@ export default function CredenciadoServiceOrders() {
                   title: budgetModalOS.title,
                   description: budgetModalOS.description,
                   deliveryDays: budgetForm.delivery_days ? Number(budgetForm.delivery_days) : null,
-                  validUntil: budgetForm.valid_until || null,
-                  startForecast: budgetForm.start_forecast || null,
                   contractualDiscountPercent: contractDiscount,
                   items: parsedItems(),
                   notes: budgetForm.notes,

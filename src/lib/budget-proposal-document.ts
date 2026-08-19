@@ -1,4 +1,4 @@
-import { formatCurrency, formatDate } from './utils';
+import { formatCurrency } from './utils';
 import { lineItemNet, summarizeBudgetItems } from './credenciado-finance';
 
 export interface BudgetProposalPrintItem {
@@ -22,8 +22,6 @@ export interface BudgetProposalPrintData {
   title: string;
   description?: string;
   deliveryDays?: number | null;
-  validUntil?: string | null;
-  startForecast?: string | null;
   contractualDiscountPercent: number;
   items: BudgetProposalPrintItem[];
   notes?: string;
@@ -44,33 +42,41 @@ const TYPE_LABEL: Record<string, string> = {
   mao_de_obra: 'Mão de obra',
 };
 
+const ORIGIN_LABEL: Record<string, string> = {
+  original: 'Original',
+  genuino: 'Genuíno',
+};
+
 export function printBudgetProposal(
   data: BudgetProposalPrintData,
 ): { ok: true } | { ok: false; error: string } {
-  const win = window.open('', '_blank', 'width=920,height=800');
+  const win = window.open('', '_blank', 'width=1100,height=800');
   if (!win) {
     return { ok: false, error: 'Pop-up bloqueado. Permita pop-ups para imprimir a proposta.' };
   }
 
   const summary = summarizeBudgetItems(data.items, data.contractualDiscountPercent);
   const rows = data.items.map((it) => {
-    const extra = [
-      it.sku ? `Cód. ${it.sku}` : '',
-      it.brand ? it.brand : '',
-      it.origin ? it.origin : '',
-      it.warranty_months ? `Gar. ${it.warranty_months} mês(es)` : '',
-      it.warranty_km ? `${it.warranty_km.toLocaleString('pt-BR')} km` : '',
-      it.item_type === 'mao_de_obra' && it.labor_minutes
-        ? `${it.labor_minutes} min`
-        : '',
-    ].filter(Boolean).join(' · ');
+    const isLabor = it.item_type === 'mao_de_obra';
+    const qtyLabel = isLabor && it.labor_minutes
+      ? `${it.labor_minutes} min`
+      : it.quantity.toLocaleString('pt-BR');
+    const unitLabel = isLabor && it.hourly_rate
+      ? `${formatCurrency(it.hourly_rate)}/h`
+      : formatCurrency(it.unit_price);
     return `
       <tr>
         <td>${esc(TYPE_LABEL[it.item_type] ?? it.item_type)}</td>
-        <td>${esc(it.description)}${extra ? `<div class="muted">${esc(extra)}</div>` : ''}</td>
-        <td class="center">${it.quantity.toLocaleString('pt-BR')}</td>
-        <td class="right">${formatCurrency(it.unit_price)}</td>
+        <td>${esc(it.description)}</td>
+        <td>${esc(it.sku ?? '—')}</td>
+        <td>${esc(it.brand ?? '—')}</td>
+        <td>${esc(it.category ?? '—')}</td>
+        <td>${esc(it.origin ? ORIGIN_LABEL[it.origin] ?? it.origin : '—')}</td>
+        <td class="center">${qtyLabel}</td>
+        <td class="right">${unitLabel}</td>
         <td class="right">${(it.discount_percent ?? 0).toLocaleString('pt-BR')}%</td>
+        <td class="center">${it.warranty_months ?? '—'}</td>
+        <td class="center">${it.warranty_km != null ? it.warranty_km.toLocaleString('pt-BR') : '—'}</td>
         <td class="right">${formatCurrency(lineItemNet(it))}</td>
       </tr>`;
   }).join('');
@@ -81,36 +87,33 @@ export function printBudgetProposal(
 <meta charset="UTF-8">
 <title>Proposta ${esc(data.osNumber)}</title>
 <style>
-  @page { size: A4; margin: 14mm; }
+  @page { size: A4 landscape; margin: 10mm; }
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  body { font-family: Arial, Helvetica, sans-serif; color: #111; font-size: 11px; line-height: 1.45; }
-  h1 { font-size: 18px; margin-bottom: 4px; }
-  .meta { color: #555; margin-bottom: 14px; }
+  body { font-family: Arial, Helvetica, sans-serif; color: #111; font-size: 10px; line-height: 1.4; }
+  h1 { font-size: 16px; margin-bottom: 4px; }
+  .meta { color: #555; margin-bottom: 10px; font-size: 10px; }
   table { width: 100%; border-collapse: collapse; margin-top: 8px; }
-  th { background: #1e3a5f; color: #fff; font-size: 9px; padding: 6px; text-align: left; }
-  td { border: 1px solid #ddd; padding: 6px; vertical-align: top; }
+  th { background: #1e3a5f; color: #fff; font-size: 8px; padding: 5px 4px; text-align: left; white-space: nowrap; }
+  td { border: 1px solid #ddd; padding: 4px; vertical-align: top; font-size: 9px; }
   td.right, th.right { text-align: right; white-space: nowrap; }
-  td.center { text-align: center; }
-  .muted { font-size: 9px; color: #666; margin-top: 2px; }
-  .totals { margin-top: 12px; width: 280px; margin-left: auto; }
+  td.center, th.center { text-align: center; }
+  tbody tr:nth-child(even) { background: #f9fafb; }
+  .totals { margin-top: 12px; width: 300px; margin-left: auto; font-size: 10px; }
   .totals div { display: flex; justify-content: space-between; padding: 3px 0; }
-  .totals .net { font-weight: 700; font-size: 13px; border-top: 1px solid #333; margin-top: 4px; padding-top: 6px; }
+  .totals .net { font-weight: 700; font-size: 12px; border-top: 1px solid #333; margin-top: 4px; padding-top: 6px; }
 </style>
 </head>
 <body>
   <h1>Proposta de cotação — ${esc(data.osNumber)}</h1>
   <p><strong>${esc(data.title)}</strong></p>
   ${data.description ? `<p class="meta">${esc(data.description)}</p>` : ''}
-  <p class="meta">
-    ${data.deliveryDays != null ? `Prazo de entrega: ${data.deliveryDays} dia(s). ` : ''}
-    ${data.validUntil ? `Validade: ${esc(formatDate(data.validUntil))}. ` : ''}
-    ${data.startForecast ? `Previsão de início: ${esc(formatDate(data.startForecast))}.` : ''}
-  </p>
+  ${data.deliveryDays != null ? `<p class="meta">Prazo de entrega: ${data.deliveryDays} dia(s).</p>` : ''}
   <table>
     <thead>
       <tr>
-        <th>Tipo</th><th>Descrição</th><th>Qtd</th><th class="right">Unitário</th>
-        <th class="right">Desc. %</th><th class="right">Total</th>
+        <th>Tipo</th><th>Descrição</th><th>Código</th><th>Marca</th><th>Categoria</th><th>Origem</th>
+        <th class="center">Qtd / Tempo</th><th class="right">Valor unit.</th><th class="right">Desc. %</th>
+        <th class="center">Gar. (m)</th><th class="center">Gar. (km)</th><th class="right">Total</th>
       </tr>
     </thead>
     <tbody>${rows}</tbody>

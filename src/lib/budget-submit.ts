@@ -18,8 +18,6 @@ export interface BudgetSubmitItem {
 
 export interface BudgetSubmitMeta {
   delivery_days?: number | null;
-  valid_until?: string | null;
-  start_forecast?: string | null;
 }
 
 export async function submitBudgetProposal(params: {
@@ -42,8 +40,8 @@ export async function submitBudgetProposal(params: {
     p_items: params.items,
     p_meta: {
       delivery_days: params.meta?.delivery_days != null ? String(params.meta.delivery_days) : '',
-      valid_until: params.meta?.valid_until ?? '',
-      start_forecast: params.meta?.start_forecast ?? '',
+      valid_until: '',
+      start_forecast: '',
     },
   });
 
