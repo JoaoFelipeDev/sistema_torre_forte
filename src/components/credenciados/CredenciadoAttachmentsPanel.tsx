@@ -9,12 +9,17 @@ import {
 import { CredenciadoAttachment, CredenciadoDocCategory } from '../../types';
 import { toast } from '../../lib/toast';
 import { formatDatetime } from '../../lib/utils';
+import type { CnpjCompany } from '../../lib/cnpj';
 
 const CATEGORY_LABELS: Record<CredenciadoDocCategory, string> = {
   contrato_social: 'Contrato social',
   cnpj: 'CNPJ / Cartão CNPJ',
   alvara: 'Alvará / Licença',
   certificado: 'Certificado',
+  certidao_trabalhista: 'Certidão trabalhista',
+  certidao_iss: 'Certidão ISS',
+  certidao_icms: 'Certidão ICMS',
+  cnh: 'CNH do responsável',
   contrato: 'Contrato da oficina',
   termo_adesao: 'Termo de adesão',
   outro: 'Outro',
@@ -25,6 +30,8 @@ interface CredenciadoAttachmentsPanelProps {
   canUpload?: boolean;
   canDelete?: boolean;
   categories?: CredenciadoDocCategory[];
+  /** Chamado quando um PDF da categoria CNPJ é lido com sucesso (preenche o cadastro). */
+  onCnpjCardParsed?: (company: CnpjCompany) => void;
 }
 
 function isPreviewableImage(mime: string) {
@@ -36,6 +43,7 @@ export default function CredenciadoAttachmentsPanel({
   canUpload = false,
   canDelete = false,
   categories,
+  onCnpjCardParsed,
 }: CredenciadoAttachmentsPanelProps) {
   const [attachments, setAttachments] = useState<CredenciadoAttachment[]>([]);
   const [loading, setLoading] = useState(true);
@@ -105,6 +113,28 @@ export default function CredenciadoAttachmentsPanel({
         continue;
       }
       successCount++;
+
+      // Cartão CNPJ em PDF: tenta ler os dados e oferece preencher o cadastro.
+      if (category === 'cnpj' && onCnpjCardParsed && upload.mimeType === 'application/pdf') {
+        try {
+          const { parseCnpjCardPdf } = await import('../../lib/cnpj-pdf');
+          const { company } = await parseCnpjCardPdf(file);
+          onCnpjCardParsed({
+            cnpj: company.cnpj,
+            razaoSocial: company.razaoSocial ?? '',
+            nomeFantasia: company.nomeFantasia ?? '',
+            email: company.email ?? '',
+            phone: company.phone ?? '',
+            address: company.address ?? '',
+            city: company.city ?? '',
+            state: company.state ?? '',
+            contactName: '',
+            situacaoCadastral: company.situacaoCadastral ?? '',
+          });
+        } catch {
+          toast.error(`${file.name}: não consegui ler os dados do cartão CNPJ (arquivo anexado mesmo assim).`);
+        }
+      }
     }
 
     if (successCount > 0) {

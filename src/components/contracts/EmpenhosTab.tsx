@@ -13,6 +13,21 @@ interface EmpenhosTabProps {
   onCommittedChange: (value: number) => void;
 }
 
+/** Badge de validade do empenho: vencido (vermelho) ou vencendo em 30 dias (âmbar). */
+function validityBadge(validityDate: string) {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const validity = new Date(`${validityDate}T12:00:00`);
+  const diffDays = Math.ceil((validity.getTime() - today.getTime()) / 86400000);
+  if (diffDays < 0) {
+    return <span className="badge bg-signal-red-600/15 text-red-600 ml-1">Vencido</span>;
+  }
+  if (diffDays <= 30) {
+    return <span className="badge bg-amber-500/15 text-amber-700 ml-1">Vence em {diffDays}d</span>;
+  }
+  return null;
+}
+
 export default function EmpenhosTab({ contract, canEdit, onCommittedChange }: EmpenhosTabProps) {
   const { confirm } = useConfirm();
   const [notes, setNotes] = useState<CommitmentNote[]>([]);
@@ -121,6 +136,7 @@ export default function EmpenhosTab({ contract, canEdit, onCommittedChange }: Em
                   <p className="text-xs text-ink-muted">
                     Emissão: {formatDate(note.issue_date)}
                     {note.validity_date && ` · Validade: ${formatDate(note.validity_date)}`}
+                    {note.validity_date && validityBadge(note.validity_date)}
                   </p>
                   {note.favorecido && <p className="text-xs text-ink-muted mt-1">Favorecido: {note.favorecido}</p>}
                 </div>

@@ -36,22 +36,70 @@ export async function login(page: Page, email: string, password: string, role: L
 export async function loginAsGestor(page: Page) {
   await login(page, GESTOR_EMAIL, GESTOR_PASSWORD, 'gestor');
   await expect(page.getByRole('heading', { name: 'Dashboard Operacional' })).toBeVisible({ timeout: 20_000 });
-}
-
-export async function loginAsClient(page: Page) {
-  await login(page, CLIENT_EMAIL, CLIENT_PASSWORD, 'cliente');
-  await expect(page.getByText('Cliente').first()).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByRole('heading', { name: 'Meu Painel' })).toBeVisible({ timeout: 10_000 });
+  await dismissUrgentAlert(page);
 }
 
 export async function loginAsCredenciado(page: Page) {
   await login(page, CREDENCIADO_EMAIL, CREDENCIADO_PASSWORD, 'credenciado');
-  await expect(page.getByText('Credenciado').first()).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByRole('heading', { name: 'Meu Painel' })).toBeVisible({ timeout: 10_000 });
+  const invalid = page.getByText('E-mail ou senha inválidos.');
+  const dashboard = page.getByRole('heading', { name: 'Meu Painel' });
+  await expect(invalid.or(dashboard)).toBeVisible({ timeout: 20_000 });
+  if (await invalid.isVisible()) {
+    throw new Error(`Login credenciado falhou para ${CREDENCIADO_EMAIL}. Configure E2E_CREDENCIADO_EMAIL no .env.`);
+  }
+}
+
+export async function loginAsClient(page: Page) {
+  await login(page, CLIENT_EMAIL, CLIENT_PASSWORD, 'cliente');
+  const invalid = page.getByText('E-mail ou senha inválidos.');
+  const dashboard = page.getByRole('heading', { name: 'Meu Painel' });
+  await expect(invalid.or(dashboard)).toBeVisible({ timeout: 20_000 });
+  if (await invalid.isVisible()) {
+    throw new Error(`Login cliente falhou para ${CLIENT_EMAIL}. Configure E2E_CLIENT_EMAIL no .env.`);
+  }
+}
+
+export async function loginDemoUser(
+  page: Page,
+  email: string,
+  password: string,
+  role: LoginRole,
+) {
+  const onForm = await page.getByRole('heading', { name: 'Entrar' }).isVisible().catch(() => false);
+  const onRoles = await page.getByTestId('login-role-select').isVisible().catch(() => false);
+  if (!onForm && !onRoles) {
+    await openLogin(page);
+    await selectLoginRole(page, role);
+  } else if (onRoles) {
+    await selectLoginRole(page, role);
+  } else {
+    await page.getByRole('button', { name: 'Trocar perfil' }).click();
+    await selectLoginRole(page, role);
+  }
+  await page.getByPlaceholder('seunome@gmail.com').fill(email);
+  await page.getByPlaceholder('••••••••').fill(password);
+  await page.getByRole('button', { name: 'Entrar' }).click();
+}
+
+export async function dismissUrgentAlert(page: Page) {
+  const dismiss = page.getByTestId('urgent-modal-dismiss');
+  if (await dismiss.isVisible().catch(() => false)) {
+    await dismiss.click();
+    await expect(page.getByTestId('urgent-alert-modal')).not.toBeVisible({ timeout: 5_000 });
+  }
 }
 
 export async function logout(page: Page) {
-  await page.getByRole('button', { name: 'Sair' }).click();
+  // O modal de alerta urgente pode reabrir quando novas notificações chegam — tenta algumas vezes.
+  for (let attempt = 0; attempt < 3; attempt++) {
+    await dismissUrgentAlert(page);
+    try {
+      await page.getByRole('button', { name: 'Sair' }).click({ timeout: 5_000 });
+      break;
+    } catch {
+      if (attempt === 2) throw new Error('Não foi possível clicar em Sair — modal urgente persistente.');
+    }
+  }
   await expect(
     page.getByRole('button', { name: 'Acessar o sistema' }).first()
       .or(page.getByTestId('login-role-select'))

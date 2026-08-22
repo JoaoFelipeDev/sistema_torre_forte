@@ -384,6 +384,10 @@ export default function CredenciadosPage() {
                 credenciadoId={editing.id}
                 canUpload
                 canDelete
+                onCnpjCardParsed={(company) => {
+                  applyCnpjCompany(company);
+                  toast.success('Dados do cartão CNPJ aplicados ao cadastro — confira antes de salvar.');
+                }}
               />
             </div>
           )}

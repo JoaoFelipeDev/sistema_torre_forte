@@ -629,7 +629,9 @@ export default function ServiceOrdersPage() {
 
   const filtered = orders.filter((o) => {
     const matchSearch = o.os_number.toLowerCase().includes(search.toLowerCase()) || o.title.toLowerCase().includes(search.toLowerCase()) || (o.clients?.razao_social ?? '').toLowerCase().includes(search.toLowerCase());
-    const matchStatus = statusFilter ? o.status === statusFilter : true;
+    const matchStatus = statusFilter === 'finalizada_sem_nf'
+      ? (o.status === 'finalizada' && !o.invoice_submitted_at)
+      : statusFilter ? o.status === statusFilter : true;
     return matchSearch && matchStatus;
   });
 
@@ -727,6 +729,7 @@ export default function ServiceOrdersPage() {
         </div>
         <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="form-select w-full sm:w-52">
           <option value="">Todos os status</option>
+          <option value="finalizada_sem_nf">Finalizadas aguardando NF</option>
           {Object.entries(OS_STATUS_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>
       </div>

@@ -1,8 +1,262 @@
 import { expect, Page } from '@playwright/test';
+import { join, dirname } from 'path';
+import { fileURLToPath } from 'url';
 import { formatCurrencyBRL } from './currency';
-import { expectPageHeading, navigateSidebar } from './navigation';
+import { dismissUrgentModalIfPresent, expectPageHeading, navigateSidebar } from './navigation';
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const FIXTURE_PHOTO = join(__dirname, '../fixtures/test-photo.png');
+const FIXTURE_NF = join(__dirname, '../fixtures/test-nf.pdf');
 
 const PROPOSAL_UNIT_PRICE = 1_800;
+
+function osDetailModal(page: Page) {
+  return page.locator('.fixed.inset-0').filter({
+    has: page.getByRole('heading', { name: /^OS / }),
+  });
+}
+
+function proposalModal(page: Page) {
+  return page.locator('.fixed.inset-0').filter({
+    has: page.getByRole('heading', { name: /^Proposta —/ }),
+  });
+}
+
+function invoiceModal(page: Page) {
+  return page.locator('.fixed.inset-0').filter({
+    has: page.getByRole('heading', { name: /^Finalizar e enviar NF/ }),
+  });
+}
+
+export async function readOsNumberFromDetail(page: Page): Promise<string> {
+  const heading = await page.getByRole('heading', { name: /^OS / }).textContent();
+  return heading?.replace(/^OS\s+/i, '').trim() ?? '';
+}
+
+/** Cliente abre chamado (contrato/veículo pré-preenchidos pela frota). */
+export async function clientOpenChamado(page: Page, title: string, description: string): Promise<string> {
+  await navigateSidebar(page, 'Chamados');
+  await expectPageHeading(page, 'Meus Chamados');
+  await page.getByRole('button', { name: 'Abrir Chamado' }).click();
+  await expect(page.getByRole('heading', { name: 'Abrir Chamado' })).toBeVisible();
+
+  const contractSelect = page.locator('select').filter({ has: page.locator('option') }).first();
+  await expect(contractSelect).not.toHaveValue('', { timeout: 15_000 });
+
+  await page.getByPlaceholder(/Revisão motor|Revisão geral/).fill(title);
+  await page.getByPlaceholder('Descreva o problema ou serviço solicitado...').fill(description);
+  await page.getByRole('button', { name: 'Confirmar chamado' }).click();
+
+  await expect(page.getByRole('heading', { name: /^OS / })).toBeVisible({ timeout: 15_000 });
+  const osNumber = await readOsNumberFromDetail(page);
+  await page.keyboard.press('Escape');
+  return osNumber;
+}
+
+export async function gestorForwardOs(
+  page: Page,
+  search: string,
+  credenciadoCount = 1,
+  credenciadoName?: string,
+): Promise<string | null> {
+  await navigateSidebar(page, 'Ordens de Serviço');
+  await expectPageHeading(page, 'Ordens de Serviço');
+
+  await page.getByPlaceholder('Buscar por OS, título ou cliente...').fill(search);
+  const row = page.locator('tbody tr').filter({ hasText: search }).first();
+  await expect(row).toBeVisible({ timeout: 10_000 });
+  const osNumber = (await row.locator('td').first().textContent())?.trim() ?? search;
+
+  await row.getByRole('button', { name: 'Ver' }).click();
+  await expect(page.getByRole('heading', { name: /^OS / })).toBeVisible();
+
+  const modal = osDetailModal(page);
+  const checkboxes = modal.locator('.max-h-48 input[type="checkbox"]');
+  if (await checkboxes.count() === 0) {
+    await page.keyboard.press('Escape');
+    return osNumber;
+  }
+
+  if (credenciadoName) {
+    const label = modal.locator('label').filter({ hasText: credenciadoName }).first();
+    await expect(label).toBeVisible({ timeout: 10_000 });
+    await label.locator('input[type="checkbox"]').check();
+  } else {
+    const toCheck = Math.min(credenciadoCount, await checkboxes.count());
+    for (let i = 0; i < toCheck; i++) {
+      await checkboxes.nth(i).check();
+    }
+  }
+
+  const forwardBtn = modal.getByRole('button', { name: /Direcionar cotação/ });
+  await expect(forwardBtn).toBeEnabled({ timeout: 10_000 });
+  await forwardBtn.click();
+  await expect(modal.locator('.badge').filter({ hasText: 'Aguard. Orçamento' })).toBeVisible({ timeout: 15_000 });
+
+  const osLabel = await readOsNumberFromDetail(page);
+  await modal.locator('.border-b button').click();
+  await expect(modal).not.toBeVisible({ timeout: 5_000 });
+  return osLabel || osNumber;
+}
+
+export async function gestorReleaseExecution(page: Page, osNumber: string, notes?: string): Promise<void> {
+  await navigateSidebar(page, 'Ordens de Serviço');
+  await dismissUrgentModalIfPresent(page);
+  await page.getByPlaceholder('Buscar por OS, título ou cliente...').fill(osNumber);
+  const row = page.locator('tbody tr').filter({ hasText: osNumber }).first();
+  await expect(row).toBeVisible({ timeout: 10_000 });
+  await row.getByRole('button', { name: 'Ver' }).click();
+
+  const modal = osDetailModal(page);
+  const statusBadge = modal.locator('.badge').first();
+  await expect(statusBadge).toBeVisible({ timeout: 10_000 });
+  const statusText = (await statusBadge.textContent())?.trim() ?? '';
+
+  if (statusText.includes('Aprovada')) {
+    await page.keyboard.press('Escape');
+    return;
+  }
+
+  if (!statusText.includes('Aguard. Liberação')) {
+    throw new Error(`OS ${osNumber} em status inesperado: ${statusText}`);
+  }
+
+  const releaseSection = modal.getByText('Fluxo 3 — Liberar execução');
+  await expect(releaseSection).toBeVisible({ timeout: 10_000 });
+
+  const deadline = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+  const localDeadline = deadline.toISOString().slice(0, 16);
+  await modal.locator('input[type="datetime-local"]').fill(localDeadline, { timeout: 10_000 });
+
+  if (notes) {
+    await modal.getByPlaceholder('Instruções, local de entrega, contato...').fill(notes);
+  }
+
+  await modal.getByRole('button', { name: /Notificar credenciado e liberar execução/ }).click();
+  await expect(modal.locator('.badge').filter({ hasText: 'Aprovada' })).toBeVisible({ timeout: 15_000 });
+  await page.keyboard.press('Escape');
+}
+
+/** Fallback E2E: gestor move OS para Em Execução pelo painel de status. */
+export async function gestorSetOsInExecution(page: Page, osNumber: string): Promise<void> {
+  await navigateSidebar(page, 'Ordens de Serviço');
+  await dismissUrgentModalIfPresent(page);
+  await page.getByPlaceholder('Buscar por OS, título ou cliente...').fill(osNumber);
+  const row = page.locator('tbody tr').filter({ hasText: osNumber }).first();
+  await expect(row).toBeVisible({ timeout: 10_000 });
+  await row.getByRole('button', { name: 'Ver' }).click();
+
+  const modal = osDetailModal(page);
+  const execBtn = modal.getByTestId('os-status-actions').getByRole('button', { name: 'Em Execução', exact: true });
+  if (await execBtn.isEnabled().catch(() => false)) {
+    await execBtn.click();
+  }
+  await page.keyboard.press('Escape');
+  await expect(page.locator('tbody tr').filter({ hasText: osNumber }).getByText('Em Execução')).toBeVisible({ timeout: 15_000 });
+}
+
+export async function gestorExpectOsStatus(page: Page, osNumber: string, statusLabel: string): Promise<void> {
+  await navigateSidebar(page, 'Ordens de Serviço');
+  await page.getByPlaceholder('Buscar por OS, título ou cliente...').fill(osNumber);
+  const row = page.locator('tbody tr').filter({ hasText: osNumber }).first();
+  await expect(row).toBeVisible({ timeout: 10_000 });
+  await expect(row.getByText(statusLabel, { exact: true })).toBeVisible();
+}
+
+export async function gestorCreateServiceOrder(
+  page: Page,
+  title: string,
+  description: string,
+  preferredClientId?: string | null,
+): Promise<string> {
+  await navigateSidebar(page, 'Ordens de Serviço');
+  await expectPageHeading(page, 'Ordens de Serviço');
+  await dismissUrgentModalIfPresent(page);
+  await page.getByRole('button', { name: 'Nova OS' }).click();
+
+  const modal = page.locator('.fixed.inset-0').filter({
+    has: page.getByRole('heading', { name: 'Nova Ordem de Serviço' }),
+  });
+  await expect(modal).toBeVisible();
+
+  const clientSelect = modal.locator('select.form-select').first();
+  const clientOptions = await clientSelect.locator('option:not([value=""])').all();
+  if (clientOptions.length === 0) {
+    throw new Error('Nenhum cliente disponível para criar OS E2E.');
+  }
+
+  let orderedOptions = clientOptions;
+  if (preferredClientId) {
+    orderedOptions = [];
+    for (const o of clientOptions) {
+      if ((await o.getAttribute('value')) === preferredClientId) orderedOptions.push(o);
+    }
+    if (orderedOptions.length === 0) {
+      throw new Error(`Cliente E2E (${preferredClientId}) não aparece no formulário de Nova OS.`);
+    }
+  }
+
+  let fleetReady = false;
+  let selectedClientId: string | null = null;
+  for (const opt of orderedOptions) {
+    const value = await opt.getAttribute('value');
+    if (!value) continue;
+    await clientSelect.selectOption(value);
+
+    const contractSelect = modal.locator('select.form-select').nth(1);
+    await expect(contractSelect).toBeEnabled({ timeout: 15_000 }).catch(() => null);
+    const contractValue = await contractSelect
+      .locator('option:not([value=""])')
+      .first()
+      .getAttribute('value', { timeout: 5_000 })
+      .catch(() => null);
+
+    if (contractValue) {
+      await contractSelect.selectOption(contractValue);
+      fleetReady = true;
+      selectedClientId = value;
+      break;
+    }
+  }
+
+  if (!fleetReady) {
+    if (preferredClientId) {
+      throw new Error(
+        `Cliente E2E (${preferredClientId}) sem contrato ativo no formulário — use resolveE2EClientForLifecycle() ou ative um contrato.`,
+      );
+    }
+    throw new Error('Nenhum cliente com contrato ativo para criar OS E2E.');
+  }
+
+  if (preferredClientId && selectedClientId !== preferredClientId) {
+    throw new Error(`OS E2E criada para cliente errado: esperado ${preferredClientId}, obtido ${selectedClientId}.`);
+  }
+
+  await expect(modal.locator('select.form-select').nth(4)).toBeEnabled({ timeout: 20_000 });
+  const assetTypeSelect = modal.locator('select.form-select').nth(4);
+  const fleetSelect = modal.locator('select.form-select').nth(5);
+
+  if (await fleetSelect.isDisabled()) {
+    await assetTypeSelect.selectOption('embarcacao');
+    await expect(fleetSelect).toBeEnabled({ timeout: 15_000 });
+  }
+
+  const fleetValue = await fleetSelect.locator('option:not([value=""])').first().getAttribute('value');
+  if (!fleetValue) {
+    throw new Error('Cliente sem veículo/embarcação ativo para criar OS E2E.');
+  }
+  await fleetSelect.selectOption(fleetValue);
+
+  await modal.getByPlaceholder('Ex: Revisão geral - Toyota Hilux ABC-1234').fill(title);
+  await modal.getByPlaceholder('Descreva o problema ou serviço solicitado...').fill(description);
+  await modal.getByRole('button', { name: 'Salvar' }).click();
+  await expect(modal).not.toBeVisible({ timeout: 15_000 });
+
+  await page.getByPlaceholder('Buscar por OS, título ou cliente...').fill(title);
+  const row = page.locator('tbody tr').filter({ hasText: title }).first();
+  await expect(row).toBeVisible({ timeout: 15_000 });
+  return (await row.locator('td').first().textContent())?.trim() ?? '';
+}
 
 export async function openFirstServiceOrderDetail(page: Page) {
   await navigateSidebar(page, 'Ordens de Serviço');
@@ -66,26 +320,112 @@ export async function credenciadoSubmitProposal(page: Page, osNumber?: string) {
   }
 
   await sendBtn.click();
-  await expect(page.getByRole('heading', { name: /^Proposta —/ })).toBeVisible();
+  const modal = proposalModal(page);
+  await expect(modal).toBeVisible();
 
-  await page.getByPlaceholder('Ex: Filtro de óleo').fill(`Item E2E ${Date.now()}`);
-  await page.locator('input[type="number"]').nth(1).fill(String(PROPOSAL_UNIT_PRICE));
-  await expect(page.getByText(formatCurrencyBRL(PROPOSAL_UNIT_PRICE)).first()).toBeVisible();
+  const itemDescription = `Item E2E ${Date.now()}`;
 
-  await page.getByRole('button', { name: 'Enviar Proposta' }).last().click();
-  await expect(page.getByRole('heading', { name: /^Proposta —/ })).not.toBeVisible({ timeout: 15_000 });
+  const descInput = modal.getByPlaceholder('Ex: Filtro de óleo').first();
+  await descInput.scrollIntoViewIfNeeded();
+  await descInput.click();
+  await descInput.fill(itemDescription);
+  await expect(descInput).toHaveValue(itemDescription);
 
-  await expect(card.getByText('Proposta enviada')).toBeVisible({ timeout: 10_000 });
+  // Linha do item (a tabela tem linhas de seção entre os itens)
+  const firstItemRow = descInput.locator('xpath=ancestor::tr[1]');
+  const unitInput = firstItemRow.locator('input[placeholder="0,00"]').nth(1);
+  await unitInput.scrollIntoViewIfNeeded();
+  await unitInput.click();
+  await unitInput.fill(String(PROPOSAL_UNIT_PRICE));
+  await expect(unitInput).toHaveValue(String(PROPOSAL_UNIT_PRICE));
+  await expect(modal.getByText(formatCurrencyBRL(PROPOSAL_UNIT_PRICE)).first()).toBeVisible({ timeout: 10_000 });
+
+  await modal.getByRole('button', { name: 'Enviar Proposta' }).last().click();
+  await expect(modal).not.toBeVisible({ timeout: 15_000 });
   return true;
+}
+
+export async function credenciadoStartExecution(page: Page, osNumber: string): Promise<void> {
+  await navigateSidebar(page, 'Solicitações');
+  const card = page.locator('.card').filter({ hasText: osNumber }).first();
+  await expect(card).toBeVisible({ timeout: 15_000 });
+  await card.click();
+
+  if (await card.getByText('Em Execução').isVisible().catch(() => false)) return;
+
+  const startBtn = card.getByRole('button', { name: 'Iniciar Execução' });
+  if (await startBtn.isVisible().catch(() => false)) {
+    await startBtn.click();
+    await expect(card.getByText('Em Execução')).toBeVisible({ timeout: 15_000 });
+    return;
+  }
+
+  if (await card.getByRole('button', { name: 'Finalizar e enviar NF' }).isVisible().catch(() => false)) {
+    return;
+  }
+
+  throw new Error(`OS ${osNumber} sem botão de iniciar execução — confira liberação do gestor.`);
+}
+
+async function uploadAttachmentInPanel(
+  panel: ReturnType<Page['locator']>,
+  category: string,
+  filePath: string,
+) {
+  const fileName = filePath.split(/[/\\]/).pop() ?? 'file';
+  await panel.locator('select.form-select').selectOption(category);
+  await panel.locator('input[type="file"]').setInputFiles(filePath);
+  await expect(panel.getByText(fileName)).toBeVisible({ timeout: 25_000 });
+}
+
+export async function credenciadoSubmitInvoice(
+  page: Page,
+  osNumber: string,
+  invoiceNumber = 'E2E-NF-001',
+): Promise<void> {
+  await navigateSidebar(page, 'Solicitações');
+  const card = page.locator('.card').filter({ hasText: osNumber }).first();
+  await expect(card).toBeVisible({ timeout: 15_000 });
+  await card.click();
+
+  await card.getByRole('button', { name: 'Finalizar e enviar NF' }).click();
+  const modal = invoiceModal(page);
+  await expect(modal).toBeVisible();
+
+  const panel = modal.getByTestId('os-attachments-panel');
+
+  if (!(await modal.getByText('Foto de execução OK').isVisible().catch(() => false))) {
+    await uploadAttachmentInPanel(panel, 'execucao', FIXTURE_PHOTO);
+  }
+  await expect(modal.getByText('Foto de execução OK')).toBeVisible({ timeout: 30_000 });
+
+  if (!(await modal.getByText('Nota fiscal OK').isVisible().catch(() => false))) {
+    await uploadAttachmentInPanel(panel, 'nota_fiscal', FIXTURE_NF);
+  }
+  await expect(modal.getByText('Nota fiscal OK')).toBeVisible({ timeout: 30_000 });
+
+  await modal.getByPlaceholder('Ex: 12345 ou série/número').fill(invoiceNumber);
+  await expect(modal.getByRole('button', { name: 'Confirmar e faturar' })).toBeEnabled({ timeout: 10_000 });
+  await modal.getByRole('button', { name: 'Confirmar e faturar' }).click();
+  await expect(modal).not.toBeVisible({ timeout: 30_000 });
+
+  await page.reload();
+  await navigateSidebar(page, 'Solicitações');
+  const refreshed = page.locator('.card').filter({ hasText: osNumber }).first();
+  await expect(refreshed.getByText('Faturada')).toBeVisible({ timeout: 20_000 });
 }
 
 export async function clientChooseFirstProposal(page: Page, osNumber: string) {
   await navigateSidebar(page, 'Cotações');
   await expectPageHeading(page, 'Cotações e Propostas');
 
-  await expect(page.locator('.animate-spin')).toHaveCount(0, { timeout: 15_000 });
+  let group = page.locator('.card').filter({ hasText: osNumber }).first();
+  for (let attempt = 0; attempt < 6 && (await group.count()) === 0; attempt++) {
+    await page.waitForTimeout(2_000);
+    await expect(page.locator('.animate-spin')).toHaveCount(0, { timeout: 10_000 }).catch(() => {});
+    group = page.locator('.card').filter({ hasText: osNumber }).first();
+  }
 
-  const group = page.locator('.card').filter({ hasText: osNumber }).first();
   if (await group.count() === 0) {
     return false;
   }

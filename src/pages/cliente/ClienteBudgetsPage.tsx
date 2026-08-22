@@ -264,7 +264,7 @@ export default function ClienteBudgetsPage() {
                           <thead>
                             <tr className="text-xs text-steel-400 uppercase">
                               <th className="text-left py-2">Credenciado</th>
-                              <th className="text-right py-2">Total</th>
+                              <th className="text-right py-2">Você paga</th>
                               <th className="text-left py-2">Enviado</th>
                               <th className="py-2" />
                             </tr>
@@ -340,7 +340,7 @@ export default function ClienteBudgetsPage() {
                 líquido {formatCurrency(budgetNetTotal(selectedBudget))}
               </p>
             )}
-            <p className="text-sm font-bold text-right">Total {formatCurrency(budgetNetTotal(selectedBudget))}</p>
+            <p className="text-sm font-bold text-right">Você paga: {formatCurrency(budgetNetTotal(selectedBudget))}</p>
             {selectedBudget.status === 'pendente' && (
               <div className="flex gap-3">
                 <button type="button" onClick={() => { setApprovalMode('reject'); setApprovalOpen(true); }} className="btn-danger flex-1 justify-center">

@@ -13,7 +13,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { notifyClientUsers, notifyCredenciadoUsers, resolveNotificationsForServiceOrder } from '../../lib/notifications';
 import { notifyPropostaEnviada } from '../../lib/os-workflow';
 import { submitBudgetProposal } from '../../lib/budget-submit';
-import { budgetNetTotal } from '../../lib/credenciado-finance';
+import { budgetNetTotal, osLineFinance } from '../../lib/credenciado-finance';
 import { consumeOpenBudgetOsId, OPEN_TARGET_EVENT } from '../../contexts/NavigationContext';
 
 const ELIGIBLE_OS_STATUSES = ['aguardando_orcamento', 'aguardando_aprovacao', 'aguardando_diagnostico', 'em_analise', 'aberta'] as const;
@@ -139,7 +139,7 @@ export default function BudgetsPage() {
   async function loadData() {
     setLoading(true);
     const [b, cr] = await Promise.all([
-      supabase.from('budgets').select('*, credenciados(razao_social), service_orders:service_orders!budgets_service_order_id_fkey(os_number, title, status, client_id, diagnosis, description, clients(razao_social), contracts(*))').order('created_at', { ascending: false }),
+      supabase.from('budgets').select('*, credenciados(razao_social, torre_fee_percent), service_orders:service_orders!budgets_service_order_id_fkey(os_number, title, status, client_id, diagnosis, description, clients(razao_social), contracts(*))').order('created_at', { ascending: false }),
       supabase.from('credenciados').select('id, razao_social').eq('status', 'ativo').order('razao_social'),
     ]);
     setBudgets(b.data as BudgetWithRels[] ?? []);
@@ -407,7 +407,8 @@ export default function BudgetsPage() {
                 <th className="text-right px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Peças</th>
                 <th className="text-right px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Serviços</th>
                 <th className="text-right px-5 py-3 text-xs font-semibold text-steel-400 uppercase">M.O.</th>
-                <th className="text-right px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Total</th>
+                <th className="text-right px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Cliente paga</th>
+                <th className="text-right px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Cred. recebe</th>
                 <th className="px-5 py-3" />
               </tr>
             </thead>
@@ -424,6 +425,9 @@ export default function BudgetsPage() {
                   <td className="px-5 py-3 text-right text-fog-200">{formatCurrency(b.total_services)}</td>
                   <td className="px-5 py-3 text-right text-fog-200">{formatCurrency(b.total_labor)}</td>
                   <td className="px-5 py-3 text-right font-bold text-fog-100">{formatCurrency(budgetNetTotal(b))}</td>
+                  <td className="px-5 py-3 text-right font-semibold text-cyan-300">
+                    {formatCurrency(osLineFinance(budgetNetTotal(b), Number(b.credenciados?.torre_fee_percent ?? 0)).net)}
+                  </td>
                   <td className="px-5 py-3">
                     <button onClick={() => openDetail(b)} className="text-xs px-2 py-1 rounded border border-steel-600/25 text-steel-400 hover:border-brass-500/40 hover:text-brass-500 transition-colors">Ver</button>
                   </td>
@@ -599,16 +603,17 @@ export default function BudgetsPage() {
               </div>
             )}
 
-            <div className="bg-chart-5/10 rounded-xl p-4 grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
+            <div className="bg-chart-5/10 rounded-xl p-4 grid grid-cols-2 sm:grid-cols-5 gap-3 text-center">
               {[
                 { label: 'Peças', value: selectedBudget.total_parts },
                 { label: 'Serviços', value: selectedBudget.total_services },
                 { label: 'Mão de Obra', value: selectedBudget.total_labor },
-                { label: 'Líquido', value: budgetNetTotal(selectedBudget) },
+                { label: 'Cliente paga', value: budgetNetTotal(selectedBudget) },
+                { label: 'Cred. recebe', value: osLineFinance(budgetNetTotal(selectedBudget), Number(selectedBudget.credenciados?.torre_fee_percent ?? 0)).net },
               ].map((s) => (
                 <div key={s.label}>
                   <p className="text-xs text-brass-500 mb-0.5">{s.label}</p>
-                  <p className={`font-bold ${s.label === 'Líquido' ? 'text-cyan-200 text-base' : 'text-cyan-300'}`}>{formatCurrency(s.value)}</p>
+                  <p className={`font-bold ${s.label === 'Cliente paga' ? 'text-cyan-200 text-base' : 'text-cyan-300'}`}>{formatCurrency(s.value)}</p>
                 </div>
               ))}
             </div>

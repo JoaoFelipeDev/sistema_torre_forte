@@ -25,6 +25,8 @@ export interface BudgetProposalPrintData {
   contractualDiscountPercent: number;
   items: BudgetProposalPrintItem[];
   notes?: string;
+  /** Contrato com retenção de impostos federais na NF (exibe aviso no rodapé). */
+  taxWithholding?: boolean;
 }
 
 function esc(value: string | undefined | null): string {
@@ -47,6 +49,20 @@ const ORIGIN_LABEL: Record<string, string> = {
   genuino: 'Genuíno',
 };
 
+const SECTION_ORDER = ['peca', 'servico', 'mao_de_obra'] as const;
+const SECTION_LABEL: Record<string, string> = {
+  peca: 'Peças',
+  servico: 'Serviços',
+  mao_de_obra: 'Mão de Obra',
+};
+
+/** warranty_months (1/2/3/6) → rótulo em dias (30/60/90/180). */
+function warrantyDaysLabel(months: number | null | undefined): string {
+  if (months == null) return '—';
+  const days = months * 30;
+  return `${days} dias`;
+}
+
 export function printBudgetProposal(
   data: BudgetProposalPrintData,
 ): { ok: true } | { ok: false; error: string } {
@@ -56,7 +72,8 @@ export function printBudgetProposal(
   }
 
   const summary = summarizeBudgetItems(data.items, data.contractualDiscountPercent);
-  const rows = data.items.map((it) => {
+
+  const itemRow = (it: BudgetProposalPrintItem) => {
     const isLabor = it.item_type === 'mao_de_obra';
     const qtyLabel = isLabor && it.labor_minutes
       ? `${it.labor_minutes} min`
@@ -75,10 +92,26 @@ export function printBudgetProposal(
         <td class="center">${qtyLabel}</td>
         <td class="right">${unitLabel}</td>
         <td class="right">${(it.discount_percent ?? 0).toLocaleString('pt-BR')}%</td>
-        <td class="center">${it.warranty_months ?? '—'}</td>
+        <td class="center">${warrantyDaysLabel(it.warranty_months)}</td>
         <td class="center">${it.warranty_km != null ? it.warranty_km.toLocaleString('pt-BR') : '—'}</td>
         <td class="right">${formatCurrency(lineItemNet(it))}</td>
       </tr>`;
+  };
+
+  const sectionNet = (t: string) =>
+    t === 'peca' ? summary.partsNet : t === 'servico' ? summary.servicesNet : summary.laborNet;
+
+  const rows = SECTION_ORDER.map((sectionType) => {
+    const sectionItems = data.items.filter((it) => it.item_type === sectionType);
+    if (sectionItems.length === 0) return '';
+    return `
+      <tr class="section">
+        <td colspan="12">
+          <span>${esc(SECTION_LABEL[sectionType])}</span>
+          <span class="section-total">${formatCurrency(sectionNet(sectionType))}</span>
+        </td>
+      </tr>
+      ${sectionItems.map(itemRow).join('')}`;
   }).join('');
 
   const html = `<!DOCTYPE html>
@@ -98,6 +131,9 @@ export function printBudgetProposal(
   td.right, th.right { text-align: right; white-space: nowrap; }
   td.center, th.center { text-align: center; }
   tbody tr:nth-child(even) { background: #f9fafb; }
+  tr.section td { background: #e8eef5; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; font-size: 9px; }
+  tr.section .section-total { float: right; text-transform: none; }
+  .tax-note { margin-top: 12px; padding: 6px 8px; background: #fef3c7; border: 1px solid #f59e0b; font-size: 9px; }
   .totals { margin-top: 12px; width: 300px; margin-left: auto; font-size: 10px; }
   .totals div { display: flex; justify-content: space-between; padding: 3px 0; }
   .totals .net { font-weight: 700; font-size: 12px; border-top: 1px solid #333; margin-top: 4px; padding-top: 6px; }
@@ -113,7 +149,7 @@ export function printBudgetProposal(
       <tr>
         <th>Tipo</th><th>Descrição</th><th>Código</th><th>Marca</th><th>Categoria</th><th>Origem</th>
         <th class="center">Qtd / Tempo</th><th class="right">Valor unit.</th><th class="right">Desc. %</th>
-        <th class="center">Gar. (m)</th><th class="center">Gar. (km)</th><th class="right">Total</th>
+        <th class="center">Garantia</th><th class="center">Gar. (km)</th><th class="right">Total</th>
       </tr>
     </thead>
     <tbody>${rows}</tbody>
@@ -129,6 +165,7 @@ export function printBudgetProposal(
     ${summary.contractualDiscount > 0 ? `<div><span>Desc. contratual (${summary.contractualDiscountPercent.toLocaleString('pt-BR')}%)</span><span>- ${formatCurrency(summary.contractualDiscount)}</span></div>` : ''}
     <div class="net"><span>Total líquido</span><span>${formatCurrency(summary.net)}</span></div>
   </div>
+  ${data.taxWithholding ? '<p class="tax-note"><strong>Retenção de impostos:</strong> o destinatário deste contrato retém impostos federais (IR, PIS, COFINS, CSLL etc.) na nota fiscal, conforme legislação aplicável.</p>' : ''}
   ${data.notes ? `<p style="margin-top:16px;"><strong>Observações:</strong><br>${esc(data.notes)}</p>` : ''}
   <script>window.onload = function() { setTimeout(function() { window.print(); }, 350); };</script>
 </body>

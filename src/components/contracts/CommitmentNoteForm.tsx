@@ -184,6 +184,33 @@ export default function CommitmentNoteForm({ contract, onSaved, onCancel }: Comm
           <div>
             <label className="form-label">Data Validade</label>
             <input type="date" value={form.validity_date} onChange={f('validity_date')} className="form-input" />
+            <div className="flex gap-1.5 mt-1.5 flex-wrap">
+              {[
+                { label: '+6 meses', months: 6 },
+                { label: '+12 meses', months: 12 },
+                { label: '+24 meses', months: 24 },
+              ].map((opt) => (
+                <button
+                  key={opt.months}
+                  type="button"
+                  onClick={() => {
+                    const base = form.issue_date ? new Date(`${form.issue_date}T12:00:00`) : new Date();
+                    const target = new Date(base.getFullYear(), base.getMonth() + opt.months, base.getDate());
+                    setForm((prev) => ({ ...prev, validity_date: target.toISOString().slice(0, 10) }));
+                  }}
+                  className="px-2 py-0.5 rounded text-[10px] font-semibold bg-navy-800 border border-steel-600/25 text-steel-400 hover:bg-navy-700/60 transition-colors"
+                >
+                  {opt.label}
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={() => setForm((prev) => ({ ...prev, validity_date: `${prev.year || currentYear}-12-31` }))}
+                className="px-2 py-0.5 rounded text-[10px] font-semibold bg-navy-800 border border-steel-600/25 text-steel-400 hover:bg-navy-700/60 transition-colors"
+              >
+                Fim do exercício
+              </button>
+            </div>
           </div>
         </div>
       </section>

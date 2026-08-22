@@ -342,6 +342,10 @@ export type CredenciadoDocCategory =
   | 'cnpj'
   | 'alvara'
   | 'certificado'
+  | 'certidao_trabalhista'
+  | 'certidao_iss'
+  | 'certidao_icms'
+  | 'cnh'
   | 'contrato'
   | 'termo_adesao'
   | 'outro';
