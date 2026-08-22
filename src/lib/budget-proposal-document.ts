@@ -75,7 +75,6 @@ export function printBudgetProposal(
         <td>${esc(it.description)}</td>
         <td>${esc(it.sku ?? '—')}</td>
         <td>${esc(it.brand ?? '—')}</td>
-        <td>${esc(it.category ?? '—')}</td>
         <td>${esc(it.origin ? ORIGIN_LABEL[it.origin] ?? it.origin : '—')}</td>
         <td class="center">${qtyLabel}</td>
         <td class="right">${unitLabel}</td>
@@ -93,7 +92,7 @@ export function printBudgetProposal(
     if (sectionItems.length === 0) return '';
     return `
       <tr class="section">
-        <td colspan="11">
+        <td colspan="10">
           <span>${esc(SECTION_LABEL[sectionType])}</span>
           <span class="section-total">${formatCurrency(sectionNet(sectionType))}</span>
         </td>
@@ -134,7 +133,7 @@ export function printBudgetProposal(
   <table>
     <thead>
       <tr>
-        <th>Tipo</th><th>Descrição</th><th>Código</th><th>Marca</th><th>Categoria</th><th>Origem</th>
+        <th>Tipo</th><th>Descrição</th><th>Código</th><th>Marca</th><th>Origem</th>
         <th class="center">Quantidade</th><th class="right">Valor unitário</th><th class="right">Desc. %</th>
         <th class="center">Garantia</th><th class="right">Total</th>
       </tr>

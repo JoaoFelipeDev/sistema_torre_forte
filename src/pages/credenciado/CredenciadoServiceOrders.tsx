@@ -4,7 +4,7 @@ import {
 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../contexts/AuthContext';
-import { OsStatus, OsAttachmentCategory } from '../../types';
+import { OsStatus } from '../../types';
 import { OS_STATUS_COLORS, OS_STATUS_LABELS, formatCurrency, formatDate, formatDatetime, formatCurrencyInput, formatDecimalInput, parseCurrencyInput, parseDecimalInput } from '../../lib/utils';
 import Modal from '../../components/Modal';
 import OsAttachmentsPanel from '../../components/service-orders/OsAttachmentsPanel';
@@ -36,7 +36,6 @@ interface BudgetFormItem {
   unit_price: number;
   sku: string;
   brand: string;
-  category: string;
   origin: string;
   discount_percent: string;
   labor_minutes: string;
@@ -58,7 +57,6 @@ const EMPTY_ITEM: BudgetFormItem = {
   unit_price: 0,
   sku: '',
   brand: '',
-  category: '',
   origin: '',
   discount_percent: '0',
   labor_minutes: '',
@@ -101,15 +99,6 @@ function makeEmptyItem(discounts: CredenciadoDiscounts, itemType: BudgetFormItem
     item_type: itemType,
     discount_percent: String(discountForType(itemType, discounts)),
   };
-}
-
-function defaultAttachmentCategory(status: OsStatus): OsAttachmentCategory {
-  if (status === 'em_execucao') return 'execucao';
-  if (['finalizada', 'faturada', 'paga'].includes(status)) return 'finalizacao';
-  if (['aguardando_orcamento', 'aguardando_diagnostico', 'em_analise', 'aguardando_aprovacao'].includes(status)) {
-    return 'diagnostico';
-  }
-  return 'outro';
 }
 
 export default function CredenciadoServiceOrders() {
@@ -391,7 +380,7 @@ export default function CredenciadoServiceOrders() {
       unit_price: it.unit_price,
       sku: it.sku || null,
       brand: it.brand || null,
-      category: it.category || null,
+      category: null,
       origin: it.origin || null,
       discount_percent: Number(it.discount_percent) || 0,
       labor_minutes: null,
@@ -667,13 +656,6 @@ export default function CredenciadoServiceOrders() {
                       </div>
                     )}
 
-                    <OsAttachmentsPanel
-                      serviceOrderId={os.id}
-                      canUpload={!['cancelada', 'paga'].includes(os.status)}
-                      canDelete
-                      defaultCategory={defaultAttachmentCategory(os.status)}
-                    />
-
                     <div className="flex flex-wrap gap-2 pt-2">
                       {canSubmitBudget && (
                         <button
@@ -798,14 +780,13 @@ export default function CredenciadoServiceOrders() {
               Peças, serviços e material usam quantidade × valor unitário fixo (não é cobrança por hora).
             </p>
             <div className="overflow-x-auto rounded-xl border border-steel-600/25">
-              <table className="w-full min-w-[1080px] text-xs">
+              <table className="w-full min-w-[980px] text-xs">
                 <thead>
                   <tr className="bg-navy-800/80 text-steel-400 uppercase tracking-wide">
                     <th className="px-2 py-2 text-left font-semibold w-32">Tipo</th>
                     <th className="px-2 py-2 text-left font-semibold min-w-[140px]">Descrição</th>
                     <th className="px-2 py-2 text-left font-semibold w-20">Código</th>
                     <th className="px-2 py-2 text-left font-semibold w-24">Marca</th>
-                    <th className="px-2 py-2 text-left font-semibold w-24">Categoria</th>
                     <th className="px-2 py-2 text-left font-semibold w-24">Origem</th>
                     <th className="px-2 py-2 text-left font-semibold w-20">Quantidade</th>
                     <th className="px-2 py-2 text-left font-semibold w-28">Valor unitário</th>
@@ -828,7 +809,7 @@ export default function CredenciadoServiceOrders() {
                     return (
                       <Fragment key={sectionType}>
                         <tr className="bg-navy-800/70 border-t-2 border-steel-600/40">
-                          <td colSpan={12} className="px-2 py-1.5">
+                          <td colSpan={11} className="px-2 py-1.5">
                             <div className="flex items-center justify-between gap-3">
                               <span className="font-semibold text-fog-200 uppercase tracking-wide">{BUDGET_SECTION_LABELS[sectionType]}</span>
                               <div className="flex items-center gap-3">
@@ -848,7 +829,7 @@ export default function CredenciadoServiceOrders() {
                         </tr>
                         {sectionRows.length === 0 && (
                           <tr className="border-t border-steel-600/20">
-                            <td colSpan={12} className="px-2 py-2 text-steel-500 italic">
+                            <td colSpan={11} className="px-2 py-2 text-steel-500 italic">
                               Nenhum item nesta seção — clique em &quot;Adicionar&quot;.
                             </td>
                           </tr>
@@ -879,9 +860,6 @@ export default function CredenciadoServiceOrders() {
                               </td>
                               <td className="px-2 py-2 align-top">
                                 <input className="form-input text-xs py-1.5" value={item.brand} onChange={(e) => updateItem(idx, 'brand', e.target.value)} />
-                              </td>
-                              <td className="px-2 py-2 align-top">
-                                <input className="form-input text-xs py-1.5" value={item.category} onChange={(e) => updateItem(idx, 'category', e.target.value)} />
                               </td>
                               <td className="px-2 py-2 align-top">
                                 <select className="form-select text-xs py-1.5" value={item.origin} onChange={(e) => updateItem(idx, 'origin', e.target.value)}>
