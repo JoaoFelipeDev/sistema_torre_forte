@@ -1,4 +1,5 @@
 import { supabase } from './supabase';
+import { ALERT_THRESHOLD } from './finance';
 import {
   requestOpenBudgetOs,
   requestOpenContract,
@@ -314,6 +315,90 @@ export async function resolveStaleOsAbertaNotifications(
     if (reopenSet.has(n.id)) return { ...n, read_at: undefined };
     return n;
   });
+}
+
+function contractExecutedPct(total: number, executed: number): number {
+  if (total <= 0) return 0;
+  return (Math.max(0, executed) / total) * 100;
+}
+
+/** Alerta de contrato ainda exige ação com base no executado (não empenhado). */
+function contractAlertStillRelevant(
+  n: AppNotification,
+  total: number,
+  executed: number,
+): boolean {
+  const pct = contractExecutedPct(total, executed);
+  const level = typeof n.metadata?.level === 'string' ? n.metadata.level : 'warning';
+  if (level === 'critical') return pct >= 100;
+  return pct >= ALERT_THRESHOLD;
+}
+
+/**
+ * Marca como lidos alertas de contrato obsoletos (ex.: criados pela regra antiga de empenho).
+ */
+export async function resolveStaleContractAlertNotifications(
+  notifications: AppNotification[],
+): Promise<AppNotification[]> {
+  const tracked = notifications.filter(
+    (n) => n.type === 'contrato_alerta' && typeof n.metadata?.contract_id === 'string',
+  );
+  if (tracked.length === 0) return notifications;
+
+  const contractIds = [...new Set(tracked.map((n) => String(n.metadata!.contract_id)))];
+  const { data: contracts } = await supabase
+    .from('contracts')
+    .select('id, total_value, executed_value')
+    .in('id', contractIds);
+
+  const contractById = new Map(
+    (contracts ?? []).map((c) => [
+      c.id as string,
+      { total: Number(c.total_value) || 0, executed: Number(c.executed_value) || 0 },
+    ]),
+  );
+
+  const stillRelevant = (n: AppNotification) => {
+    const row = contractById.get(String(n.metadata!.contract_id));
+    if (!row) return false;
+    return contractAlertStillRelevant(n, row.total, row.executed);
+  };
+
+  const staleIds = tracked.filter((n) => !n.read_at && !stillRelevant(n)).map((n) => n.id);
+  const reopenIds = tracked.filter((n) => n.read_at && stillRelevant(n)).map((n) => n.id);
+
+  if (staleIds.length > 0) {
+    await supabase
+      .from('notifications')
+      .update({ read_at: new Date().toISOString() })
+      .in('id', staleIds);
+  }
+  if (reopenIds.length > 0) {
+    await supabase
+      .from('notifications')
+      .update({ read_at: null })
+      .in('id', reopenIds);
+  }
+  if (staleIds.length === 0 && reopenIds.length === 0) return notifications;
+
+  dispatchNotificationsUpdated();
+  const staleSet = new Set(staleIds);
+  const reopenSet = new Set(reopenIds);
+  const now = new Date().toISOString();
+  return notifications.map((n) => {
+    if (staleSet.has(n.id)) return { ...n, read_at: now };
+    if (reopenSet.has(n.id)) return { ...n, read_at: undefined };
+    return n;
+  });
+}
+
+/** Sincroniza pendências urgentes com o estado atual de OS e contratos. */
+export async function resolveStaleUrgentNotifications(
+  notifications: AppNotification[],
+): Promise<AppNotification[]> {
+  let result = await resolveStaleOsAbertaNotifications(notifications);
+  result = await resolveStaleContractAlertNotifications(result);
+  return result;
 }
 
 export async function countUnreadNotifications(): Promise<number> {

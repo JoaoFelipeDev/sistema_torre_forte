@@ -4,7 +4,7 @@ import {
   fetchNotifications,
   getNotificationPriority,
   isUrgentNotification,
-  resolveStaleOsAbertaNotifications,
+  resolveStaleUrgentNotifications,
 } from '../lib/notifications';
 
 export function useUrgentNotifications() {
@@ -13,7 +13,7 @@ export function useUrgentNotifications() {
 
   const refresh = useCallback(async () => {
     const all = await fetchNotifications(50);
-    const cleaned = await resolveStaleOsAbertaNotifications(all);
+    const cleaned = await resolveStaleUrgentNotifications(all);
     setItems(cleaned.filter(isUrgentNotification));
     setLoading(false);
   }, []);

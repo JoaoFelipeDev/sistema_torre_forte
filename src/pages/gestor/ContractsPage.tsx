@@ -349,7 +349,9 @@ export default function ContractsPage() {
                 {execOverflow && (
                   <div className="flex items-center gap-2 fin-tile fin-tile-danger rounded-lg px-3 py-2 mb-4">
                     <ShieldAlert size={14} className="text-red-500 flex-shrink-0" />
-                    <p className="text-xs font-semibold text-red-600">Executado ultrapassa o empenhado</p>
+                    <p className="text-xs font-semibold text-red-600">
+                      Executado ultrapassa o empenhado — cadastre nova NE para continuar
+                    </p>
                   </div>
                 )}
 
