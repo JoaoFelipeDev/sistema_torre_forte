@@ -62,18 +62,18 @@ export default function KpiCard({
   }, [value, format, reduced]);
 
   return (
-    <div className="kpi-card group">
+    <div className="kpi-card group text-ink">
       <div className="absolute inset-0 bg-gradient-to-br from-brass-500/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none" />
       <div className={`w-10 h-10 rounded-xl border flex items-center justify-center flex-shrink-0 ${accentStyles[accent]}`}>
         {icon}
       </div>
-      <div className="mt-3">
-        <p className="text-[11px] uppercase tracking-wider text-steel-400 font-medium">{label}</p>
-        <p className="text-2xl font-mono font-bold text-fog-100 mt-1 tabular-nums">
-          <span ref={ref}>{formatValue(value, format)}</span>
-          {suffix && <span className="text-sm text-steel-400 font-sans ml-1">{suffix}</span>}
+      <div className="mt-3 min-w-0">
+        <p className="text-[11px] uppercase tracking-wider text-ink-muted font-semibold leading-snug">{label}</p>
+        <p className="text-2xl font-mono font-bold text-ink mt-1.5 tabular-nums leading-tight">
+          <span ref={ref} className="text-ink">{formatValue(value, format)}</span>
+          {suffix && <span className="text-sm text-ink-muted font-sans ml-1">{suffix}</span>}
         </p>
-        {subtitle && <p className="text-[10px] text-steel-500 mt-0.5">{subtitle}</p>}
+        {subtitle && <p className="text-[10px] text-ink-muted mt-1">{subtitle}</p>}
       </div>
     </div>
   );

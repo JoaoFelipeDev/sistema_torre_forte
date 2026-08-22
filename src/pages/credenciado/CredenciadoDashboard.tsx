@@ -139,7 +139,7 @@ export default function CredenciadoDashboard() {
             <Radio size={16} className="text-brass-500 animate-pulse" />
             <span className="text-[11px] uppercase tracking-[0.2em] text-brass-500 font-medium">Painel do Credenciado</span>
           </div>
-          <h1 className="page-title text-glow-lime">Meu Painel</h1>
+          <h1 className="page-title text-ink">Meu Painel</h1>
           <p className="page-subtitle">
             Solicitações, orçamentos e execução em tempo real
             <span className="text-steel-500">
@@ -153,13 +153,13 @@ export default function CredenciadoDashboard() {
       </div>
 
       {aguardandoOrcamento.length > 0 && (
-        <div className="bg-amber-500/10 border border-amber-500/25 rounded-xl px-5 py-4 flex items-start gap-3">
-          <AlertCircle size={18} className="text-amber-400 flex-shrink-0 mt-0.5" />
+        <div className="bg-amber-50 border border-amber-200 rounded-xl px-5 py-4 flex items-start gap-3">
+          <AlertCircle size={18} className="text-amber-600 flex-shrink-0 mt-0.5" />
           <div>
-            <p className="text-sm font-semibold text-amber-200">
+            <p className="text-sm font-semibold text-amber-950">
               {aguardandoOrcamento.length} OS aguardando seu orçamento
             </p>
-            <p className="text-xs text-amber-300/80 mt-0.5">
+            <p className="text-xs text-amber-900/90 mt-0.5">
               Acesse &quot;Solicitações&quot; para enviar os orçamentos pendentes.
             </p>
           </div>
@@ -167,13 +167,13 @@ export default function CredenciadoDashboard() {
       )}
 
       {emExecucao.length > 0 && (
-        <div className="bg-brass-500/10 border border-brass-500/25 rounded-xl px-5 py-4 flex items-start gap-3">
-          <CheckCircle size={18} className="text-brass-500 flex-shrink-0 mt-0.5" />
+        <div className="bg-brass-500/10 border border-brass-500/30 rounded-xl px-5 py-4 flex items-start gap-3">
+          <CheckCircle size={18} className="text-brass-600 flex-shrink-0 mt-0.5" />
           <div>
-            <p className="text-sm font-semibold text-fog-100">
+            <p className="text-sm font-semibold text-ink">
               {emExecucao.length} OS aprovada{emExecucao.length > 1 ? 's' : ''} — execute o serviço
             </p>
-            <p className="text-xs text-steel-400 mt-0.5">
+            <p className="text-xs text-ink-muted mt-0.5">
               Acesse &quot;Solicitações&quot; para iniciar ou finalizar a execução.
             </p>
           </div>
@@ -196,9 +196,9 @@ export default function CredenciadoDashboard() {
       </div>
 
       {pendentes.length > 0 && (
-        <div className="bg-amber-500/10 border border-amber-500/25 rounded-xl px-5 py-4 flex items-center gap-3">
-          <Clock size={18} className="text-amber-400 flex-shrink-0" />
-          <p className="text-sm text-amber-200">
+        <div className="bg-amber-50 border border-amber-200 rounded-xl px-5 py-4 flex items-center gap-3">
+          <Clock size={18} className="text-amber-600 flex-shrink-0" />
+          <p className="text-sm text-amber-950">
             <span className="font-bold">{pendentes.length} orçamento{pendentes.length > 1 ? 's' : ''}</span>
             {' '}aguardando aprovação.
           </p>

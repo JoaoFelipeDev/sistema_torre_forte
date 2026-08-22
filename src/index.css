@@ -189,7 +189,7 @@
     @apply bg-navy-800;
   }
   .page-title {
-    @apply text-2xl font-display font-bold text-fog-100 tracking-tight;
+    @apply text-2xl font-display font-bold text-ink tracking-tight;
   }
   .page-subtitle {
     @apply text-steel-500 text-sm mt-0.5;
@@ -204,7 +204,10 @@
     @apply bg-navy-900 border-steel-600/20 shadow-panel;
   }
   .kpi-card {
-    @apply dashboard-panel flex flex-col gap-2 relative overflow-hidden;
+    @apply dashboard-panel flex flex-col gap-2 relative overflow-hidden bg-paper text-ink;
+  }
+  .kpi-card ::selection {
+    @apply bg-brass-500/25 text-ink;
   }
   .data-table-divider {
     @apply divide-y divide-accent-gray/70;
