@@ -82,7 +82,11 @@ export default function Layout({ activeModule, onNavigate, children }: LayoutPro
           <NotificationBell onNavigate={navigate} />
         </div>
 
-        <UrgentAlertsBanner items={urgentItems} onNavigate={navigate} />
+        <UrgentAlertsBanner
+          items={urgentItems}
+          onNavigate={navigate}
+          onOpenModal={() => setUrgentModalOpen(true)}
+        />
 
         <main className="flex-1 overflow-y-auto bg-canvas">
           <NavigationProvider onNavigate={navigate}>
@@ -92,8 +96,8 @@ export default function Layout({ activeModule, onNavigate, children }: LayoutPro
       </div>
 
       <UrgentAlertModal
-        open={urgentModalOpen && criticalItems.length > 0}
-        items={criticalItems}
+        open={urgentModalOpen && urgentItems.length > 0}
+        items={urgentItems}
         onClose={() => setUrgentModalOpen(false)}
         onNavigate={navigate}
       />

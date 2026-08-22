@@ -4,9 +4,11 @@ import { AppNotification, getNotificationPriority, navigateToNotification } from
 interface UrgentAlertsBannerProps {
   items: AppNotification[];
   onNavigate: (module: string) => void;
+  /** Abre o modal de pendências (em vez de navegar direto). */
+  onOpenModal?: () => void;
 }
 
-export default function UrgentAlertsBanner({ items, onNavigate }: UrgentAlertsBannerProps) {
+export default function UrgentAlertsBanner({ items, onNavigate, onOpenModal }: UrgentAlertsBannerProps) {
   if (items.length === 0) return null;
 
   const hasCritical = items.some((n) => getNotificationPriority(n) === 'critical');
@@ -45,7 +47,7 @@ export default function UrgentAlertsBanner({ items, onNavigate }: UrgentAlertsBa
           <button
             type="button"
             data-testid="urgent-banner-resolve"
-            onClick={() => navigateToNotification(primary, onNavigate)}
+            onClick={() => (onOpenModal ? onOpenModal() : navigateToNotification(primary, onNavigate))}
             className={`text-xs font-bold px-3 py-1 rounded-md transition-colors ${
               hasCritical
                 ? 'bg-white text-signal-red-600 hover:bg-red-50'

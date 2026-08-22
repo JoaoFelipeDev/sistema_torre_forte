@@ -98,9 +98,9 @@ export function getNotificationPriority(n: AppNotification): NotificationPriorit
     return 'warning';
   }
   if (n.type === 'os_aberta') return 'critical';
-  if (n.type === 'orcamento_enviado' || n.type === 'os_encaminhada' || n.type === 'orcamento_reprovado') {
-    return 'warning';
-  }
+  // Credenciado: exige ação imediata (diagnóstico/orçamento ou reenvio de proposta)
+  if (n.type === 'os_encaminhada' || n.type === 'orcamento_reprovado') return 'critical';
+  if (n.type === 'orcamento_enviado') return 'warning';
   return 'normal';
 }
 
