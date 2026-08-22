@@ -142,6 +142,8 @@ export interface RegisterCommitmentNoteResult {
   committed_value: number;
 }
 
+export type UpdateCommitmentNoteResult = RegisterCommitmentNoteResult;
+
 export interface FinancialTransaction {
   id: string;
   contract_id: string;
@@ -163,9 +165,16 @@ export interface ContractFinancialSnapshot {
   executed: number;
   invoiced: number;
   paid: number;
+  /** @deprecated Use executionBalance — mantido por compatibilidade */
   availableBalance: number;
+  /** Saldo para execução: empenhado − executado */
+  executionBalance: number;
+  /** Saldo do contrato: contratado − executado */
+  contractRemaining: number;
   pctCommitted: number;
   pctExecuted: number;
+  /** Percentual do contratado já executado (base para alertas) */
+  pctContractUsed: number;
 }
 
 export interface ApproveBudgetResult {

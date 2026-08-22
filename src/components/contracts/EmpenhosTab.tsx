@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { FileText, Loader2, Plus, Trash2 } from 'lucide-react';
+import { FileText, Loader2, Pencil, Plus, Trash2 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { Client, CommitmentNote, Contract } from '../../types';
 import { formatCurrency, formatDate } from '../../lib/utils';
@@ -33,6 +33,7 @@ export default function EmpenhosTab({ contract, canEdit, onCommittedChange }: Em
   const [notes, setNotes] = useState<CommitmentNote[]>([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
+  const [editingNote, setEditingNote] = useState<CommitmentNote | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
   useEffect(() => { loadNotes(); }, [contract.id]);
@@ -50,8 +51,14 @@ export default function EmpenhosTab({ contract, canEdit, onCommittedChange }: Em
 
   function handleSaved(committedValue: number) {
     setShowForm(false);
+    setEditingNote(null);
     onCommittedChange(committedValue);
     loadNotes();
+  }
+
+  function handleCancelForm() {
+    setShowForm(false);
+    setEditingNote(null);
   }
 
   async function handleDelete(note: CommitmentNote) {
@@ -79,12 +86,13 @@ export default function EmpenhosTab({ contract, canEdit, onCommittedChange }: Em
     await loadNotes();
   }
 
-  if (showForm && canEdit) {
+  if ((showForm || editingNote) && canEdit) {
     return (
       <CommitmentNoteForm
         contract={contract}
+        note={editingNote ?? undefined}
         onSaved={handleSaved}
-        onCancel={() => setShowForm(false)}
+        onCancel={handleCancelForm}
       />
     );
   }
@@ -155,17 +163,28 @@ export default function EmpenhosTab({ contract, canEdit, onCommittedChange }: Em
                       </button>
                     )}
                     {canEdit && (
-                      <button
-                        type="button"
-                        data-testid="empenho-delete"
-                        disabled={deletingId === note.id}
-                        onClick={() => void handleDelete(note)}
-                        className="inline-flex items-center gap-1 text-xs font-medium text-signal-red-600 hover:underline disabled:opacity-50"
-                        title="Excluir empenho"
-                      >
-                        {deletingId === note.id ? <Loader2 size={12} className="animate-spin" /> : <Trash2 size={12} />}
-                        Excluir
-                      </button>
+                      <>
+                        <button
+                          type="button"
+                          data-testid="empenho-edit"
+                          onClick={() => setEditingNote(note)}
+                          className="inline-flex items-center gap-1 text-xs font-medium text-brass-500 hover:underline"
+                          title="Editar empenho"
+                        >
+                          <Pencil size={12} /> Editar
+                        </button>
+                        <button
+                          type="button"
+                          data-testid="empenho-delete"
+                          disabled={deletingId === note.id}
+                          onClick={() => void handleDelete(note)}
+                          className="inline-flex items-center gap-1 text-xs font-medium text-signal-red-600 hover:underline disabled:opacity-50"
+                          title="Excluir empenho"
+                        >
+                          {deletingId === note.id ? <Loader2 size={12} className="animate-spin" /> : <Trash2 size={12} />}
+                          Excluir
+                        </button>
+                      </>
                     )}
                   </div>
                 </div>

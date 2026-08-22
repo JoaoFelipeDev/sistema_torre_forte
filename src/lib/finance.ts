@@ -10,10 +10,17 @@ export function getContractFinancials(contract: Pick<
   const executed = contract.executed_value ?? 0;
   const invoiced = contract.invoiced_value ?? 0;
   const paid = contract.paid_value ?? 0;
-  const availableBalance =
-    contract.available_balance ?? Math.max(0, total - committed);
+
+  /** Saldo para execução de serviços (empenhado − executado). */
+  const executionBalance = committed - executed;
+  /** Saldo remanescente do contrato (contratado − executado). */
+  const contractRemaining = total - executed;
+
+  const availableBalance = contract.available_balance ?? executionBalance;
+
   const pctCommitted = total > 0 ? Math.min(100, (committed / total) * 100) : 0;
   const pctExecuted = committed > 0 ? Math.min(100, (executed / committed) * 100) : 0;
+  const pctContractUsed = total > 0 ? Math.min(100, (executed / total) * 100) : 0;
 
   return {
     total,
@@ -22,8 +29,11 @@ export function getContractFinancials(contract: Pick<
     invoiced,
     paid,
     availableBalance,
+    executionBalance,
+    contractRemaining,
     pctCommitted,
     pctExecuted,
+    pctContractUsed,
   };
 }
 
@@ -37,17 +47,33 @@ export function aggregateContractFinancials(contracts: Contract[]): ContractFina
         executed: acc.executed + f.executed,
         invoiced: acc.invoiced + f.invoiced,
         paid: acc.paid + f.paid,
-        availableBalance: acc.availableBalance + f.availableBalance,
+        availableBalance: acc.availableBalance + f.executionBalance,
+        executionBalance: acc.executionBalance + f.executionBalance,
+        contractRemaining: acc.contractRemaining + f.contractRemaining,
         pctCommitted: 0,
         pctExecuted: 0,
+        pctContractUsed: 0,
       };
     },
-    { total: 0, committed: 0, executed: 0, invoiced: 0, paid: 0, availableBalance: 0, pctCommitted: 0, pctExecuted: 0 }
+    {
+      total: 0,
+      committed: 0,
+      executed: 0,
+      invoiced: 0,
+      paid: 0,
+      availableBalance: 0,
+      executionBalance: 0,
+      contractRemaining: 0,
+      pctCommitted: 0,
+      pctExecuted: 0,
+      pctContractUsed: 0,
+    },
   );
   return {
     ...agg,
     pctCommitted: agg.total > 0 ? Math.min(100, (agg.committed / agg.total) * 100) : 0,
     pctExecuted: agg.committed > 0 ? Math.min(100, (agg.executed / agg.committed) * 100) : 0,
+    pctContractUsed: agg.total > 0 ? Math.min(100, (agg.executed / agg.total) * 100) : 0,
   };
 }
 
@@ -70,4 +96,4 @@ export const FINANCIAL_TRANSACTION_COLORS: Record<string, string> = {
 };
 
 export const ALERT_THRESHOLD = Number(import.meta.env.VITE_CONTRACT_ALERT_THRESHOLD) || 85;
-/** Limiar espelhado no trigger DB `notify_contract_limit_crossing` (migration 13). */
+/** Limiar espelhado no trigger DB `notify_contract_limit_crossing` (migration 13+). */

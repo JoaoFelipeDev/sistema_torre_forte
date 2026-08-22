@@ -247,7 +247,7 @@ export default function ContractsPage() {
     total_value: c.total_value,
     committed_value: c.committed_value,
     executed_value: c.executed_value,
-    balance: c.committed_value - c.executed_value,
+    balance: c.total_value - c.executed_value,
     status: CONTRACT_STATUS_LABELS[c.status] ?? c.status,
   }));
 
@@ -329,15 +329,15 @@ export default function ContractsPage() {
           </div>
         ) : (
           filtered.map((c) => {
-            // Correct financial logic:
-            // saldo_contrato = total - committed  (empenho abate do contrato)
-            // saldo_execucao = committed - executed (executado nunca > empenhado)
-            const saldoContrato  = c.total_value - c.committed_value;
+            // saldo_contrato = contratado − executado (teto real do contrato)
+            // saldo_execucao = empenhado − executado (pool para serviços)
+            const saldoContrato  = c.total_value - c.executed_value;
             const saldoExecucao  = c.committed_value - c.executed_value;
             const execOverflow   = c.executed_value > c.committed_value;
             const pctEmpenhado   = c.total_value > 0 ? Math.min(100, (c.committed_value / c.total_value) * 100) : 0;
             const pctExecutado   = c.committed_value > 0 ? Math.min(100, (c.executed_value / c.committed_value) * 100) : 0;
-            const isAlert = pctEmpenhado > 85 || execOverflow;
+            const pctContratoUsado = c.total_value > 0 ? Math.min(100, (c.executed_value / c.total_value) * 100) : 0;
+            const isAlert = pctContratoUsado > 85 || execOverflow;
 
             return (
               <div
@@ -420,7 +420,7 @@ export default function ContractsPage() {
                 <div className="grid grid-cols-2 gap-2 mb-3">
                   <div className={`fin-tile ${saldoContrato < 0 ? 'fin-tile-danger' : ''}`}>
                     <p className="fin-tile-label">Saldo do Contrato</p>
-                    <p className="text-[10px] text-steel-500">Contratado − Empenhado</p>
+                    <p className="text-[10px] text-steel-500">Contratado − Executado</p>
                     <p className={`fin-tile-value mt-0.5 ${saldoContrato < 0 ? 'text-red-400' : ''}`}>{formatCurrency(saldoContrato)}</p>
                   </div>
                   <div className={`fin-tile ${saldoExecucao < 0 ? 'fin-tile-danger' : 'fin-tile-success'}`}>

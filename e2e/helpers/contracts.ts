@@ -3,7 +3,10 @@ import { parseCurrencyBRL } from './currency';
 
 export interface ContractFinancialSnapshot {
   empenhado: number;
+  /** Saldo do contrato (contratado − executado) */
   saldo: number;
+  /** Saldo para execução (empenhado − executado) */
+  saldoExecucao: number;
 }
 
 export async function openFirstContractDetail(page: Page) {
@@ -14,9 +17,11 @@ export async function openFirstContractDetail(page: Page) {
 export async function readContractFinancials(page: Page): Promise<ContractFinancialSnapshot> {
   const empenhadoText = await page.getByTestId('contract-empenhado').textContent();
   const saldoText = await page.getByTestId('contract-saldo').textContent();
+  const saldoExecText = await page.getByTestId('contract-saldo-execucao').textContent();
   return {
     empenhado: parseCurrencyBRL(empenhadoText),
     saldo: parseCurrencyBRL(saldoText),
+    saldoExecucao: parseCurrencyBRL(saldoExecText),
   };
 }
 

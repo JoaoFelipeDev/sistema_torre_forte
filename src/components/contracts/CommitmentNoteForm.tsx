@@ -1,13 +1,14 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Loader2, Plus, Save, Trash2 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { uploadContractDocument, getSignedDocumentUrl } from '../../lib/storage';
-import { Client, CommitmentNoteItem, Contract, RegisterCommitmentNoteResult } from '../../types';
+import { Client, CommitmentNote, CommitmentNoteItem, Contract, RegisterCommitmentNoteResult } from '../../types';
 import { formatCurrency } from '../../lib/utils';
 import PdfUploadField from './PdfUploadField';
 
 interface CommitmentNoteFormProps {
   contract: Contract & { clients?: Client };
+  note?: CommitmentNote;
   onSaved: (committedValue: number) => void;
   onCancel: () => void;
 }
@@ -20,30 +21,73 @@ interface ItemRow {
 
 const emptyItem = (): ItemRow => ({ description: '', quantity: '1', unit_price: '0' });
 
-export default function CommitmentNoteForm({ contract, onSaved, onCancel }: CommitmentNoteFormProps) {
+function noteToForm(note: CommitmentNote) {
+  return {
+    year: String(note.year),
+    type: note.type || 'NE',
+    number: note.number,
+    ug_emitente: note.ug_emitente ?? '',
+    favorecido: note.favorecido ?? '',
+    processo: note.processo ?? '',
+    licitacao: note.licitacao ?? '',
+    issue_date: note.issue_date?.slice(0, 10) ?? '',
+    validity_date: note.validity_date?.slice(0, 10) ?? '',
+    ptres: note.ptres ?? '',
+    fonte: note.fonte ?? '',
+    natureza: note.natureza ?? '',
+    ugr: note.ugr ?? '',
+    plano_interno: note.plano_interno ?? '',
+    delivery_location: note.delivery_location ?? '',
+    complementary_info: note.complementary_info ?? '',
+  };
+}
+
+function noteToItems(note: CommitmentNote): ItemRow[] {
+  const rows = (note.commitment_note_items ?? []).map((item) => ({
+    description: item.description,
+    quantity: String(item.quantity),
+    unit_price: String(item.unit_price),
+  }));
+  return rows.length > 0 ? rows : [emptyItem()];
+}
+
+export default function CommitmentNoteForm({ contract, note, onSaved, onCancel }: CommitmentNoteFormProps) {
+  const isEdit = Boolean(note);
   const currentYear = new Date().getFullYear();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [pdfFile, setPdfFile] = useState<File | null>(null);
-  const [items, setItems] = useState<ItemRow[]>([emptyItem()]);
-  const [form, setForm] = useState({
-    year: String(currentYear),
-    type: 'NE',
-    number: '',
-    ug_emitente: '',
-    favorecido: '',
-    processo: '',
-    licitacao: '',
-    issue_date: '',
-    validity_date: '',
-    ptres: '',
-    fonte: '',
-    natureza: '',
-    ugr: '',
-    plano_interno: '',
-    delivery_location: '',
-    complementary_info: '',
-  });
+  const [items, setItems] = useState<ItemRow[]>(() => (note ? noteToItems(note) : [emptyItem()]));
+  const [form, setForm] = useState(() =>
+    note
+      ? noteToForm(note)
+      : {
+          year: String(currentYear),
+          type: 'NE',
+          number: '',
+          ug_emitente: '',
+          favorecido: '',
+          processo: '',
+          licitacao: '',
+          issue_date: '',
+          validity_date: '',
+          ptres: '',
+          fonte: '',
+          natureza: '',
+          ugr: '',
+          plano_interno: '',
+          delivery_location: '',
+          complementary_info: '',
+        },
+  );
+
+  useEffect(() => {
+    if (!note) return;
+    setForm(noteToForm(note));
+    setItems(noteToItems(note));
+    setPdfFile(null);
+    setError('');
+  }, [note?.id]);
 
   const f = (field: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
     setForm((prev) => ({ ...prev, [field]: e.target.value }));
@@ -90,6 +134,45 @@ export default function CommitmentNoteForm({ contract, onSaved, onCancel }: Comm
       pdfPath = upload.path;
     }
 
+    const itemsPayload = validItems.map((i) => ({
+      description: i.description.trim(),
+      quantity: parseFloat(i.quantity) || 1,
+      unit_price: parseFloat(i.unit_price) || 0,
+    })) as CommitmentNoteItem[];
+
+    if (isEdit && note) {
+      const { data, error: rpcError } = await supabase.rpc('update_commitment_note', {
+        p_note_id: note.id,
+        p_year: parseInt(form.year, 10) || currentYear,
+        p_type: form.type,
+        p_number: form.number.trim(),
+        p_ug_emitente: form.ug_emitente || null,
+        p_favorecido: form.favorecido || null,
+        p_processo: form.processo || null,
+        p_licitacao: form.licitacao || null,
+        p_issue_date: form.issue_date,
+        p_validity_date: form.validity_date || null,
+        p_ptres: form.ptres || null,
+        p_fonte: form.fonte || null,
+        p_natureza: form.natureza || null,
+        p_ugr: form.ugr || null,
+        p_plano_interno: form.plano_interno || null,
+        p_delivery_location: form.delivery_location || null,
+        p_complementary_info: form.complementary_info || null,
+        p_pdf_url: pdfPath,
+        p_items: itemsPayload,
+      });
+      if (rpcError) {
+        setError(rpcError.message.includes('excede') || rpcError.message.includes('menor') ? rpcError.message : 'Erro ao atualizar nota de empenho.');
+        setSaving(false);
+        return;
+      }
+      const result = data as RegisterCommitmentNoteResult;
+      setSaving(false);
+      onSaved(result.committed_value);
+      return;
+    }
+
     const payload = {
       p_contract_id: contract.id,
       p_year: parseInt(form.year, 10) || currentYear,
@@ -109,11 +192,7 @@ export default function CommitmentNoteForm({ contract, onSaved, onCancel }: Comm
       p_delivery_location: form.delivery_location || null,
       p_complementary_info: form.complementary_info || null,
       p_pdf_url: pdfPath,
-      p_items: validItems.map((i) => ({
-        description: i.description.trim(),
-        quantity: parseFloat(i.quantity) || 1,
-        unit_price: parseFloat(i.unit_price) || 0,
-      })) as CommitmentNoteItem[],
+      p_items: itemsPayload,
     };
 
     const { data, error: rpcError } = await supabase.rpc('register_commitment_note', payload);
@@ -130,6 +209,20 @@ export default function CommitmentNoteForm({ contract, onSaved, onCancel }: Comm
 
   return (
     <div className="space-y-5">
+      {isEdit && (
+        <div className="flex items-center justify-between gap-3">
+          <h3 className="text-sm font-semibold text-ink">Editar NE {note?.number}</h3>
+          {note?.pdf_url && !pdfFile && (
+            <button
+              type="button"
+              onClick={() => void openCommitmentPdf(note.pdf_url!)}
+              className="text-xs text-brass-500 hover:underline"
+            >
+              Ver PDF atual
+            </button>
+          )}
+        </div>
+      )}
       {/* Cabeçalho */}
       <section className="card p-4">
         <h3 className="text-sm font-semibold text-ink mb-3">Cabeçalho</h3>
@@ -334,7 +427,11 @@ export default function CommitmentNoteForm({ contract, onSaved, onCancel }: Comm
       <div className="flex justify-end gap-3 pb-2">
         <button type="button" onClick={onCancel} className="btn-secondary">Cancelar</button>
         <button type="button" onClick={handleSave} disabled={saving} className="btn-primary">
-          {saving ? <><Loader2 size={15} className="animate-spin" /> Salvando...</> : <><Save size={15} /> Salvar Nota de Empenho</>}
+          {saving ? (
+            <><Loader2 size={15} className="animate-spin" /> Salvando...</>
+          ) : (
+            <><Save size={15} /> {isEdit ? 'Salvar alterações' : 'Salvar Nota de Empenho'}</>
+          )}
         </button>
       </div>
     </div>

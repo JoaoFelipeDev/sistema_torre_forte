@@ -13,6 +13,7 @@ import {
   contractObjectiveLabel,
   type ContractObjective,
 } from '../../lib/contract-objective';
+import { getContractFinancials } from '../../lib/finance';
 
 interface ContractWithClient extends Contract {
   clients: Client;
@@ -140,7 +141,9 @@ export default function ContractDetailModal({
     onUpdated();
   }
 
-  const saldoContrato = display.total_value - display.committed_value;
+  const financials = getContractFinancials(display);
+  const saldoContrato = financials.contractRemaining;
+  const saldoExecucao = financials.executionBalance;
 
   return (
     <Modal
@@ -150,7 +153,7 @@ export default function ContractDetailModal({
       size="2xl"
     >
       {/* Resumo financeiro */}
-      <div className="grid grid-cols-3 gap-2 mb-4">
+      <div className="grid grid-cols-3 gap-2 mb-2">
         <div className="fin-tile text-center">
           <p className="fin-tile-label">Contratado</p>
           <p className="fin-tile-value">{formatCurrency(display.total_value)}</p>
@@ -159,13 +162,30 @@ export default function ContractDetailModal({
           <p className="fin-tile-label">Empenhado</p>
           <p className="fin-tile-value" data-testid="contract-empenhado">{formatCurrency(display.committed_value)}</p>
         </div>
-        <div className="fin-tile text-center">
-          <p className="fin-tile-label">Saldo</p>
+        <div className="fin-tile fin-tile-info text-center">
+          <p className="fin-tile-label">Executado</p>
+          <p className="fin-tile-value" data-testid="contract-executado">{formatCurrency(display.executed_value)}</p>
+        </div>
+      </div>
+      <div className="grid grid-cols-2 gap-2 mb-4">
+        <div className={`fin-tile text-center ${saldoContrato < 0 ? 'fin-tile-danger' : ''}`}>
+          <p className="fin-tile-label">Saldo do Contrato</p>
+          <p className="text-[10px] text-steel-500">Contratado − Executado</p>
           <p
-            className={`fin-tile-value ${saldoContrato < 0 ? 'text-red-400' : 'text-signal-green-600'}`}
+            className={`fin-tile-value mt-0.5 ${saldoContrato < 0 ? 'text-red-400' : 'text-signal-green-600'}`}
             data-testid="contract-saldo"
           >
             {formatCurrency(saldoContrato)}
+          </p>
+        </div>
+        <div className={`fin-tile text-center ${saldoExecucao < 0 ? 'fin-tile-danger' : 'fin-tile-success'}`}>
+          <p className="fin-tile-label">Saldo p/ Execução</p>
+          <p className="text-[10px] text-steel-500">Empenhado − Executado</p>
+          <p
+            className="fin-tile-value mt-0.5"
+            data-testid="contract-saldo-execucao"
+          >
+            {formatCurrency(saldoExecucao)}
           </p>
         </div>
       </div>

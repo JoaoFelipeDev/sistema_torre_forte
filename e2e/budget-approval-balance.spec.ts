@@ -127,7 +127,7 @@ async function clientApproveBudget(page: Page, osNumber: string) {
 }
 
 test.describe('Financeiro — aprovação de orçamento', () => {
-  test('cliente aprova orçamento e saldo do contrato é debitado', async ({ page }) => {
+  test('cliente aprova orçamento e saldo para execução é debitado', async ({ page }) => {
     await loginAsGestor(page);
 
     const { osNumber, total } = await ensurePendingBudget(page);
@@ -151,7 +151,8 @@ test.describe('Financeiro — aprovação de orçamento', () => {
     await closeContractDetail(page);
 
     expect(after.empenhado).toBeCloseTo(before.empenhado + total, 2);
-    expect(after.saldo).toBeCloseTo(before.saldo - total, 2);
+    expect(after.saldo).toBeCloseTo(before.saldo, 2);
+    expect(after.saldoExecucao).toBeCloseTo(before.saldoExecucao - total, 2);
 
     await goToOrcamentos(page);
     await filterBudgetsByStatus(page, 'Aprovado');

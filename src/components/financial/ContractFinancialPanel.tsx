@@ -24,19 +24,19 @@ export default function ContractFinancialPanel({
   const financials = getContractFinancials(contract);
   const [transactions, setTransactions] = useState<FinancialTransaction[]>([]);
   const [loadingLedger, setLoadingLedger] = useState(false);
-  const isAlert = financials.pctCommitted >= ALERT_THRESHOLD;
+  const isAlert = financials.pctContractUsed >= ALERT_THRESHOLD;
 
   const consumptionDonut = useMemo(() => {
-    const committed = Math.max(0, financials.committed);
-    const available = Math.max(0, financials.availableBalance);
-    if (committed <= 0 && available <= 0) {
+    const executed = Math.max(0, financials.executed);
+    const remaining = Math.max(0, financials.contractRemaining);
+    if (executed <= 0 && remaining <= 0) {
       return [{ label: 'Sem dados', value: 1, color: '#E5E7EB' }];
     }
     return [
-      { label: 'Empenhado', value: committed || 0.0001, color: '#91AF00' },
-      { label: 'Saldo', value: available || 0.0001, color: '#D4D4D4' },
+      { label: 'Executado', value: executed || 0.0001, color: '#FF6B00' },
+      { label: 'Saldo contratual', value: remaining || 0.0001, color: '#D4D4D4' },
     ];
-  }, [financials.committed, financials.availableBalance]);
+  }, [financials.executed, financials.contractRemaining]);
 
   useEffect(() => {
     if (!showLedger) return;
@@ -59,7 +59,7 @@ export default function ContractFinancialPanel({
         <div className="flex items-center gap-2 px-4 py-2.5 rounded-xl border border-signal-red-600/30 bg-signal-red-600/5">
           <span className="w-2 h-2 rounded-full bg-signal-red-600 animate-pulse" />
           <p className="text-xs text-signal-red-600 font-medium">
-            Contrato consumiu {financials.pctCommitted.toFixed(1)}% do valor — acima do limiar de {ALERT_THRESHOLD}%
+            Contrato executou {financials.pctContractUsed.toFixed(1)}% do valor — acima do limiar de {ALERT_THRESHOLD}%
           </p>
         </div>
       )}
@@ -70,18 +70,24 @@ export default function ContractFinancialPanel({
             data={consumptionDonut}
             size={compact ? 120 : 140}
             strokeWidth={compact ? 16 : 18}
-            centerValue={`${financials.pctCommitted.toFixed(0)}%`}
-            centerLabel="Consumido"
+            centerValue={`${financials.pctContractUsed.toFixed(0)}%`}
+            centerLabel="Executado"
           />
           <p className="mt-4 text-[10px] font-display font-semibold uppercase tracking-wider text-steel-500">
-            Saldo disponível
+            Saldo contratual
           </p>
           <AnimatedCurrency
-            value={financials.availableBalance}
+            value={financials.contractRemaining}
             className={`mt-1 text-xl font-display font-bold tabular-nums ${
-              financials.availableBalance < 0 ? 'text-signal-red-600' : 'text-brass-500'
+              financials.contractRemaining < 0 ? 'text-signal-red-600' : 'text-brass-500'
             }`}
           />
+          <p className="mt-1 text-[11px] text-steel-500">
+            Saldo p/ execução:{' '}
+            <span className="font-mono text-fog-100">
+              {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(financials.executionBalance)}
+            </span>
+          </p>
           <p className="mt-1 text-[11px] text-steel-500">
             de <span className="font-mono text-fog-100">{new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }).format(financials.total)}</span> contratados
           </p>

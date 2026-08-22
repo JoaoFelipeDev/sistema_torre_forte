@@ -32,7 +32,9 @@ export default function FinancialWaterfall({
   const total = Math.max(data.total, 0);
   const base = total || 1;
   const committedPct = pctOfTotal(data.committed, base);
-  const saldoPct = pctOfTotal(data.availableBalance, base);
+  const executedPct = pctOfTotal(data.executed, base);
+  const contractRemainingPct = pctOfTotal(data.contractRemaining, base);
+  const executionBalancePct = pctOfTotal(Math.max(0, data.executionBalance), base);
 
   const stages: StageRow[] = compact
     ? [
@@ -63,7 +65,7 @@ export default function FinancialWaterfall({
         </h3>
       )}
 
-      {/* Visão geral: quanto do contratado já foi empenhado vs saldo */}
+      {/* Visão geral: executado vs saldo contratual */}
       <div className="rounded-xl bg-navy-800/60 border border-steel-600/20 p-3 space-y-3 min-w-0 overflow-hidden">
         <div className={`grid gap-3 min-w-0 ${compact ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-2'}`}>
           <div className="min-w-0">
@@ -74,41 +76,66 @@ export default function FinancialWaterfall({
             />
           </div>
           <div className="min-w-0">
-            <p className="text-[10px] uppercase tracking-wider text-steel-400">Saldo disponível</p>
+            <p className="text-[10px] uppercase tracking-wider text-steel-400">Saldo contratual</p>
             <AnimatedCurrency
-              value={data.availableBalance}
-              className={`${valueClass} ${data.availableBalance < 0 ? 'text-signal-red-600' : 'text-signal-green-600'}`}
+              value={data.contractRemaining}
+              className={`${valueClass} ${data.contractRemaining < 0 ? 'text-signal-red-600' : 'text-signal-green-600'}`}
             />
-            <p className="text-[10px] text-steel-500 mt-0.5">{saldoPct.toFixed(1)}% livre</p>
+            <p className="text-[10px] text-steel-500 mt-0.5">{contractRemainingPct.toFixed(1)}% livre (contratado − executado)</p>
           </div>
         </div>
 
         <div className="min-w-0">
           <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[10px] text-steel-400 mb-1.5">
-            <span>Utilização do contrato</span>
-            <span className="font-mono text-brass-500 whitespace-nowrap">{committedPct.toFixed(1)}% empenhado</span>
+            <span>Execução sobre contrato</span>
+            <span className="font-mono text-accent-orange whitespace-nowrap">{executedPct.toFixed(1)}% executado</span>
           </div>
           <div className="h-3 rounded-full bg-navy-950 border border-steel-600/25 overflow-hidden flex">
-            {data.committed > 0 && (
+            {data.executed > 0 && (
               <div
-                className="h-full bg-brass-500 transition-all duration-700"
-                style={{ width: `${committedPct}%`, minWidth: '3px' }}
-                title={`Empenhado: ${formatCurrency(data.committed)}`}
+                className="h-full bg-accent-orange transition-all duration-700"
+                style={{ width: `${executedPct}%`, minWidth: '3px' }}
+                title={`Executado: ${formatCurrency(data.executed)}`}
               />
             )}
             <div
-              className={`h-full flex-1 transition-all duration-700 ${data.availableBalance < 0 ? 'bg-signal-red-600/80' : 'bg-signal-green-600/35'}`}
-              title={`Saldo: ${formatCurrency(data.availableBalance)}`}
+              className={`h-full flex-1 transition-all duration-700 ${data.contractRemaining < 0 ? 'bg-signal-red-600/80' : 'bg-signal-green-600/35'}`}
+              title={`Saldo contratual: ${formatCurrency(data.contractRemaining)}`}
             />
           </div>
           <div className="flex flex-wrap gap-x-4 gap-y-1 mt-2 text-[10px]">
             <span className="flex items-center gap-1.5 text-steel-400">
-              <span className="w-2 h-2 rounded-sm bg-brass-500" /> Empenhado
+              <span className="w-2 h-2 rounded-sm bg-accent-orange" /> Executado
             </span>
             <span className="flex items-center gap-1.5 text-steel-400">
-              <span className="w-2 h-2 rounded-sm bg-signal-green-600/50" /> Saldo
+              <span className="w-2 h-2 rounded-sm bg-signal-green-600/50" /> Saldo contratual
             </span>
           </div>
+        </div>
+
+        <div className="min-w-0 pt-1 border-t border-steel-600/15">
+          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[10px] text-steel-400 mb-1.5">
+            <span>Empenho registrado</span>
+            <span className="font-mono text-brass-500 whitespace-nowrap">{committedPct.toFixed(1)}% empenhado</span>
+          </div>
+          <div className="h-2 rounded-full bg-navy-950 border border-steel-600/20 overflow-hidden flex">
+            {data.committed > 0 && (
+              <div
+                className="h-full bg-brass-500 transition-all duration-700"
+                style={{ width: `${committedPct}%`, minWidth: data.committed > 0 ? '3px' : 0 }}
+                title={`Empenhado: ${formatCurrency(data.committed)}`}
+              />
+            )}
+            <div
+              className="h-full flex-1 bg-cyan-500/25 transition-all duration-700"
+              style={{ width: `${executionBalancePct}%` }}
+              title={`Saldo p/ execução: ${formatCurrency(data.executionBalance)}`}
+            />
+          </div>
+          <p className="text-[10px] text-steel-500 mt-1.5">
+            Saldo p/ execução: <span className="font-mono text-fog-200">{formatCurrency(data.executionBalance)}</span>
+            {' '}(empenhado − executado)
+          </p>
         </div>
       </div>
 
@@ -148,9 +175,14 @@ export default function FinancialWaterfall({
         </p>
       )}
 
-      {data.availableBalance < 0 && (
+      {data.contractRemaining < 0 && (
         <p className="text-xs text-signal-red-600 font-medium bg-signal-red-600/10 border border-signal-red-600/20 rounded-lg px-3 py-2 break-words">
-          Saldo negativo: contrato excedeu o limite em {formatCurrency(Math.abs(data.availableBalance))}
+          Saldo contratual negativo: contrato excedeu o limite em {formatCurrency(Math.abs(data.contractRemaining))}
+        </p>
+      )}
+      {data.executionBalance < 0 && (
+        <p className="text-xs text-amber-700 font-medium bg-amber-500/10 border border-amber-500/20 rounded-lg px-3 py-2 break-words">
+          Executado ultrapassa o empenhado em {formatCurrency(Math.abs(data.executionBalance))} — novo empenho necessário
         </p>
       )}
     </div>

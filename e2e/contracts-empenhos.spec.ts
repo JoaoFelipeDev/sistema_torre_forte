@@ -90,7 +90,8 @@ test.describe('Contratos — Empenhos', () => {
 
     const after = await readContractFinancials(page);
     expect(after.empenhado).toBeCloseTo(before.empenhado + 3000, 2);
-    expect(after.saldo).toBeCloseTo(before.saldo - 3000, 2);
+    expect(after.saldo).toBeCloseTo(before.saldo, 2);
+    expect(after.saldoExecucao).toBeCloseTo(before.saldoExecucao + 3000, 2);
   });
 
   test('exclusão de NE estorna o empenhado', async ({ page }) => {
@@ -124,5 +125,6 @@ test.describe('Contratos — Empenhos', () => {
     const afterDelete = await readContractFinancials(page);
     expect(afterDelete.empenhado).toBeCloseTo(before.empenhado, 2);
     expect(afterDelete.saldo).toBeCloseTo(before.saldo, 2);
+    expect(afterDelete.saldoExecucao).toBeCloseTo(before.saldoExecucao, 2);
   });
 });

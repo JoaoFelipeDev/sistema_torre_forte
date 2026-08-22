@@ -57,8 +57,11 @@ export default function BudgetApprovalModal({
   const financials = contract ? getContractFinancials(contract) : null;
   const amount = budgetNetTotal(budget);
   const discountPct = budget.contractual_discount_percent ?? 0;
-  const saldoApos = financials ? financials.availableBalance - amount : null;
-  const excedeSaldo = saldoApos !== null && saldoApos < 0;
+  const saldoApos = financials ? financials.executionBalance - amount : null;
+  const excedeSaldoExec = saldoApos !== null && saldoApos < 0;
+  const saldoContratoApos = financials ? financials.contractRemaining - amount : null;
+  const excedeSaldoContrato = saldoContratoApos !== null && saldoContratoApos < 0;
+  const excedeSaldo = excedeSaldoExec || excedeSaldoContrato;
 
   async function handleApprove() {
     setError('');
@@ -158,20 +161,24 @@ export default function BudgetApprovalModal({
             </div>
 
             {financials && (
-              <div className="panel p-4 grid grid-cols-3 gap-4 text-center">
+              <div className="panel p-4 grid grid-cols-2 sm:grid-cols-4 gap-4 text-center">
                 <div>
-                  <p className="text-[10px] uppercase text-steel-600">Saldo atual</p>
-                  <AnimatedCurrency value={financials.availableBalance} className="text-sm font-bold text-fog-100" />
+                  <p className="text-[10px] uppercase text-steel-600">Saldo p/ execução</p>
+                  <AnimatedCurrency value={financials.executionBalance} className="text-sm font-bold text-fog-100" />
+                </div>
+                <div>
+                  <p className="text-[10px] uppercase text-steel-600">Saldo contratual</p>
+                  <AnimatedCurrency value={financials.contractRemaining} className="text-sm font-bold text-fog-100" />
                 </div>
                 <div>
                   <p className="text-[10px] uppercase text-steel-600">Valor do orçamento</p>
                   <AnimatedCurrency value={amount} className="text-sm font-bold text-brass-500" />
                 </div>
                 <div>
-                  <p className="text-[10px] uppercase text-steel-600">Saldo após aprovação</p>
+                  <p className="text-[10px] uppercase text-steel-600">Saldo exec. após</p>
                   <AnimatedCurrency
                     value={saldoApos ?? 0}
-                    className={`text-sm font-bold ${excedeSaldo ? 'text-signal-red-600' : 'text-signal-green-600'}`}
+                    className={`text-sm font-bold ${excedeSaldoExec ? 'text-signal-red-600' : 'text-signal-green-600'}`}
                   />
                 </div>
               </div>
@@ -181,7 +188,19 @@ export default function BudgetApprovalModal({
               <div className="flex items-start gap-2 p-3 rounded-lg bg-signal-red-600/5 border border-signal-red-600/20">
                 <AlertTriangle size={16} className="text-signal-red-600 flex-shrink-0 mt-0.5" />
                 <p className="text-sm text-signal-red-600">
-                  Este orçamento excede o saldo disponível em {formatCurrency(Math.abs(saldoApos ?? 0))}.
+                  {excedeSaldoExec && (
+                    <>
+                      Este orçamento excede o saldo para execução em{' '}
+                      {formatCurrency(Math.abs(saldoApos ?? 0))}.
+                    </>
+                  )}
+                  {excedeSaldoExec && excedeSaldoContrato && ' '}
+                  {excedeSaldoContrato && (
+                    <>
+                      Excede o saldo contratual em{' '}
+                      {formatCurrency(Math.abs(saldoContratoApos ?? 0))}.
+                    </>
+                  )}
                   {contract?.block_overdraft !== false && ' A aprovação será bloqueada.'}
                 </p>
               </div>
