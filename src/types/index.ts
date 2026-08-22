@@ -1,6 +1,8 @@
 export type UserRole = 'gestor' | 'cliente' | 'credenciado';
 export type AssetStatus = 'ativo' | 'inativo' | 'em_manutencao' | 'bloqueado' | 'vendido';
 export type ContractStatus = 'ativo' | 'encerrado' | 'suspenso' | 'em_renovacao';
+
+export type ContractObjective = 'servico' | 'material' | 'misto' | 'outro';
 export type OsStatus =
   | 'aberta'
   | 'em_analise'
@@ -85,6 +87,10 @@ export interface Contract {
   contractual_discount_percent?: number;
   /** Destinatário retém impostos federais na NF */
   tax_withholding?: boolean;
+  /** Alvo do contrato para relatórios (serviço, material, misto) */
+  contract_objective?: ContractObjective;
+  /** Detalhamento do objetivo, ex.: manutenção de aeronaves */
+  objective_description?: string | null;
   cost_center?: string;
   status: ContractStatus;
   notes?: string;

@@ -8,6 +8,11 @@ import ContractAttachmentsPanel from './ContractAttachmentsPanel';
 import EmpenhosTab from './EmpenhosTab';
 import BlockOverdraftField, { BlockOverdraftBadge } from './BlockOverdraftField';
 import LedgerExportControls from '../financial/LedgerExportControls';
+import {
+  CONTRACT_OBJECTIVE_OPTIONS,
+  contractObjectiveLabel,
+  type ContractObjective,
+} from '../../lib/contract-objective';
 
 interface ContractWithClient extends Contract {
   clients: Client;
@@ -49,6 +54,8 @@ export default function ContractDetailModal({
     payment_term_days: '30',
     contractual_discount_percent: '0',
     tax_withholding: false,
+    contract_objective: 'servico' as ContractObjective,
+    objective_description: '',
   });
 
   useEffect(() => {
@@ -72,6 +79,8 @@ export default function ContractDetailModal({
       payment_term_days: String(contract.payment_term_days ?? 30),
       contractual_discount_percent: String(contract.contractual_discount_percent ?? 0),
       tax_withholding: contract.tax_withholding === true,
+      contract_objective: (contract.contract_objective ?? 'servico') as ContractObjective,
+      objective_description: contract.objective_description ?? '',
     });
   }, [contract]);
 
@@ -110,6 +119,8 @@ export default function ContractDetailModal({
       payment_term_days: paymentTerm,
       contractual_discount_percent: discountPct,
       tax_withholding: form.tax_withholding,
+      contract_objective: form.contract_objective,
+      objective_description: form.objective_description.trim() || null,
       updated_at: new Date().toISOString(),
     };
 
@@ -161,6 +172,12 @@ export default function ContractDetailModal({
 
       <div className="flex flex-wrap items-center gap-2 mb-4">
         <BlockOverdraftBadge blockOverdraft={display.block_overdraft} />
+        <span className="badge bg-cyan-500/15 text-cyan-300">
+          {contractObjectiveLabel(display.contract_objective)}
+        </span>
+        {display.objective_description && (
+          <span className="text-xs text-steel-400">{display.objective_description}</span>
+        )}
         {display.block_overdraft !== false ? (
           <span className="text-xs text-steel-500">Estouro de saldo bloqueado na aprovação</span>
         ) : (
@@ -235,6 +252,29 @@ export default function ContractDetailModal({
             <div>
               <label className="form-label">Centro de Custo</label>
               <input value={form.cost_center} onChange={f('cost_center')} className="form-input" disabled={!canEdit} />
+            </div>
+            <div>
+              <label className="form-label">Alvo do contrato *</label>
+              {canEdit ? (
+                <select value={form.contract_objective} onChange={f('contract_objective')} className="form-select">
+                  {CONTRACT_OBJECTIVE_OPTIONS.map(([k, v]) => (
+                    <option key={k} value={k}>{v}</option>
+                  ))}
+                </select>
+              ) : (
+                <input value={contractObjectiveLabel(form.contract_objective)} className="form-input bg-navy-800/50" disabled />
+              )}
+              <p className="text-[11px] text-steel-500 mt-1">Classificação para relatórios (serviço, material, misto).</p>
+            </div>
+            <div className="col-span-2">
+              <label className="form-label">Objetivo do contrato</label>
+              <input
+                value={form.objective_description}
+                onChange={f('objective_description')}
+                className="form-input"
+                placeholder="Ex.: Manutenção de aeronaves..."
+                disabled={!canEdit}
+              />
             </div>
             <div>
               <label className="form-label">Status</label>

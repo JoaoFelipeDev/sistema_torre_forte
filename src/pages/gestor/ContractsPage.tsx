@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { AlertCircle, ArrowRight, Download, Edit2, ExternalLink, Loader2, Plus, Search, ShieldAlert, Trash2 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../contexts/AuthContext';
@@ -13,6 +13,12 @@ import { CONTRACT_STATUS_LABELS, formatCurrency, formatDate } from '../../lib/ut
 import { useConfirm } from '../../components/ConfirmDialog';
 import { toast, getContractDeleteErrorMessage } from '../../lib/toast';
 import { consumeOpenContractId, OPEN_TARGET_EVENT } from '../../contexts/NavigationContext';
+import {
+  CONTRACT_OBJECTIVE_OPTIONS,
+  contractObjectiveLabel,
+  countByContractObjective,
+  type ContractObjective,
+} from '../../lib/contract-objective';
 
 interface ContractWithClient extends Contract {
   clients: Client;
@@ -25,6 +31,7 @@ export default function ContractsPage() {
   const [contracts, setContracts] = useState<ContractWithClient[]>([]);
   const [clients, setClients] = useState<ClientSummary[]>([]);
   const [search, setSearch] = useState('');
+  const [objectiveFilter, setObjectiveFilter] = useState('');
   const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
   const [detailOpen, setDetailOpen] = useState(false);
@@ -46,6 +53,8 @@ export default function ContractsPage() {
     payment_term_days: '30',
     contractual_discount_percent: '0',
     tax_withholding: false,
+    contract_objective: 'servico' as ContractObjective,
+    objective_description: '',
   });
 
   useEffect(() => { loadData(); }, []);
@@ -87,6 +96,7 @@ export default function ContractsPage() {
       contract_number: '', client_id: '', start_date: '', end_date: '', total_value: '',
       cost_center: '', status: 'ativo', notes: '', block_overdraft: true,
       payment_term_days: '30', contractual_discount_percent: '0', tax_withholding: false,
+      contract_objective: 'servico', objective_description: '',
     });
     setError('');
     setModalOpen(true);
@@ -112,6 +122,8 @@ export default function ContractsPage() {
       payment_term_days: String(c.payment_term_days ?? 30),
       contractual_discount_percent: String(c.contractual_discount_percent ?? 0),
       tax_withholding: c.tax_withholding === true,
+      contract_objective: (c.contract_objective ?? 'servico') as ContractObjective,
+      objective_description: c.objective_description ?? '',
     });
     setError('');
     setModalOpen(true);
@@ -144,6 +156,8 @@ export default function ContractsPage() {
       payment_term_days: paymentTerm,
       contractual_discount_percent: discountPct,
       tax_withholding: form.tax_withholding,
+      contract_objective: form.contract_objective,
+      objective_description: form.objective_description.trim() || null,
       updated_at: new Date().toISOString(),
     };
 
@@ -189,9 +203,21 @@ export default function ContractsPage() {
   }
 
   const filtered = contracts.filter(
-    (c) =>
-      c.contract_number.toLowerCase().includes(search.toLowerCase()) ||
-      c.clients?.razao_social?.toLowerCase().includes(search.toLowerCase())
+    (c) => {
+      const matchSearch =
+        c.contract_number.toLowerCase().includes(search.toLowerCase()) ||
+        c.clients?.razao_social?.toLowerCase().includes(search.toLowerCase()) ||
+        (c.objective_description ?? '').toLowerCase().includes(search.toLowerCase());
+      const matchObjective = objectiveFilter
+        ? (c.contract_objective ?? 'servico') === objectiveFilter
+        : true;
+      return matchSearch && matchObjective;
+    },
+  );
+
+  const activeObjectiveCounts = useMemo(
+    () => countByContractObjective(filtered, 'ativo'),
+    [filtered],
   );
 
   const f = (field: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
@@ -200,6 +226,8 @@ export default function ContractsPage() {
   const exportColumns: ExportColumn[] = [
     { key: 'contract_number', label: 'Número' },
     { key: 'client', label: 'Cliente' },
+    { key: 'objective', label: 'Alvo' },
+    { key: 'objective_detail', label: 'Objetivo (detalhe)' },
     { key: 'start_date', label: 'Início' },
     { key: 'end_date', label: 'Término' },
     { key: 'total_value', label: 'Contratado', currency: true },
@@ -212,6 +240,8 @@ export default function ContractsPage() {
   const exportRows = filtered.map((c) => ({
     contract_number: c.contract_number,
     client: c.clients?.razao_social ?? '-',
+    objective: contractObjectiveLabel(c.contract_objective),
+    objective_detail: c.objective_description ?? '',
     start_date: formatDate(c.start_date),
     end_date: formatDate(c.end_date),
     total_value: c.total_value,
@@ -223,6 +253,9 @@ export default function ContractsPage() {
 
   const exportSummary: ExportSummaryItem[] = [
     { label: 'Contratos', value: String(exportRows.length) },
+    { label: 'Ativos — serviço', value: String(activeObjectiveCounts.servico) },
+    { label: 'Ativos — material', value: String(activeObjectiveCounts.material) },
+    { label: 'Ativos — misto', value: String(activeObjectiveCounts.misto) },
     { label: 'Total Contratado', value: formatCurrency(filtered.reduce((s, c) => s + c.total_value, 0)) },
     { label: 'Total Executado', value: formatCurrency(filtered.reduce((s, c) => s + c.executed_value, 0)) },
   ];
@@ -244,15 +277,44 @@ export default function ContractsPage() {
         </div>
       </div>
 
-      <div className="card p-4">
+      <div className="card p-4 space-y-3">
         <div className="relative">
           <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-steel-500" />
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="form-input pl-9"
-            placeholder="Buscar por número ou cliente..."
+            placeholder="Buscar por número, cliente ou objetivo..."
           />
+        </div>
+        <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+          <select
+            value={objectiveFilter}
+            onChange={(e) => setObjectiveFilter(e.target.value)}
+            className="form-select sm:w-56"
+          >
+            <option value="">Todos os alvos</option>
+            {CONTRACT_OBJECTIVE_OPTIONS.map(([k, v]) => (
+              <option key={k} value={k}>{v}</option>
+            ))}
+          </select>
+          <div className="flex flex-wrap gap-2 text-xs">
+            <span className="badge bg-navy-800 text-steel-300">
+              {activeObjectiveCounts.servico} serviço
+            </span>
+            <span className="badge bg-navy-800 text-steel-300">
+              {activeObjectiveCounts.material} material
+            </span>
+            <span className="badge bg-navy-800 text-steel-300">
+              {activeObjectiveCounts.misto} misto
+            </span>
+            {activeObjectiveCounts.outro > 0 && (
+              <span className="badge bg-navy-800 text-steel-300">
+                {activeObjectiveCounts.outro} outro
+              </span>
+            )}
+            <span className="text-steel-500 self-center">(contratos ativos na lista filtrada)</span>
+          </div>
         </div>
       </div>
 
@@ -301,8 +363,14 @@ export default function ContractsPage() {
                         {CONTRACT_STATUS_LABELS[c.status]}
                       </span>
                       <BlockOverdraftBadge blockOverdraft={c.block_overdraft} />
+                      <span className="badge bg-cyan-500/15 text-cyan-300">
+                        {contractObjectiveLabel(c.contract_objective)}
+                      </span>
                     </div>
                     <p className="text-fog-100 font-medium">{c.clients?.razao_social}</p>
+                    {c.objective_description && (
+                      <p className="text-steel-400 text-xs mt-0.5">{c.objective_description}</p>
+                    )}
                     <p className="text-steel-400 text-xs mt-0.5">
                       {formatDate(c.start_date)} — {formatDate(c.end_date)}
                       {c.cost_center && ` · CC: ${c.cost_center}`}
@@ -441,6 +509,28 @@ export default function ContractsPage() {
             <div>
               <label className="form-label">Centro de Custo</label>
               <input value={form.cost_center} onChange={f('cost_center')} className="form-input" placeholder="CC-001" />
+            </div>
+            <div>
+              <label className="form-label">Alvo do contrato *</label>
+              <select
+                value={form.contract_objective}
+                onChange={f('contract_objective')}
+                className="form-select"
+              >
+                {CONTRACT_OBJECTIVE_OPTIONS.map(([k, v]) => (
+                  <option key={k} value={k}>{v}</option>
+                ))}
+              </select>
+              <p className="text-[11px] text-steel-500 mt-1">Usado nos relatórios para agrupar serviço, material etc.</p>
+            </div>
+            <div className="col-span-2">
+              <label className="form-label">Objetivo do contrato</label>
+              <input
+                value={form.objective_description}
+                onChange={f('objective_description')}
+                className="form-input"
+                placeholder="Ex.: Manutenção de aeronaves, fornecimento de peças náuticas..."
+              />
             </div>
             <div>
               <label className="form-label">Status</label>
