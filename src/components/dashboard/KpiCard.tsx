@@ -7,6 +7,7 @@ interface KpiCardProps {
   value: number;
   icon: ReactNode;
   suffix?: string;
+  subtitle?: string;
   format?: 'number' | 'currency' | 'percent';
   accent?: 'lime' | 'green' | 'purple' | 'steel' | 'orange';
 }
@@ -32,6 +33,7 @@ export default function KpiCard({
   value,
   icon,
   suffix,
+  subtitle,
   format = 'number',
   accent = 'lime',
 }: KpiCardProps) {
@@ -71,6 +73,7 @@ export default function KpiCard({
           <span ref={ref}>{formatValue(value, format)}</span>
           {suffix && <span className="text-sm text-steel-400 font-sans ml-1">{suffix}</span>}
         </p>
+        {subtitle && <p className="text-[10px] text-steel-500 mt-0.5">{subtitle}</p>}
       </div>
     </div>
   );

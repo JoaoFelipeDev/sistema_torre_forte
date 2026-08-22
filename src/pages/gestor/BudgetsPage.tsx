@@ -15,6 +15,7 @@ import { notifyPropostaEnviada } from '../../lib/os-workflow';
 import { submitBudgetProposal } from '../../lib/budget-submit';
 import { budgetNetTotal, osLineFinance } from '../../lib/credenciado-finance';
 import { consumeOpenBudgetOsId, OPEN_TARGET_EVENT } from '../../contexts/NavigationContext';
+import { BUDGET_ITEM_TYPE_LABELS } from '../../lib/budget-item-types';
 
 const ELIGIBLE_OS_STATUSES = ['aguardando_orcamento', 'aguardando_aprovacao', 'aguardando_diagnostico', 'em_analise', 'aberta'] as const;
 
@@ -319,7 +320,7 @@ export default function BudgetsPage() {
     return matchSearch && matchStatus;
   });
 
-  const ITEM_TYPE_LABELS: Record<string, string> = { peca: 'Peça', servico: 'Serviço', mao_de_obra: 'Mão de Obra' };
+  const ITEM_TYPE_LABELS = BUDGET_ITEM_TYPE_LABELS;
 
   const exportColumns: ExportColumn[] = [
     { key: 'os', label: 'OS' },
@@ -502,7 +503,7 @@ export default function BudgetsPage() {
                     <select value={item.item_type} onChange={(e) => updateItem(idx, 'item_type', e.target.value)} className="form-select text-xs py-2">
                       <option value="peca">Peça</option>
                       <option value="servico">Serviço</option>
-                      <option value="mao_de_obra">Mão de Obra</option>
+                      <option value="mao_de_obra">Material</option>
                     </select>
                   </div>
                   <div className="col-span-5">
@@ -530,7 +531,7 @@ export default function BudgetsPage() {
             {[
               { label: 'Peças', value: totalParts },
               { label: 'Serviços', value: totalServices },
-              { label: 'Mão de Obra', value: totalLabor },
+              { label: 'Material', value: totalLabor },
               { label: 'Total', value: grandTotal },
             ].map((s) => (
               <div key={s.label}>
@@ -607,7 +608,7 @@ export default function BudgetsPage() {
               {[
                 { label: 'Peças', value: selectedBudget.total_parts },
                 { label: 'Serviços', value: selectedBudget.total_services },
-                { label: 'Mão de Obra', value: selectedBudget.total_labor },
+                { label: 'Material', value: selectedBudget.total_labor },
                 { label: 'Cliente paga', value: budgetNetTotal(selectedBudget) },
                 { label: 'Cred. recebe', value: osLineFinance(budgetNetTotal(selectedBudget), Number(selectedBudget.credenciados?.torre_fee_percent ?? 0)).net },
               ].map((s) => (

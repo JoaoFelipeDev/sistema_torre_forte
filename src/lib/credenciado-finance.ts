@@ -38,9 +38,6 @@ export function lineItemGross(item: {
   labor_minutes?: number | null;
   hourly_rate?: number | null;
 }): number {
-  if (item.item_type === 'mao_de_obra' && item.labor_minutes && item.hourly_rate) {
-    return (item.labor_minutes / 60) * item.hourly_rate;
-  }
   return item.quantity * item.unit_price;
 }
 

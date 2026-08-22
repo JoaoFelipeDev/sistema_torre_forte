@@ -5,7 +5,7 @@ import {
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../contexts/AuthContext';
 import { OsStatus, OsAttachmentCategory } from '../../types';
-import { OS_STATUS_COLORS, OS_STATUS_LABELS, formatCurrency, formatDate, formatDatetime, parseLocaleDecimal } from '../../lib/utils';
+import { OS_STATUS_COLORS, OS_STATUS_LABELS, formatCurrency, formatDate, formatDatetime, formatCurrencyInput, formatDecimalInput, parseCurrencyInput, parseDecimalInput } from '../../lib/utils';
 import Modal from '../../components/Modal';
 import OsAttachmentsPanel from '../../components/service-orders/OsAttachmentsPanel';
 import { notifyPropostaEnviada, notifyOsStatusChange } from '../../lib/os-workflow';
@@ -21,14 +21,19 @@ import {
   fetchCredenciadoServiceOrders,
   type CredenciadoServiceOrder,
 } from '../../lib/credenciado-os';
+import {
+  BUDGET_ITEM_TYPE_LABELS,
+  BUDGET_ITEM_TYPE_ORDER,
+  BUDGET_SECTION_LABELS,
+} from '../../lib/budget-item-types';
 
 type OSWithRelations = CredenciadoServiceOrder;
 
 interface BudgetFormItem {
   item_type: 'peca' | 'servico' | 'mao_de_obra';
   description: string;
-  quantity: string;
-  unit_price: string;
+  quantity: number;
+  unit_price: number;
   sku: string;
   brand: string;
   category: string;
@@ -49,8 +54,8 @@ interface BudgetForm {
 const EMPTY_ITEM: BudgetFormItem = {
   item_type: 'peca',
   description: '',
-  quantity: '1',
-  unit_price: '0',
+  quantity: 1,
+  unit_price: 0,
   sku: '',
   brand: '',
   category: '',
@@ -68,14 +73,7 @@ const EMPTY_BUDGET: BudgetForm = {
   items: [{ ...EMPTY_ITEM }],
 };
 
-const ITEM_TYPE_LABELS = { peca: 'Peça', servico: 'Serviço', mao_de_obra: 'Mão de Obra' };
-
-const SECTION_ORDER: BudgetFormItem['item_type'][] = ['peca', 'servico', 'mao_de_obra'];
-const SECTION_LABELS: Record<BudgetFormItem['item_type'], string> = {
-  peca: 'Peças',
-  servico: 'Serviços',
-  mao_de_obra: 'Mão de Obra',
-};
+const SECTION_ORDER = BUDGET_ITEM_TYPE_ORDER;
 
 /** Garantia em dias exibida na UI; gravada como warranty_months no banco. */
 const WARRANTY_OPTIONS = [
@@ -369,37 +367,38 @@ export default function CredenciadoServiceOrders() {
     }));
   }
 
+  function updateItemQuantity(idx: number, raw: string) {
+    const quantity = parseDecimalInput(raw, 2);
+    setBudgetForm((f) => ({
+      ...f,
+      items: f.items.map((it, i) => (i === idx ? { ...it, quantity } : it)),
+    }));
+  }
+
+  function updateItemUnitPrice(idx: number, raw: string) {
+    const unit_price = parseCurrencyInput(raw);
+    setBudgetForm((f) => ({
+      ...f,
+      items: f.items.map((it, i) => (i === idx ? { ...it, unit_price } : it)),
+    }));
+  }
+
   function parsedItems() {
-    return budgetForm.items.map((it) => {
-      const laborMinutes = parseLocaleDecimal(it.labor_minutes);
-      const hourlyRate = parseLocaleDecimal(it.hourly_rate);
-      let quantity = parseLocaleDecimal(it.quantity) ?? 0;
-      let unitPrice = parseLocaleDecimal(it.unit_price) ?? 0;
-      if (it.item_type === 'mao_de_obra') {
-        if (laborMinutes && hourlyRate) {
-          quantity = laborMinutes / 60;
-          unitPrice = hourlyRate;
-        } else {
-          quantity = 0;
-          unitPrice = 0;
-        }
-      }
-      return {
-        item_type: it.item_type,
-        description: it.description,
-        quantity,
-        unit_price: unitPrice,
-        sku: it.sku || null,
-        brand: it.brand || null,
-        category: it.category || null,
-        origin: it.origin || null,
-        discount_percent: parseLocaleDecimal(it.discount_percent) ?? 0,
-        labor_minutes: laborMinutes,
-        hourly_rate: hourlyRate,
-        warranty_months: it.warranty_months ? Number(it.warranty_months) : null,
-        warranty_km: it.warranty_km ? Number(it.warranty_km) : null,
-      };
-    });
+    return budgetForm.items.map((it) => ({
+      item_type: it.item_type,
+      description: it.description,
+      quantity: it.quantity,
+      unit_price: it.unit_price,
+      sku: it.sku || null,
+      brand: it.brand || null,
+      category: it.category || null,
+      origin: it.origin || null,
+      discount_percent: Number(it.discount_percent) || 0,
+      labor_minutes: null,
+      hourly_rate: null,
+      warranty_months: it.warranty_months ? Number(it.warranty_months) : null,
+      warranty_km: null,
+    }));
   }
 
   const parsed = parsedItems();
@@ -417,20 +416,9 @@ export default function CredenciadoServiceOrders() {
       return;
     }
     for (const it of budgetForm.items) {
-      if (it.item_type === 'mao_de_obra') {
-        const minutes = parseLocaleDecimal(it.labor_minutes) ?? 0;
-        const rate = parseLocaleDecimal(it.hourly_rate) ?? 0;
-        if (minutes <= 0 || rate <= 0) {
-          setError(`Mão de obra "${it.description.trim()}": informe o tempo (min) e o valor/hora.`);
-          return;
-        }
-      } else {
-        const qty = parseLocaleDecimal(it.quantity) ?? 0;
-        const price = parseLocaleDecimal(it.unit_price) ?? 0;
-        if (qty <= 0 || price <= 0) {
-          setError(`Item "${it.description.trim()}": informe quantidade e valor unitário maiores que zero.`);
-          return;
-        }
+      if (it.quantity <= 0 || it.unit_price <= 0) {
+        setError(`Item "${it.description.trim()}": informe quantidade e valor unitário maiores que zero.`);
+        return;
       }
     }
     if (grandTotal <= 0) {
@@ -790,36 +778,39 @@ export default function CredenciadoServiceOrders() {
             <label className="form-label">Prazo de entrega (dias)</label>
             <input
               className="form-input"
-              type="number"
-              min="0"
+              type="text"
+              inputMode="numeric"
+              placeholder="Ex: 5"
               value={budgetForm.delivery_days}
-              onChange={(e) => setBudgetForm((f) => ({ ...f, delivery_days: e.target.value }))}
+              onChange={(e) => setBudgetForm((f) => ({ ...f, delivery_days: e.target.value.replace(/\D/g, '') }))}
             />
           </div>
 
           <div className="rounded-lg border border-steel-600/25 bg-navy-800/30 px-3 py-2 text-xs text-steel-400">
             Descontos do credenciado (cadastro): peças <strong className="text-fog-200">{credenciadoDiscounts.parts.toLocaleString('pt-BR')}%</strong>
-            {' · '}serviços/M.O. <strong className="text-fog-200">{credenciadoDiscounts.services.toLocaleString('pt-BR')}%</strong>
+            {' · '}serviços/material <strong className="text-fog-200">{credenciadoDiscounts.services.toLocaleString('pt-BR')}%</strong>
             {' — '}aplicados automaticamente; a oficina não altera na proposta.
           </div>
 
           <div>
-            <h4 className="text-sm font-semibold text-fog-200 mb-3">Itens da Proposta</h4>
+            <h4 className="text-sm font-semibold text-fog-200 mb-1">Itens da Proposta</h4>
+            <p className="text-[11px] text-steel-500 mb-3">
+              Peças, serviços e material usam quantidade × valor unitário fixo (não é cobrança por hora).
+            </p>
             <div className="overflow-x-auto rounded-xl border border-steel-600/25">
               <table className="w-full min-w-[1080px] text-xs">
                 <thead>
                   <tr className="bg-navy-800/80 text-steel-400 uppercase tracking-wide">
-                    <th className="px-2 py-2 text-left font-semibold w-24">Tipo</th>
+                    <th className="px-2 py-2 text-left font-semibold w-32">Tipo</th>
                     <th className="px-2 py-2 text-left font-semibold min-w-[140px]">Descrição</th>
                     <th className="px-2 py-2 text-left font-semibold w-20">Código</th>
                     <th className="px-2 py-2 text-left font-semibold w-24">Marca</th>
                     <th className="px-2 py-2 text-left font-semibold w-24">Categoria</th>
                     <th className="px-2 py-2 text-left font-semibold w-24">Origem</th>
-                    <th className="px-2 py-2 text-left font-semibold w-20">Qtd / Tempo</th>
-                    <th className="px-2 py-2 text-left font-semibold w-24">Valor / Hora</th>
+                    <th className="px-2 py-2 text-left font-semibold w-20">Quantidade</th>
+                    <th className="px-2 py-2 text-left font-semibold w-28">Valor unitário</th>
                     <th className="px-2 py-2 text-right font-semibold w-16">Desc. %</th>
-                    <th className="px-2 py-2 text-left font-semibold w-40">Garantia (dias)</th>
-                    <th className="px-2 py-2 text-left font-semibold w-16">Gar. km</th>
+                    <th className="px-2 py-2 text-left font-semibold w-40">Garantia</th>
                     <th className="px-2 py-2 text-right font-semibold w-24">Total</th>
                     <th className="px-2 py-2 w-8" />
                   </tr>
@@ -837,9 +828,9 @@ export default function CredenciadoServiceOrders() {
                     return (
                       <Fragment key={sectionType}>
                         <tr className="bg-navy-800/70 border-t-2 border-steel-600/40">
-                          <td colSpan={13} className="px-2 py-1.5">
+                          <td colSpan={12} className="px-2 py-1.5">
                             <div className="flex items-center justify-between gap-3">
-                              <span className="font-semibold text-fog-200 uppercase tracking-wide">{SECTION_LABELS[sectionType]}</span>
+                              <span className="font-semibold text-fog-200 uppercase tracking-wide">{BUDGET_SECTION_LABELS[sectionType]}</span>
                               <div className="flex items-center gap-3">
                                 {sectionNet > 0 && (
                                   <span className="text-fog-200 font-semibold normal-case">{formatCurrency(sectionNet)}</span>
@@ -857,22 +848,20 @@ export default function CredenciadoServiceOrders() {
                         </tr>
                         {sectionRows.length === 0 && (
                           <tr className="border-t border-steel-600/20">
-                            <td colSpan={13} className="px-2 py-2 text-steel-500 italic">
+                            <td colSpan={12} className="px-2 py-2 text-steel-500 italic">
                               Nenhum item nesta seção — clique em &quot;Adicionar&quot;.
                             </td>
                           </tr>
                         )}
-                        {sectionRows.map(({ item, idx }) => {
-                          const isLabor = item.item_type === 'mao_de_obra';
-                          return (
+                        {sectionRows.map(({ item, idx }) => (
                             <tr key={idx} className="border-t border-steel-600/20 even:bg-navy-800/20">
                               <td className="px-2 py-2 align-top">
                                 <select
-                                  className="form-select text-xs py-1.5"
+                                  className="form-select text-sm py-2 min-w-[7.5rem] w-full"
                                   value={item.item_type}
                                   onChange={(e) => updateItem(idx, 'item_type', e.target.value)}
                                 >
-                                  {Object.entries(ITEM_TYPE_LABELS).map(([k, v]) => (
+                                  {Object.entries(BUDGET_ITEM_TYPE_LABELS).map(([k, v]) => (
                                     <option key={k} value={k}>{v}</option>
                                   ))}
                                 </select>
@@ -902,46 +891,26 @@ export default function CredenciadoServiceOrders() {
                                 </select>
                               </td>
                               <td className="px-2 py-2 align-top">
-                                {isLabor ? (
-                                  <input
-                                    className="form-input text-xs py-1.5 w-20"
-                                    type="text"
-                                    inputMode="numeric"
-                                    placeholder="min"
-                                    value={item.labor_minutes}
-                                    onChange={(e) => updateItem(idx, 'labor_minutes', e.target.value)}
-                                  />
-                                ) : (
-                                  <input
-                                    className="form-input text-xs py-1.5 w-20"
-                                    type="text"
-                                    inputMode="decimal"
-                                    placeholder="0,00"
-                                    value={item.quantity}
-                                    onChange={(e) => updateItem(idx, 'quantity', e.target.value)}
-                                  />
-                                )}
+                                <input
+                                  className="form-input text-xs py-1.5 w-20"
+                                  type="text"
+                                  inputMode="decimal"
+                                  placeholder="1,00"
+                                  data-testid="proposal-quantity"
+                                  value={formatDecimalInput(item.quantity, 2)}
+                                  onChange={(e) => updateItemQuantity(idx, e.target.value)}
+                                />
                               </td>
                               <td className="px-2 py-2 align-top">
-                                {isLabor ? (
-                                  <input
-                                    className="form-input text-xs py-1.5 w-24"
-                                    type="text"
-                                    inputMode="decimal"
-                                    placeholder="R$/h"
-                                    value={item.hourly_rate}
-                                    onChange={(e) => updateItem(idx, 'hourly_rate', e.target.value)}
-                                  />
-                                ) : (
-                                  <input
-                                    className="form-input text-xs py-1.5 w-24"
-                                    type="text"
-                                    inputMode="decimal"
-                                    placeholder="0,00"
-                                    value={item.unit_price}
-                                    onChange={(e) => updateItem(idx, 'unit_price', e.target.value)}
-                                  />
-                                )}
+                                <input
+                                  className="form-input text-xs py-1.5 w-32"
+                                  type="text"
+                                  inputMode="numeric"
+                                  placeholder="R$ 0,00"
+                                  data-testid="proposal-unit-price"
+                                  value={formatCurrencyInput(item.unit_price)}
+                                  onChange={(e) => updateItemUnitPrice(idx, e.target.value)}
+                                />
                               </td>
                               <td className="px-2 py-2 align-top text-right text-steel-400 font-medium whitespace-nowrap">
                                 {Number(item.discount_percent || 0).toLocaleString('pt-BR')}%
@@ -968,9 +937,6 @@ export default function CredenciadoServiceOrders() {
                                   })}
                                 </div>
                               </td>
-                              <td className="px-2 py-2 align-top">
-                                <input className="form-input text-xs py-1.5 w-16" type="text" inputMode="numeric" value={item.warranty_km} onChange={(e) => updateItem(idx, 'warranty_km', e.target.value)} />
-                              </td>
                               <td className="px-2 py-2 align-top text-right font-semibold text-fog-200 whitespace-nowrap">
                                 {formatCurrency(lineItemNet(parsed[idx]))}
                               </td>
@@ -982,8 +948,7 @@ export default function CredenciadoServiceOrders() {
                                 )}
                               </td>
                             </tr>
-                          );
-                        })}
+                        ))}
                       </Fragment>
                     );
                   })}
@@ -997,8 +962,8 @@ export default function CredenciadoServiceOrders() {
             {budgetSummary.partsDiscount > 0 && <div className="flex justify-between text-steel-500"><span>Desc. peças</span><span>- {formatCurrency(budgetSummary.partsDiscount)}</span></div>}
             {budgetSummary.servicesGross > 0 && <div className="flex justify-between"><span className="text-steel-400">Serviços</span><span>{formatCurrency(budgetSummary.servicesGross)}</span></div>}
             {budgetSummary.servicesDiscount > 0 && <div className="flex justify-between text-steel-500"><span>Desc. serviços</span><span>- {formatCurrency(budgetSummary.servicesDiscount)}</span></div>}
-            {budgetSummary.laborGross > 0 && <div className="flex justify-between"><span className="text-steel-400">Mão de obra</span><span>{formatCurrency(budgetSummary.laborGross)}</span></div>}
-            {budgetSummary.laborDiscount > 0 && <div className="flex justify-between text-steel-500"><span>Desc. M.O.</span><span>- {formatCurrency(budgetSummary.laborDiscount)}</span></div>}
+            {budgetSummary.laborGross > 0 && <div className="flex justify-between"><span className="text-steel-400">Material</span><span>{formatCurrency(budgetSummary.laborGross)}</span></div>}
+            {budgetSummary.laborDiscount > 0 && <div className="flex justify-between text-steel-500"><span>Desc. material</span><span>- {formatCurrency(budgetSummary.laborDiscount)}</span></div>}
             <div className="flex justify-between pt-1 border-t border-steel-600/25">
               <span className="text-steel-400">Subtotal</span>
               <span>{formatCurrency(grandTotal)}</span>

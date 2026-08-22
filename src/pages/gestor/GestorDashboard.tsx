@@ -10,7 +10,7 @@ import {
 } from '../../lib/utils';
 import { Client, Contract } from '../../types';
 import ContractFinancialPanel from '../../components/financial/ContractFinancialPanel';
-import FinancialWaterfall from '../../components/financial/FinancialWaterfall';
+import FinancialFunnelKpis from '../../components/financial/FinancialFunnelKpis';
 import { aggregateContractFinancials } from '../../lib/finance';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import KpiCard from '../../components/dashboard/KpiCard';
@@ -413,6 +413,62 @@ export default function GestorDashboard() {
         </div>
       )}
 
+      {/* Funil Financeiro — cards KPI */}
+      <motion.div {...panelMotion} className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h3 className="text-xs font-display font-semibold text-fog-100 uppercase tracking-wider flex items-center gap-2">
+            <DollarSign size={14} className="text-brass-500 shrink-0" />
+            Funil Financeiro
+          </h3>
+          <div className="flex items-center bg-navy-800 rounded-lg p-0.5 gap-0.5 border border-steel-600/20 shrink-0">
+            <button
+              onClick={() => { setViewMode('global'); setSelectedContract(null); }}
+              className={`px-2.5 py-1 rounded text-[10px] font-medium transition-all ${viewMode === 'global' ? 'bg-brass-500 text-white' : 'text-steel-400'}`}
+            >
+              Global
+            </button>
+            <button
+              onClick={() => setViewMode('individual')}
+              className={`px-2.5 py-1 rounded text-[10px] font-medium transition-all ${viewMode === 'individual' ? 'bg-brass-500 text-white' : 'text-steel-400'}`}
+            >
+              Contrato
+            </button>
+          </div>
+        </div>
+
+        {viewMode === 'global' && <FinancialFunnelKpis data={scopedFinancial} />}
+
+        {viewMode === 'individual' && (
+          <div className="dashboard-panel space-y-4">
+            {selectedContract ? (
+              <>
+                <button onClick={() => setSelectedContract(null)} className="text-xs text-brass-500 hover:underline">
+                  ← Voltar
+                </button>
+                <FinancialFunnelKpis data={aggregateContractFinancials([selectedContract])} />
+                <ContractFinancialPanel
+                  contract={selectedContract}
+                  clientName={selectedContract.clients?.razao_social}
+                />
+              </>
+            ) : (
+              <div className="space-y-2 max-h-64 overflow-y-auto">
+                {filteredContracts.slice(0, 8).map((c) => (
+                  <button
+                    key={c.id}
+                    onClick={() => setSelectedContract(c)}
+                    className="w-full text-left p-3 rounded-lg bg-navy-800/60 border border-steel-600/20 hover:border-brass-500/30 transition-colors"
+                  >
+                    <span className="font-mono text-[10px] text-brass-500">{c.contract_number}</span>
+                    <p className="text-xs text-fog-100 truncate mt-0.5">{c.clients?.razao_social}</p>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </motion.div>
+
       {/* Charts grid */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 min-w-0">
         <motion.div {...panelMotion} className="xl:col-span-7 dashboard-panel min-w-0">
@@ -512,63 +568,9 @@ export default function GestorDashboard() {
           </div>
         </motion.div>
 
-        <motion.div {...panelMotion} transition={{ delay: 0.16 }} className="xl:col-span-7 dashboard-panel min-w-0">
+        <motion.div {...panelMotion} transition={{ delay: 0.16 }} className="xl:col-span-12 dashboard-panel min-w-0">
           <h3 className="text-xs font-display font-semibold text-fog-100 uppercase tracking-wider mb-4">Volume por Credenciado</h3>
           <CredenciadoBarChart data={credenciadoBars} />
-        </motion.div>
-
-        <motion.div {...panelMotion} transition={{ delay: 0.18 }} className="xl:col-span-5 dashboard-panel space-y-4 min-w-0 overflow-hidden">
-          <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
-            <h3 className="text-xs font-display font-semibold text-fog-100 uppercase tracking-wider flex items-center gap-2">
-              <DollarSign size={14} className="text-brass-500 shrink-0" />
-              Funil Financeiro
-            </h3>
-            <div className="flex items-center bg-navy-800 rounded-lg p-0.5 gap-0.5 border border-steel-600/20 shrink-0">
-              <button
-                onClick={() => { setViewMode('global'); setSelectedContract(null); }}
-                className={`px-2 py-1 rounded text-[10px] font-medium transition-all ${viewMode === 'global' ? 'bg-brass-500 text-white' : 'text-steel-400'}`}
-              >
-                Global
-              </button>
-              <button
-                onClick={() => setViewMode('individual')}
-                className={`px-2 py-1 rounded text-[10px] font-medium transition-all ${viewMode === 'individual' ? 'bg-brass-500 text-white' : 'text-steel-400'}`}
-              >
-                Contrato
-              </button>
-            </div>
-          </div>
-
-          {viewMode === 'global' && <FinancialWaterfall data={scopedFinancial} compact hideTitle bare />}
-
-          {viewMode === 'individual' && (
-            <div className="space-y-3">
-              {selectedContract ? (
-                <>
-                  <button onClick={() => setSelectedContract(null)} className="text-xs text-brass-500 hover:underline">
-                    ← Voltar
-                  </button>
-                  <ContractFinancialPanel
-                    contract={selectedContract}
-                    clientName={selectedContract.clients?.razao_social}
-                  />
-                </>
-              ) : (
-                <div className="space-y-2 max-h-64 overflow-y-auto">
-                  {filteredContracts.slice(0, 6).map((c) => (
-                    <button
-                      key={c.id}
-                      onClick={() => setSelectedContract(c)}
-                      className="w-full text-left p-3 rounded-lg bg-navy-800/60 border border-steel-600/20 hover:border-brass-500/30 transition-colors"
-                    >
-                      <span className="font-mono text-[10px] text-brass-500">{c.contract_number}</span>
-                      <p className="text-xs text-fog-100 truncate mt-0.5">{c.clients?.razao_social}</p>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
         </motion.div>
       </div>
 

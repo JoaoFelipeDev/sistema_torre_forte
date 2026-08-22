@@ -12,6 +12,7 @@ import { printOsFormalDocumentById } from '../../lib/os-formal-document';
 import { toast } from '../../lib/toast';
 import { consumeOpenBudgetOsId, OPEN_TARGET_EVENT } from '../../contexts/NavigationContext';
 import { budgetNetTotal } from '../../lib/credenciado-finance';
+import { BUDGET_ITEM_TYPE_LABELS } from '../../lib/budget-item-types';
 
 type BudgetWithRels = Budget & {
   credenciados?: Credenciado;
@@ -196,7 +197,7 @@ export default function ClienteBudgetsPage() {
     setApprovalOpen(false);
   }
 
-  const ITEM_TYPE_LABELS: Record<string, string> = { peca: 'Peça', servico: 'Serviço', mao_de_obra: 'Mão de Obra' };
+  const ITEM_TYPE_LABELS = BUDGET_ITEM_TYPE_LABELS;
 
   if (!profile?.client_id) {
     return (

@@ -332,12 +332,12 @@ export async function credenciadoSubmitProposal(page: Page, osNumber?: string) {
   await expect(descInput).toHaveValue(itemDescription);
 
   // Linha do item (a tabela tem linhas de seção entre os itens)
-  const firstItemRow = descInput.locator('xpath=ancestor::tr[1]');
-  const unitInput = firstItemRow.locator('input[placeholder="0,00"]').nth(1);
+  const unitInput = modal.getByTestId('proposal-unit-price').first();
   await unitInput.scrollIntoViewIfNeeded();
   await unitInput.click();
-  await unitInput.fill(String(PROPOSAL_UNIT_PRICE));
-  await expect(unitInput).toHaveValue(String(PROPOSAL_UNIT_PRICE));
+  // Máscara de moeda: dígitos = centavos (180000 → R$ 1.800,00)
+  await unitInput.fill(String(PROPOSAL_UNIT_PRICE * 100));
+  await expect(unitInput).toHaveValue(formatCurrencyBRL(PROPOSAL_UNIT_PRICE));
   await expect(modal.getByText(formatCurrencyBRL(PROPOSAL_UNIT_PRICE)).first()).toBeVisible({ timeout: 10_000 });
 
   await modal.getByRole('button', { name: 'Enviar Proposta' }).last().click();

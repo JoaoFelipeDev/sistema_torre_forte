@@ -104,7 +104,7 @@ function partyFromCredenciado(raw: NonNullable<BudgetRow['credenciados']>): OsFo
 }
 
 function itemUnit(itemType: string): string {
-  if (itemType === 'mao_de_obra') return 'MO';
+  if (itemType === 'mao_de_obra') return 'MAT';
   return 'un.';
 }
 

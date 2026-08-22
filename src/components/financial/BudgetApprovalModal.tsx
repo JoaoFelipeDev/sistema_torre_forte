@@ -6,6 +6,7 @@ import { Budget, BudgetItem, Contract, ServiceOrder } from '../../types';
 import { formatCurrency } from '../../lib/utils';
 import { getContractFinancials } from '../../lib/finance';
 import { budgetNetTotal } from '../../lib/credenciado-finance';
+import { BUDGET_ITEM_TYPE_LABELS } from '../../lib/budget-item-types';
 import AnimatedCurrency from './AnimatedCurrency';
 
 interface BudgetApprovalModalProps {
@@ -25,11 +26,7 @@ interface BudgetApprovalModalProps {
   confirmApproveLabel?: string;
 }
 
-const ITEM_TYPE_LABELS: Record<string, string> = {
-  peca: 'Peça',
-  servico: 'Serviço',
-  mao_de_obra: 'Mão de Obra',
-};
+const ITEM_TYPE_LABELS = BUDGET_ITEM_TYPE_LABELS;
 
 export default function BudgetApprovalModal({
   open,

@@ -1,5 +1,6 @@
 import { formatCurrency } from './utils';
 import { lineItemNet, summarizeBudgetItems } from './credenciado-finance';
+import { BUDGET_ITEM_TYPE_LABELS, BUDGET_ITEM_TYPE_ORDER, BUDGET_SECTION_LABELS } from './budget-item-types';
 
 export interface BudgetProposalPrintItem {
   item_type: string;
@@ -38,23 +39,15 @@ function esc(value: string | undefined | null): string {
     .replace(/"/g, '&quot;');
 }
 
-const TYPE_LABEL: Record<string, string> = {
-  peca: 'Peça',
-  servico: 'Serviço',
-  mao_de_obra: 'Mão de obra',
-};
+const TYPE_LABEL = BUDGET_ITEM_TYPE_LABELS;
 
 const ORIGIN_LABEL: Record<string, string> = {
   original: 'Original',
   genuino: 'Genuíno',
 };
 
-const SECTION_ORDER = ['peca', 'servico', 'mao_de_obra'] as const;
-const SECTION_LABEL: Record<string, string> = {
-  peca: 'Peças',
-  servico: 'Serviços',
-  mao_de_obra: 'Mão de Obra',
-};
+const SECTION_ORDER = BUDGET_ITEM_TYPE_ORDER;
+const SECTION_LABEL = BUDGET_SECTION_LABELS;
 
 /** warranty_months (1/2/3/6) → rótulo em dias (30/60/90/180). */
 function warrantyDaysLabel(months: number | null | undefined): string {
@@ -74,13 +67,8 @@ export function printBudgetProposal(
   const summary = summarizeBudgetItems(data.items, data.contractualDiscountPercent);
 
   const itemRow = (it: BudgetProposalPrintItem) => {
-    const isLabor = it.item_type === 'mao_de_obra';
-    const qtyLabel = isLabor && it.labor_minutes
-      ? `${it.labor_minutes} min`
-      : it.quantity.toLocaleString('pt-BR');
-    const unitLabel = isLabor && it.hourly_rate
-      ? `${formatCurrency(it.hourly_rate)}/h`
-      : formatCurrency(it.unit_price);
+    const qtyLabel = it.quantity.toLocaleString('pt-BR');
+    const unitLabel = formatCurrency(it.unit_price);
     return `
       <tr>
         <td>${esc(TYPE_LABEL[it.item_type] ?? it.item_type)}</td>
@@ -93,7 +81,6 @@ export function printBudgetProposal(
         <td class="right">${unitLabel}</td>
         <td class="right">${(it.discount_percent ?? 0).toLocaleString('pt-BR')}%</td>
         <td class="center">${warrantyDaysLabel(it.warranty_months)}</td>
-        <td class="center">${it.warranty_km != null ? it.warranty_km.toLocaleString('pt-BR') : '—'}</td>
         <td class="right">${formatCurrency(lineItemNet(it))}</td>
       </tr>`;
   };
@@ -106,7 +93,7 @@ export function printBudgetProposal(
     if (sectionItems.length === 0) return '';
     return `
       <tr class="section">
-        <td colspan="12">
+        <td colspan="11">
           <span>${esc(SECTION_LABEL[sectionType])}</span>
           <span class="section-total">${formatCurrency(sectionNet(sectionType))}</span>
         </td>
@@ -148,8 +135,8 @@ export function printBudgetProposal(
     <thead>
       <tr>
         <th>Tipo</th><th>Descrição</th><th>Código</th><th>Marca</th><th>Categoria</th><th>Origem</th>
-        <th class="center">Qtd / Tempo</th><th class="right">Valor unit.</th><th class="right">Desc. %</th>
-        <th class="center">Garantia</th><th class="center">Gar. (km)</th><th class="right">Total</th>
+        <th class="center">Quantidade</th><th class="right">Valor unitário</th><th class="right">Desc. %</th>
+        <th class="center">Garantia</th><th class="right">Total</th>
       </tr>
     </thead>
     <tbody>${rows}</tbody>
@@ -159,8 +146,8 @@ export function printBudgetProposal(
     ${summary.partsDiscount > 0 ? `<div><span>Desc. peças</span><span>- ${formatCurrency(summary.partsDiscount)}</span></div>` : ''}
     <div><span>Serviços</span><span>${formatCurrency(summary.servicesGross)}</span></div>
     ${summary.servicesDiscount > 0 ? `<div><span>Desc. serviços</span><span>- ${formatCurrency(summary.servicesDiscount)}</span></div>` : ''}
-    <div><span>Mão de obra</span><span>${formatCurrency(summary.laborGross)}</span></div>
-    ${summary.laborDiscount > 0 ? `<div><span>Desc. M.O.</span><span>- ${formatCurrency(summary.laborDiscount)}</span></div>` : ''}
+    <div><span>Material</span><span>${formatCurrency(summary.laborGross)}</span></div>
+    ${summary.laborDiscount > 0 ? `<div><span>Desc. material</span><span>- ${formatCurrency(summary.laborDiscount)}</span></div>` : ''}
     <div><span>Subtotal</span><span>${formatCurrency(summary.subtotal)}</span></div>
     ${summary.contractualDiscount > 0 ? `<div><span>Desc. contratual (${summary.contractualDiscountPercent.toLocaleString('pt-BR')}%)</span><span>- ${formatCurrency(summary.contractualDiscount)}</span></div>` : ''}
     <div class="net"><span>Total líquido</span><span>${formatCurrency(summary.net)}</span></div>
