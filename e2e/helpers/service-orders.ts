@@ -91,11 +91,10 @@ export async function gestorForwardOs(
   const forwardBtn = modal.getByRole('button', { name: /Direcionar cotação/ });
   await expect(forwardBtn).toBeEnabled({ timeout: 10_000 });
   await forwardBtn.click();
-  await expect(modal.locator('.badge').filter({ hasText: 'Aguard. Orçamento' })).toBeVisible({ timeout: 15_000 });
+  await expect(modal).not.toBeVisible({ timeout: 15_000 });
+  await expect(row.locator('.badge').filter({ hasText: 'Aguard. Orçamento' })).toBeVisible({ timeout: 15_000 });
 
-  const osLabel = await readOsNumberFromDetail(page);
-  await modal.locator('.border-b button').click();
-  await expect(modal).not.toBeVisible({ timeout: 5_000 });
+  const osLabel = osNumber;
   return osLabel || osNumber;
 }
 
@@ -292,10 +291,10 @@ export async function forwardFirstOsToCredenciados(page: Page, count = 1): Promi
   const forwardBtn = page.getByRole('button', { name: /Direcionar cotação/ });
   if (await forwardBtn.isEnabled()) {
     await forwardBtn.click();
+    await expect(osDetailModal(page)).not.toBeVisible({ timeout: 15_000 });
     await expect(page.getByText('Aguard. Orçamento').first()).toBeVisible({ timeout: 15_000 });
   }
 
-  await page.keyboard.press('Escape');
   return osNumber;
 }
 

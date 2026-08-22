@@ -474,8 +474,10 @@ export default function ServiceOrdersPage() {
     toast.success('Cotação direcionada. Alerta de novo chamado resolvido.');
 
     setForwarding(false);
+    setForwardCredenciadoIds([]);
+    setDetailOpen(false);
+    setSelectedOS(null);
     loadData();
-    setSelectedOS((prev) => prev ? { ...prev, status: 'aguardando_orcamento' } : null);
   }
 
   function toggleForwardCredenciado(id: string) {

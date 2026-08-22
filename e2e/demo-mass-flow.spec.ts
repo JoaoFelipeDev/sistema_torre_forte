@@ -86,6 +86,7 @@ test.describe('Simulação demo — fluxo licitação (cliente 1 + cred 01)', ()
 
     const demoRow = page.locator('tbody tr').filter({ hasText: DEMO_OS_TITLE }).first();
     await expect(demoRow).toBeVisible({ timeout: 10_000 });
+    const osNumber = (await demoRow.locator('td').first().textContent())?.trim() ?? '';
 
     await demoRow.getByRole('button', { name: 'Ver' }).click();
     await expect(page.getByRole('heading', { name: /^OS / })).toBeVisible();
@@ -105,13 +106,9 @@ test.describe('Simulação demo — fluxo licitação (cliente 1 + cred 01)', ()
     const forwardBtn = modal.getByRole('button', { name: /Direcionar cotação/ });
     await expect(forwardBtn).toBeEnabled();
     await forwardBtn.click();
-    await expect(modal.locator('.badge').filter({ hasText: 'Aguard. Orçamento' })).toBeVisible({ timeout: 15_000 });
+    await expect(modal).not.toBeVisible({ timeout: 15_000 });
 
-    const heading = await page.getByRole('heading', { name: /^OS / }).textContent();
-    const osLabel = heading?.replace(/^OS\s+/i, '').trim() ?? '';
-
-    await modal.locator('.border-b button').click();
-    await expect(modal).not.toBeVisible({ timeout: 5_000 });
+    const osLabel = osNumber;
     await logout(page);
 
     await loginDemo(page, DEMO_CRED, 'credenciado');
