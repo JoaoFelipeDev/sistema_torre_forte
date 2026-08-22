@@ -14,6 +14,13 @@ const CATEGORY_LABELS: Record<ClientDocCategory, string> = {
   contrato: 'Contrato / convênio',
   cnpj: 'CNPJ / Cartão CNPJ',
   procuracao: 'Procuração',
+  certidao_trabalhista: 'Certidão trabalhista',
+  certidao_procuradoria: 'Certidão procuradoria',
+  certidao_positiva: 'Certidão positiva de débitos',
+  certidao_iss: 'Certidão ISS',
+  certidao_icms: 'Certidão ICMS',
+  alvara: 'Alvará / licença',
+  cnh: 'CNH do responsável',
   certificado: 'Certificado / licença',
   outro: 'Outro',
 };
@@ -174,7 +181,7 @@ export default function ClientAttachmentsPanel({
       ) : attachments.length === 0 ? (
         <p className="text-xs text-steel-500 bg-navy-800/40 rounded-lg px-3 py-4 text-center">
           Nenhum documento arquivado.
-          {canUpload && ' Anexe contrato, CNPJ, procurações e certificados (PDF ou imagem, até 10 MB).'}
+          {canUpload && ' Anexe contrato, CNPJ, certidões, alvará, CNH etc. (PDF ou imagem, até 10 MB).'}
         </p>
       ) : (
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">

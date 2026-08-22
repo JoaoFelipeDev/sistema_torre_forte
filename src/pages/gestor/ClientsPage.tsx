@@ -274,7 +274,7 @@ export default function ClientsPage() {
           )}
           {!editing && (
             <p className="text-xs text-steel-500 bg-navy-800/40 rounded-lg px-3 py-2">
-              Salve o cliente para arquivar documentos de cadastro (contrato, CNPJ, procurações, etc.).
+              Salve o cliente para arquivar documentos de cadastro (contrato, CNPJ, certidões, alvará, CNH, etc.).
             </p>
           )}
 

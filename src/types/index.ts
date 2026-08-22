@@ -350,7 +350,19 @@ export type CredenciadoDocCategory =
   | 'termo_adesao'
   | 'outro';
 
-export type ClientDocCategory = 'contrato' | 'cnpj' | 'procuracao' | 'certificado' | 'outro';
+export type ClientDocCategory =
+  | 'contrato'
+  | 'cnpj'
+  | 'procuracao'
+  | 'certidao_trabalhista'
+  | 'certidao_procuradoria'
+  | 'certidao_positiva'
+  | 'certidao_iss'
+  | 'certidao_icms'
+  | 'alvara'
+  | 'cnh'
+  | 'certificado'
+  | 'outro';
 
 export type ContractDocCategory = 'contrato' | 'aditivo' | 'termo' | 'anexo' | 'outro';
 
