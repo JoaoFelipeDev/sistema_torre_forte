@@ -280,7 +280,34 @@ export default function ServiceOrdersPage() {
       .select('*, clients(razao_social), credenciados(razao_social), vehicles(plate, brand, model), vessels(name), preventive_plans(id, title, interval_type, interval_value, next_due_value, next_due_date)')
       .eq('id', os.id)
       .maybeSingle();
-    setSelectedOS((fresh as OSWithRels) ?? os);
+    let detail = (fresh as OSWithRels) ?? os;
+
+    if (profile?.role === 'gestor' && detail.status === 'aberta') {
+      const now = new Date().toISOString();
+      const { error: updError } = await supabase
+        .from('service_orders')
+        .update({ status: 'em_analise', updated_at: now })
+        .eq('id', detail.id);
+      if (!updError) {
+        detail = { ...detail, status: 'em_analise' };
+        await notifyOsStatusChange(
+          {
+            id: detail.id,
+            os_number: detail.os_number,
+            title: detail.title,
+            client_id: detail.client_id,
+            credenciado_id: detail.credenciado_id,
+          },
+          'em_analise',
+        );
+        await resolveNotificationsForServiceOrder(detail.id, ['os_aberta']);
+        setOrders((prev) =>
+          prev.map((o) => (o.id === detail.id ? { ...o, status: 'em_analise' } : o)),
+        );
+      }
+    }
+
+    setSelectedOS(detail);
     setForwardCredenciadoIds(os.credenciado_id ? [os.credenciado_id] : []);
     setReleaseDeadline('');
     setReleaseNotes('');
