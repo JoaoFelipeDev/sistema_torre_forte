@@ -71,6 +71,8 @@ export default function GestorDashboard() {
   const [clientNames, setClientNames] = useState<Record<string, string>>({});
   const [approvedBudgets, setApprovedBudgets] = useState(0);
   const [preventivePlansRaw, setPreventivePlansRaw] = useState<PreventivePlan[]>([]);
+  const [todayAppointments, setTodayAppointments] = useState<{ id: string; title: string; starts_at: string }[]>([]);
+  const [directOrdersSummary, setDirectOrdersSummary] = useState({ awaiting: 0, toReceive: 0 });
   const [loading, setLoading] = useState(true);
   const [viewMode, setViewMode] = useState<ViewMode>('global');
   const [filterStatus, setFilterStatus] = useState('all');
@@ -96,7 +98,12 @@ export default function GestorDashboard() {
 
   async function loadDashboard() {
     setLoading(true);
-    const [contractsRes, clientsRes, vehicles, vessels, machines, aircraft, orders, budgets, preventiveRes] = await Promise.all([
+    const todayStart = new Date();
+    todayStart.setHours(0, 0, 0, 0);
+    const todayEnd = new Date();
+    todayEnd.setHours(23, 59, 59, 999);
+
+    const [contractsRes, clientsRes, vehicles, vessels, machines, aircraft, orders, budgets, preventiveRes, apptsRes, directOrdersRes] = await Promise.all([
       supabase.from('contracts').select('*, clients(*)').order('created_at', { ascending: false }),
       supabase.from('clients').select('id, razao_social').eq('status', 'ativo'),
       supabase.from('vehicles').select('id, client_id'),
@@ -111,6 +118,11 @@ export default function GestorDashboard() {
         id, client_id, interval_type, interval_value, next_due_value, next_due_date, active,
         vehicles(current_km), vessels(hour_meter), machines(current_hours, current_km), aircraft(flight_hours)
       `).eq('active', true),
+      supabase.from('appointments').select('id, title, starts_at')
+        .gte('starts_at', todayStart.toISOString())
+        .lte('starts_at', todayEnd.toISOString())
+        .order('starts_at'),
+      supabase.from('direct_orders').select('status, total'),
     ]);
 
     const os = (orders.data ?? []) as unknown as OsRow[];
@@ -162,6 +174,14 @@ export default function GestorDashboard() {
     });
     setApprovedBudgets(budgets.data?.length ?? 0);
     setPreventivePlansRaw((preventiveRes.data ?? []) as unknown as PreventivePlan[]);
+    setTodayAppointments((apptsRes.data ?? []) as { id: string; title: string; starts_at: string }[]);
+    const directRows = (directOrdersRes.data ?? []) as { status: string; total: number }[];
+    setDirectOrdersSummary({
+      awaiting: directRows.filter((o) => o.status === 'orcamento_enviado').length,
+      toReceive: directRows
+        .filter((o) => ['aprovado', 'em_execucao', 'concluido'].includes(o.status))
+        .reduce((s, o) => s + (Number(o.total) || 0), 0),
+    });
     setLoading(false);
   }
 
@@ -412,6 +432,46 @@ export default function GestorDashboard() {
           <KpiCard label="Preventiva Vencendo" value={preventiveStats.due_soon} icon={<Calendar size={18} />} accent="lime" />
         </div>
       )}
+
+      {/* Resumo do dia — Meu Negócio */}
+      <motion.div {...panelMotion} className="card p-4 md:p-5 border border-brass-500/20">
+        <h3 className="text-xs font-display font-semibold text-fog-100 uppercase tracking-wider mb-4 flex items-center gap-2">
+          <Calendar size={14} className="text-brass-500" />
+          Resumo do dia — Meu Negócio
+        </h3>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="rounded-lg bg-navy-800/50 p-4">
+            <p className="text-xs text-steel-400 mb-2">Compromissos hoje</p>
+            {todayAppointments.length === 0 ? (
+              <p className="text-sm text-steel-500">Nenhum compromisso.</p>
+            ) : (
+              <ul className="space-y-1.5">
+                {todayAppointments.slice(0, 4).map((a) => (
+                  <li key={a.id} className="text-sm text-fog-100 flex justify-between gap-2">
+                    <span className="truncate">{a.title}</span>
+                    <span className="text-steel-500 text-xs whitespace-nowrap">
+                      {new Date(a.starts_at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
+                    </span>
+                  </li>
+                ))}
+                {todayAppointments.length > 4 && (
+                  <li className="text-xs text-steel-500">+{todayAppointments.length - 4} mais</li>
+                )}
+              </ul>
+            )}
+          </div>
+          <div className="rounded-lg bg-navy-800/50 p-4">
+            <p className="text-xs text-steel-400 mb-2">Pedidos aguardando resposta</p>
+            <p className="text-3xl font-bold text-amber-400">{directOrdersSummary.awaiting}</p>
+            <p className="text-xs text-steel-500 mt-1">Orçamentos enviados sem retorno</p>
+          </div>
+          <div className="rounded-lg bg-navy-800/50 p-4">
+            <p className="text-xs text-steel-400 mb-2">A receber (pedidos avulsos)</p>
+            <p className="text-2xl font-bold text-emerald-400">{formatCurrency(directOrdersSummary.toReceive)}</p>
+            <p className="text-xs text-steel-500 mt-1">Aprovados, em execução ou concluídos</p>
+          </div>
+        </div>
+      </motion.div>
 
       {/* Funil Financeiro — cards KPI */}
       <motion.div {...panelMotion} className="space-y-4">

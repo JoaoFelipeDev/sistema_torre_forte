@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useAuth } from '../contexts/AuthContext';
 import {
   AppNotification,
   fetchNotifications,
@@ -6,17 +7,22 @@ import {
   isUrgentNotification,
   resolveStaleUrgentNotifications,
 } from '../lib/notifications';
+import { supabase } from '../lib/supabase';
 
 export function useUrgentNotifications() {
+  const { profile } = useAuth();
   const [items, setItems] = useState<AppNotification[]>([]);
   const [loading, setLoading] = useState(true);
 
   const refresh = useCallback(async () => {
+    if (profile?.role === 'gestor') {
+      await supabase.rpc('generate_appointment_reminders');
+    }
     const all = await fetchNotifications(50);
     const cleaned = await resolveStaleUrgentNotifications(all);
     setItems(cleaned.filter(isUrgentNotification));
     setLoading(false);
-  }, []);
+  }, [profile?.role]);
 
   useEffect(() => {
     void refresh();

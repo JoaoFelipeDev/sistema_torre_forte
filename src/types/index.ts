@@ -540,6 +540,103 @@ export interface BudgetItem {
   created_at: string;
 }
 
+export type CatalogItemKind = 'produto' | 'servico';
+
+export interface CatalogItem {
+  id: string;
+  kind: CatalogItemKind;
+  name: string;
+  description?: string | null;
+  unit: string;
+  default_price: number;
+  active: boolean;
+  created_at: string;
+  updated_at?: string;
+}
+
+export type DirectOrderStatus =
+  | 'rascunho'
+  | 'orcamento_enviado'
+  | 'aprovado'
+  | 'recusado'
+  | 'em_execucao'
+  | 'concluido'
+  | 'pago';
+
+export interface DirectOrderItem {
+  id: string;
+  direct_order_id: string;
+  catalog_item_id?: string | null;
+  description: string;
+  quantity: number;
+  unit_price: number;
+  total_price: number;
+  sort_order: number;
+  created_at?: string;
+}
+
+export interface DirectOrder {
+  id: string;
+  order_number: string;
+  client_id?: string | null;
+  client_name?: string | null;
+  client_phone?: string | null;
+  status: DirectOrderStatus;
+  quote_valid_until?: string | null;
+  discount_amount: number;
+  subtotal: number;
+  total: number;
+  notes?: string | null;
+  payment_method?: string | null;
+  paid_at?: string | null;
+  created_at: string;
+  updated_at?: string;
+  direct_order_items?: DirectOrderItem[];
+  receipts?: Receipt[];
+  clients?: { razao_social: string; phone?: string | null };
+}
+
+export interface Receipt {
+  id: string;
+  receipt_number: string;
+  direct_order_id: string;
+  amount: number;
+  payment_method?: string | null;
+  payment_date: string;
+  notes?: string | null;
+  created_at: string;
+}
+
+export interface Appointment {
+  id: string;
+  title: string;
+  description?: string | null;
+  starts_at: string;
+  ends_at?: string | null;
+  all_day: boolean;
+  location?: string | null;
+  client_id?: string | null;
+  direct_order_id?: string | null;
+  service_order_id?: string | null;
+  remind_minutes_before: number;
+  reminded_at?: string | null;
+  created_at: string;
+  updated_at?: string;
+  clients?: { razao_social: string };
+}
+
+export interface BusinessExpense {
+  id: string;
+  category: string;
+  description?: string | null;
+  amount: number;
+  expense_date: string;
+  payment_method?: string | null;
+  supplier?: string | null;
+  created_at: string;
+  updated_at?: string;
+}
+
 export interface PreventivePlan {
   id: string;
   client_id: string;

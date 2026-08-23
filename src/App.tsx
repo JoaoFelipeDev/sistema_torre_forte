@@ -26,6 +26,10 @@ import AircraftPage from './pages/gestor/AircraftPage';
 import UsersPage from './pages/gestor/UsersPage';
 import ReportsPage from './pages/gestor/ReportsPage';
 import PreventivePlansPage from './pages/gestor/PreventivePlansPage';
+import CatalogPage from './pages/gestor/CatalogPage';
+import DirectOrdersPage from './pages/gestor/DirectOrdersPage';
+import AgendaPage from './pages/gestor/AgendaPage';
+import ExpensesPage from './pages/gestor/ExpensesPage';
 
 // Cliente pages
 import ClienteDashboard from './pages/cliente/ClienteDashboard';
@@ -94,6 +98,10 @@ function AppContent() {
         case 'fuel-supplies': return <FuelSuppliesPage />;
         case 'fuel-stations': return <FuelStationsPage />;
         case 'map': return <MapPage />;
+        case 'agenda': return <AgendaPage />;
+        case 'direct-orders': return <DirectOrdersPage />;
+        case 'catalog': return <CatalogPage />;
+        case 'expenses': return <ExpensesPage />;
         default: return <GestorDashboard />;
       }
     }

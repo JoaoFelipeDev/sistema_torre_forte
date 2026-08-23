@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
 import {
-  Anchor, BarChart3, Car, ChevronDown, ChevronRight, ClipboardList, DollarSign,
-  FileText, FolderOpen, Fuel, LayoutDashboard, LogOut, Map, MapPin, Plane,
-  ShieldCheck, Truck, UserCog, Users, Wrench,
+  Anchor, BarChart3, Briefcase, Calendar, Car, ChevronDown, ChevronRight, ClipboardList, DollarSign,
+  FileText, FolderOpen, Fuel, LayoutDashboard, LogOut, Map, MapPin, Package, Plane,
+  Receipt, ShieldCheck, TrendingDown, Truck, UserCog, Users, Wrench,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { useClientFleetAccess, type ClientFleetAccess } from '../hooks/useClientFleetAccess';
@@ -80,6 +80,17 @@ export default function Sidebar({ activeModule, onNavigate }: SidebarProps) {
     { id: 'service-orders', label: 'Ordens de Serviço', icon: <ClipboardList size={18} /> },
     { id: 'preventive-plans', label: 'Preventiva', icon: <Wrench size={18} /> },
     { id: 'budgets', label: 'Orçamentos', icon: <DollarSign size={18} /> },
+    {
+      id: 'meu-negocio',
+      label: 'Meu Negócio',
+      icon: <Briefcase size={18} />,
+      items: [
+        { id: 'agenda', label: 'Agenda', icon: <Calendar size={16} /> },
+        { id: 'direct-orders', label: 'Pedidos Avulsos', icon: <Receipt size={16} /> },
+        { id: 'catalog', label: 'Catálogo', icon: <Package size={16} /> },
+        { id: 'expenses', label: 'Despesas', icon: <TrendingDown size={16} /> },
+      ],
+    },
     { id: 'fuel-supplies', label: 'Abastecimentos', icon: <Fuel size={18} /> },
     { id: 'fuel-stations', label: 'Postos', icon: <MapPin size={18} /> },
     { id: 'map', label: 'Mapa', icon: <Map size={18} /> },
@@ -123,7 +134,7 @@ export default function Sidebar({ activeModule, onNavigate }: SidebarProps) {
     return profile?.role === 'cliente' ? filterFleetNav(base, clientFleetAccess) : base;
   }, [profile?.role, clientFleetAccess]);
 
-  const [expanded, setExpanded] = useState<Record<string, boolean>>({ cadastros: true, frota: true });
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({ cadastros: true, frota: true, 'meu-negocio': true });
 
   function toggleGroup(id: string) {
     setExpanded((prev) => ({ ...prev, [id]: !prev[id] }));

@@ -54,6 +54,13 @@ export async function navigateFrota(page: Page, label: string) {
   await dismissUrgentModalIfPresent(page);
 }
 
+export async function navigateMeuNegocio(page: Page, label: string) {
+  await ensureNavVisible(page);
+  await ensureSidebarGroupExpanded(page, 'Meu Negócio', label);
+  await visibleNav(page).getByRole('button', { name: label, exact: true }).click();
+  await dismissUrgentModalIfPresent(page);
+}
+
 export async function expectPageHeading(page: Page, heading: string) {
   await expect(page.getByRole('heading', { name: heading, level: 1 })).toBeVisible({ timeout: 10_000 });
 }

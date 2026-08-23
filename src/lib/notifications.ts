@@ -20,6 +20,7 @@ export type NotificationType =
   | 'preventiva_vencendo'
   | 'abastecimento'
   | 'contrato_alerta'
+  | 'compromisso_lembrete'
   | 'info';
 
 export interface AppNotification {
@@ -101,6 +102,7 @@ export function getNotificationPriority(n: AppNotification): NotificationPriorit
   // Credenciado: exige ação imediata (diagnóstico/orçamento ou reenvio de proposta)
   if (n.type === 'os_encaminhada' || n.type === 'orcamento_reprovado') return 'critical';
   if (n.type === 'orcamento_enviado') return 'warning';
+  if (n.type === 'compromisso_lembrete') return 'warning';
   return 'normal';
 }
 
