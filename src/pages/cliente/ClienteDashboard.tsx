@@ -8,7 +8,7 @@ import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../contexts/AuthContext';
 import { requestOpenChamado, useNavigation } from '../../contexts/NavigationContext';
 import { Aircraft, Contract, Machine, PreventivePlan, ServiceOrder, Vehicle, Vessel } from '../../types';
-import { formatCurrency, formatDate, OS_STATUS_COLORS, OS_STATUS_LABELS } from '../../lib/utils';
+import { formatCurrency, formatDate, OS_STATUS_COLORS, getOsStatusLabel } from '../../lib/utils';
 import {
   formatDueSummary, getPlanAssetLabel, getPlanCurrentMeter, getPreventiveUrgency, urgencyBadgeClass, urgencyLabel,
   countByUrgency,
@@ -335,7 +335,7 @@ export default function ClienteDashboard() {
                     <td className="px-5 py-3 font-mono text-xs text-brass-500 font-semibold">{o.os_number}</td>
                     <td className="px-5 py-3 font-medium text-fog-100 max-w-xs truncate">{o.title}</td>
                     <td className="px-5 py-3">
-                      <span className={`badge ${OS_STATUS_COLORS[o.status]}`}>{OS_STATUS_LABELS[o.status]}</span>
+                      <span className={`badge ${OS_STATUS_COLORS[o.status]}`}>{getOsStatusLabel(o.status, 'cliente')}</span>
                     </td>
                     <td className="px-5 py-3 text-steel-600 text-xs">{formatDate(o.opened_at)}</td>
                     <td className="px-5 py-3 text-right font-mono font-medium text-fog-100">

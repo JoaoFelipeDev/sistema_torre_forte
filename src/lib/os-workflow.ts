@@ -1,5 +1,6 @@
-import { OsStatus } from '../types';
+import { OsStatus, ServiceOrder } from '../types';
 import { OS_STATUS_LABELS } from './utils';
+import { computePaymentDueDate } from './credenciado-finance';
 import { notifyClientUsers, notifyCredenciadoUsers, notifyGestores } from './notifications';
 
 export interface OsNotifyContext {
@@ -8,6 +9,32 @@ export interface OsNotifyContext {
   title: string;
   client_id: string;
   credenciado_id?: string | null;
+}
+
+/** OS faturada com vencimento de pagamento ao credenciado já passado. */
+export function isOsOverdue(
+  os: Pick<ServiceOrder, 'status' | 'payment_due_date' | 'invoiced_at' | 'invoice_submitted_at'>,
+  paymentDays = 45,
+): boolean {
+  if (os.status !== 'faturada') return false;
+  let due = os.payment_due_date ?? null;
+  if (!due) {
+    const from = os.invoiced_at ?? os.invoice_submitted_at;
+    const computed = computePaymentDueDate(from, paymentDays);
+    due = computed ? computed.toISOString().slice(0, 10) : null;
+  }
+  if (!due) return false;
+  return new Date(`${due}T12:00:00`) < new Date(new Date().toDateString());
+}
+
+export function osDueDate(
+  os: Pick<ServiceOrder, 'payment_due_date' | 'invoiced_at' | 'invoice_submitted_at'>,
+  paymentDays = 45,
+): string | null {
+  if (os.payment_due_date) return os.payment_due_date;
+  const from = os.invoiced_at ?? os.invoice_submitted_at;
+  const computed = computePaymentDueDate(from, paymentDays);
+  return computed ? computed.toISOString().slice(0, 10) : null;
 }
 
 /** Ordem do fluxo operacional — usada nos botões de transição do gestor. */

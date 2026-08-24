@@ -18,12 +18,15 @@ import { useAuth } from '../../contexts/AuthContext';
 import { consumeOpenChamadoRequest, consumeOpenPreventiveOsDraft, consumeOpenServiceOrderId, OPEN_TARGET_EVENT, useNavigation, type PreventiveOsDraft } from '../../contexts/NavigationContext';
 import { useConfirm } from '../../components/ConfirmDialog';
 import { pickDefaultAssetId, pickDefaultAssetType } from '../../lib/os-attachments';
+import RegisterOsPaymentModal from '../../components/financial/RegisterOsPaymentModal';
 import {
   ALL_OS_STATUSES,
+  isOsOverdue,
   notifyChamadoAberto,
   notifyCredenciadoLiberacao,
   notifyOsEncaminhada,
   notifyOsStatusChange,
+  osDueDate,
 } from '../../lib/os-workflow';
 import { printOsFormalDocumentById } from '../../lib/os-formal-document';
 
@@ -73,6 +76,7 @@ export default function ServiceOrdersPage() {
   const [finalizeTarget, setFinalizeTarget] = useState<OSWithRels | null>(null);
   const [finalizeMeter, setFinalizeMeter] = useState(0);
   const [finalizeDate, setFinalizeDate] = useState('');
+  const [paymentOs, setPaymentOs] = useState<OSWithRels | null>(null);
   const [finalizeError, setFinalizeError] = useState('');
   const [finalizing, setFinalizing] = useState(false);
   const [pendingProposalCount, setPendingProposalCount] = useState(0);
@@ -547,6 +551,10 @@ export default function ServiceOrdersPage() {
     const os = orders.find((o) => o.id === id) ?? selectedOS;
     if (!os || os.status === status) return;
 
+    if (status === 'paga' && os.status === 'faturada' && !isCliente) {
+      setPaymentOs(os);
+      return;
+    }
     if (status === 'finalizada' && os.preventive_plan_id && !completion) {
       setFinalizeTarget(os);
       setFinalizeMeter(os.meter_at_completion ?? 0);
@@ -684,18 +692,36 @@ export default function ServiceOrdersPage() {
 
   const filtered = orders.filter((o) => {
     const matchSearch = o.os_number.toLowerCase().includes(search.toLowerCase()) || o.title.toLowerCase().includes(search.toLowerCase()) || (o.clients?.razao_social ?? '').toLowerCase().includes(search.toLowerCase());
+    const paymentDays = o.credenciados?.payment_days_after_close ?? 45;
     const matchStatus = statusFilter === 'finalizada_sem_nf'
       ? (o.status === 'finalizada' && !!o.client_service_confirmed_at && !o.invoice_submitted_at)
-      : statusFilter ? o.status === statusFilter : true;
+      : statusFilter === 'faturada_atrasada'
+        ? (o.status === 'faturada' && isOsOverdue(o, paymentDays))
+        : statusFilter ? o.status === statusFilter : true;
     return matchSearch && matchStatus;
   });
+
+  const osStatusLabel = (status: string) => getOsStatusLabel(status, profile?.role);
+
+  function renderOsStatusBadge(os: OSWithRels) {
+    const paymentDays = os.credenciados?.payment_days_after_close ?? 45;
+    const overdue = isOsOverdue(os, paymentDays);
+    return (
+      <span className="inline-flex items-center gap-1.5 flex-wrap">
+        <span className={`badge ${OS_STATUS_COLORS[os.status] ?? 'bg-navy-800 text-steel-400'}`}>
+          {osStatusLabel(os.status)}
+        </span>
+        {overdue && (
+          <span className="badge bg-signal-red-600/10 text-signal-red-600">Atrasada</span>
+        )}
+      </span>
+    );
+  }
 
   const pendingConfirmCount = useMemo(
     () => orders.filter((o) => o.status === 'aguardando_confirmacao_cliente').length,
     [orders],
   );
-
-  const osStatusLabel = (status: string) => getOsStatusLabel(status, profile?.role);
 
   function renderClientApproveAction(os: OSWithRels, compact = false) {
     if (!isCliente || os.status !== 'aguardando_confirmacao_cliente') return null;
@@ -844,6 +870,9 @@ export default function ServiceOrdersPage() {
             <option value="aguardando_confirmacao_cliente">Aguardando a sua aprovação</option>
           )}
           <option value="finalizada_sem_nf">{isCliente ? 'Aguardando nota fiscal' : 'Finalizadas aguardando NF'}</option>
+          {!isCliente && (
+            <option value="faturada_atrasada">Faturadas atrasadas</option>
+          )}
           {Object.entries(OS_STATUS_LABELS)
             .filter(([k]) => !isCliente || k !== 'aguardando_confirmacao_cliente')
             .map(([k]) => (
@@ -862,7 +891,7 @@ export default function ServiceOrdersPage() {
             icon={<span className="font-mono text-xs text-brass-500 font-semibold">{o.os_number}</span>}
             title={o.title}
             subtitle={o.clients?.razao_social ?? undefined}
-            badge={<span className={`badge ${OS_STATUS_COLORS[o.status] ?? 'bg-navy-800 text-steel-400'}`}>{osStatusLabel(o.status)}</span>}
+            badge={renderOsStatusBadge(o)}
             fields={[
               {
                 label: 'Tipo',
@@ -916,7 +945,7 @@ export default function ServiceOrdersPage() {
                     </span>
                   </td>
                   <td className="px-3 lg:px-4 py-3 whitespace-nowrap">
-                    <span className={`badge ${OS_STATUS_COLORS[o.status] ?? 'bg-navy-800 text-steel-400'}`}>{osStatusLabel(o.status)}</span>
+                    {renderOsStatusBadge(o)}
                   </td>
                   <td className="px-3 lg:px-4 py-3 text-ink-muted text-xs whitespace-nowrap">{formatDate(o.opened_at)}</td>
                   <td className="px-3 lg:px-4 py-3 text-right font-medium text-ink whitespace-nowrap">
@@ -1171,7 +1200,7 @@ export default function ServiceOrdersPage() {
         {selectedOS && (
           <div className="space-y-4">
             <div className="flex items-center gap-2 flex-wrap">
-              <span className={`badge ${OS_STATUS_COLORS[selectedOS.status]}`}>{osStatusLabel(selectedOS.status)}</span>
+              {renderOsStatusBadge(selectedOS)}
               <span className={`badge ${selectedOS.maintenance_type === 'preventiva' ? 'bg-cyan-500/15 text-cyan-800' : 'bg-amber-500/15 text-amber-800'}`}>{selectedOS.maintenance_type === 'preventiva' ? 'Preventiva' : 'Corretiva'}</span>
               <span className={`badge ${selectedOS.priority === 'urgente' ? 'bg-signal-red-600/10 text-red-400' : selectedOS.priority === 'alta' ? 'bg-orange-500/15 text-orange-400' : 'bg-navy-800 text-steel-400'}`}>Prioridade: {selectedOS.priority}</span>
             </div>
@@ -1244,11 +1273,24 @@ export default function ServiceOrdersPage() {
                   </p>
                 </div>
               )}
-              {selectedOS.payment_due_date && (
+              {(selectedOS.payment_due_date || selectedOS.status === 'faturada') && (
                 <div className="bg-navy-800/50 rounded-lg p-3">
                   <p className="text-steel-400 text-xs mb-1">Previsão pgto credenciado</p>
-                  <p className="font-medium text-fog-100 font-mono">{formatDate(selectedOS.payment_due_date)}</p>
-                  <p className="text-[10px] text-steel-500 mt-0.5">Prazo do contrato + margem</p>
+                  <p className="font-medium text-fog-100 font-mono">
+                    {formatDate(osDueDate(selectedOS, selectedOS.credenciados?.payment_days_after_close ?? 45))}
+                  </p>
+                  {isOsOverdue(selectedOS, selectedOS.credenciados?.payment_days_after_close ?? 45) && (
+                    <p className="text-xs text-red-400 mt-1">Pagamento em atraso</p>
+                  )}
+                </div>
+              )}
+              {selectedOS.status === 'paga' && selectedOS.paid_at && (
+                <div className="bg-navy-800/50 rounded-lg p-3">
+                  <p className="text-steel-400 text-xs mb-1">Pagamento registrado</p>
+                  <p className="font-medium text-emerald-400">{formatDate(selectedOS.paid_at)}</p>
+                  {selectedOS.payment_method && (
+                    <p className="text-xs text-steel-500 mt-0.5">{selectedOS.payment_method}{selectedOS.payment_reference ? ` · ${selectedOS.payment_reference}` : ''}</p>
+                  )}
                 </div>
               )}
             </div>
@@ -1479,6 +1521,19 @@ export default function ServiceOrdersPage() {
           </div>
         )}
       </Modal>
+
+      <RegisterOsPaymentModal
+        open={!!paymentOs}
+        onClose={() => setPaymentOs(null)}
+        os={paymentOs}
+        onSuccess={() => {
+          loadData();
+          if (selectedOS?.id === paymentOs?.id) {
+            setSelectedOS((prev) => prev ? { ...prev, status: 'paga', paid_at: new Date().toISOString() } : null);
+          }
+          setPaymentOs(null);
+        }}
+      />
 
       <ExportModal
         open={exportOpen}

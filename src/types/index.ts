@@ -458,6 +458,10 @@ export interface ServiceOrder {
   finished_at?: string;
   invoiced_at?: string;
   paid_at?: string;
+  payment_method?: string | null;
+  payment_reference?: string | null;
+  payment_notes?: string | null;
+  paid_by?: string | null;
   invoice_number?: string | null;
   invoice_submitted_at?: string | null;
   invoice_submitted_by?: string | null;
@@ -628,6 +632,21 @@ export interface Appointment {
   clients?: { razao_social: string };
 }
 
+export type ExpenseStatus = 'pendente' | 'paga';
+
+export interface ExpenseSeries {
+  id: string;
+  description: string;
+  category: string;
+  supplier?: string | null;
+  payment_method?: string | null;
+  installment_amount: number;
+  installment_count: number;
+  first_due_date: string;
+  created_at: string;
+  updated_at?: string;
+}
+
 export interface BusinessExpense {
   id: string;
   category: string;
@@ -636,6 +655,11 @@ export interface BusinessExpense {
   expense_date: string;
   payment_method?: string | null;
   supplier?: string | null;
+  series_id?: string | null;
+  installment_number?: number | null;
+  status: ExpenseStatus;
+  paid_at?: string | null;
+  paid_notes?: string | null;
   created_at: string;
   updated_at?: string;
 }

@@ -120,7 +120,7 @@ export function getOsStatusLabel(status: string, role?: string | null): string {
       aguardando_aprovacao: 'Aguardando sua escolha',
       aguardando_liberacao: 'Aguardando liberação',
       finalizada: 'Aguardando nota fiscal',
-      faturada: 'Faturada',
+      faturada: 'Pendente de pagamento',
       paga: 'Paga',
     };
     if (clientLabels[status]) return clientLabels[status];
