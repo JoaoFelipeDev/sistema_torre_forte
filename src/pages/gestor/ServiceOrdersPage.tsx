@@ -6,9 +6,10 @@ import Modal from '../../components/Modal';
 import OsAttachmentsPanel from '../../components/service-orders/OsAttachmentsPanel';
 import ExportModal from '../../components/ExportModal';
 import FleetMobileCard from '../../components/ui/FleetMobileCard';
+import DecimalInput from '../../components/ui/DecimalInput';
 import ResponsiveListTable from '../../components/ui/ResponsiveListTable';
 import type { ExportColumn, ExportSummaryItem } from '../../lib/export';
-import { OS_STATUS_COLORS, OS_STATUS_LABELS, formatCurrency, formatDate, formatDatetime, formatDecimalInput, parseLocaleDecimal } from '../../lib/utils';
+import { OS_STATUS_COLORS, OS_STATUS_LABELS, formatCurrency, formatDate, formatDatetime, getOsStatusLabel } from '../../lib/utils';
 import { PREVENTIVE_INTERVAL_LABELS } from '../../lib/preventive';
 import { toast } from '../../lib/toast';
 import { resolveNotificationsForServiceOrder } from '../../lib/notifications';
@@ -70,13 +71,13 @@ export default function ServiceOrdersPage() {
   const [preventivePlans, setPreventivePlans] = useState<PreventivePlan[]>([]);
   const [finalizeModalOpen, setFinalizeModalOpen] = useState(false);
   const [finalizeTarget, setFinalizeTarget] = useState<OSWithRels | null>(null);
-  const [finalizeMeter, setFinalizeMeter] = useState('');
+  const [finalizeMeter, setFinalizeMeter] = useState(0);
   const [finalizeDate, setFinalizeDate] = useState('');
   const [finalizeError, setFinalizeError] = useState('');
   const [finalizing, setFinalizing] = useState(false);
   const [pendingProposalCount, setPendingProposalCount] = useState(0);
   const [printingFormal, setPrintingFormal] = useState(false);
-  const [confirmingService, setConfirmingService] = useState(false);
+  const [confirmingServiceId, setConfirmingServiceId] = useState<string | null>(null);
   const [form, setForm] = useState({
     client_id: '', contract_id: '', asset_type: 'veiculo', vehicle_id: '', vessel_id: '',
     credenciado_id: '', maintenance_type: 'corretiva', title: '', description: '',
@@ -548,7 +549,7 @@ export default function ServiceOrdersPage() {
 
     if (status === 'finalizada' && os.preventive_plan_id && !completion) {
       setFinalizeTarget(os);
-      setFinalizeMeter(os.meter_at_completion != null ? String(os.meter_at_completion) : '');
+      setFinalizeMeter(os.meter_at_completion ?? 0);
       setFinalizeDate(os.completion_due_date ?? new Date().toISOString().slice(0, 10));
       setFinalizeError('');
       setFinalizeModalOpen(true);
@@ -641,8 +642,8 @@ export default function ServiceOrdersPage() {
       }
       await updateStatus(finalizeTarget.id, 'finalizada', { completion_due_date: finalizeDate });
     } else {
-      const meter = parseLocaleDecimal(finalizeMeter);
-      if (meter == null || meter <= 0) {
+      const meter = finalizeMeter;
+      if (meter <= 0) {
         setFinalizeError('Informe o km/horímetro real na conclusão.');
         setFinalizing(false);
         return;
@@ -658,9 +659,9 @@ export default function ServiceOrdersPage() {
   }
 
   async function handleClientConfirmService(os: OSWithRels) {
-    setConfirmingService(true);
+    setConfirmingServiceId(os.id);
     const { data, error: rpcError } = await supabase.rpc('confirm_os_service_by_client', { p_os_id: os.id });
-    setConfirmingService(false);
+    setConfirmingServiceId(null);
     if (rpcError) {
       toast.error(rpcError.message);
       return;
@@ -688,6 +689,34 @@ export default function ServiceOrdersPage() {
       : statusFilter ? o.status === statusFilter : true;
     return matchSearch && matchStatus;
   });
+
+  const pendingConfirmCount = useMemo(
+    () => orders.filter((o) => o.status === 'aguardando_confirmacao_cliente').length,
+    [orders],
+  );
+
+  const osStatusLabel = (status: string) => getOsStatusLabel(status, profile?.role);
+
+  function renderClientApproveAction(os: OSWithRels, compact = false) {
+    if (!isCliente || os.status !== 'aguardando_confirmacao_cliente') return null;
+    const loading = confirmingServiceId === os.id;
+    return (
+      <button
+        type="button"
+        data-testid={compact ? 'client-confirm-service-list' : 'client-confirm-service'}
+        onClick={(e) => { e.stopPropagation(); void handleClientConfirmService(os); }}
+        disabled={loading}
+        className={`inline-flex items-center gap-1.5 rounded-lg font-medium transition-colors ${
+          compact
+            ? 'text-xs px-3 py-1.5 bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-60'
+            : 'btn-primary gap-2 bg-emerald-600 hover:bg-emerald-700'
+        }`}
+      >
+        {loading ? <Loader2 size={compact ? 14 : 15} className="animate-spin" /> : <CheckCircle size={compact ? 14 : 15} />}
+        Aprovar serviço
+      </button>
+    );
+  }
 
   const f = (field: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
     setForm((prev) => ({ ...prev, [field]: e.target.value }));
@@ -756,6 +785,34 @@ export default function ServiceOrdersPage() {
         </div>
       </div>
 
+      {isCliente && pendingConfirmCount > 0 && (
+        <div
+          data-testid="client-pending-confirm-banner"
+          className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+        >
+          <div className="flex items-start gap-3">
+            <CheckCircle size={20} className="text-amber-400 shrink-0 mt-0.5" />
+            <div>
+              <p className="font-semibold text-amber-200">
+                {pendingConfirmCount === 1
+                  ? '1 serviço aguardando a sua aprovação'
+                  : `${pendingConfirmCount} serviços aguardando a sua aprovação`}
+              </p>
+              <p className="text-sm text-steel-400 mt-0.5">
+                A oficina concluiu o trabalho. Revise fotos e anexos e clique em <strong>Aprovar serviço</strong> para liberar a nota fiscal.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setStatusFilter('aguardando_confirmacao_cliente')}
+            className="btn-primary shrink-0 justify-center bg-amber-600 hover:bg-amber-700"
+          >
+            Ver pendentes ({pendingConfirmCount})
+          </button>
+        </div>
+      )}
+
       {isCliente && pendingProposalCount > 0 && (
         <div
           data-testid="client-pending-proposals-banner"
@@ -783,8 +840,15 @@ export default function ServiceOrdersPage() {
         </div>
         <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="form-select w-full sm:w-52">
           <option value="">Todos os status</option>
-          <option value="finalizada_sem_nf">Finalizadas aguardando NF</option>
-          {Object.entries(OS_STATUS_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          {isCliente && (
+            <option value="aguardando_confirmacao_cliente">Aguardando a sua aprovação</option>
+          )}
+          <option value="finalizada_sem_nf">{isCliente ? 'Aguardando nota fiscal' : 'Finalizadas aguardando NF'}</option>
+          {Object.entries(OS_STATUS_LABELS)
+            .filter(([k]) => !isCliente || k !== 'aguardando_confirmacao_cliente')
+            .map(([k]) => (
+              <option key={k} value={k}>{osStatusLabel(k)}</option>
+            ))}
         </select>
       </div>
 
@@ -798,7 +862,7 @@ export default function ServiceOrdersPage() {
             icon={<span className="font-mono text-xs text-brass-500 font-semibold">{o.os_number}</span>}
             title={o.title}
             subtitle={o.clients?.razao_social ?? undefined}
-            badge={<span className={`badge ${OS_STATUS_COLORS[o.status] ?? 'bg-navy-800 text-steel-400'}`}>{OS_STATUS_LABELS[o.status]}</span>}
+            badge={<span className={`badge ${OS_STATUS_COLORS[o.status] ?? 'bg-navy-800 text-steel-400'}`}>{osStatusLabel(o.status)}</span>}
             fields={[
               {
                 label: 'Tipo',
@@ -813,6 +877,7 @@ export default function ServiceOrdersPage() {
             ]}
             actions={(
               <>
+                {renderClientApproveAction(o, true)}
                 <button onClick={() => openDetail(o)} className="text-xs px-3 py-1.5 rounded border border-steel-600/25 text-steel-400 hover:border-brass-500/40 hover:text-brass-500 transition-colors">Ver</button>
                 {isGestor && (
                   <button onClick={() => openEdit(o)} className="p-2 rounded-lg hover:bg-navy-800 text-steel-400 hover:text-brass-500 transition-colors"><Edit2 size={16} /></button>
@@ -851,7 +916,7 @@ export default function ServiceOrdersPage() {
                     </span>
                   </td>
                   <td className="px-3 lg:px-4 py-3 whitespace-nowrap">
-                    <span className={`badge ${OS_STATUS_COLORS[o.status] ?? 'bg-navy-800 text-steel-400'}`}>{OS_STATUS_LABELS[o.status]}</span>
+                    <span className={`badge ${OS_STATUS_COLORS[o.status] ?? 'bg-navy-800 text-steel-400'}`}>{osStatusLabel(o.status)}</span>
                   </td>
                   <td className="px-3 lg:px-4 py-3 text-ink-muted text-xs whitespace-nowrap">{formatDate(o.opened_at)}</td>
                   <td className="px-3 lg:px-4 py-3 text-right font-medium text-ink whitespace-nowrap">
@@ -859,6 +924,7 @@ export default function ServiceOrdersPage() {
                   </td>
                   <td className="table-actions-td px-3 lg:px-4 py-3">
                     <div className="flex items-center justify-end gap-1 flex-nowrap">
+                      {renderClientApproveAction(o, true)}
                       <button onClick={() => openDetail(o)} className="p-1.5 rounded hover:bg-navy-800 text-steel-400 hover:text-brass-500 transition-colors text-xs font-medium px-2">Ver</button>
                       {isGestor && (
                         <button onClick={() => openEdit(o)} className="p-1.5 rounded hover:bg-navy-800 text-steel-400 hover:text-brass-500 transition-colors"><Edit2 size={15} /></button>
@@ -1049,16 +1115,12 @@ export default function ServiceOrdersPage() {
                 {form.preventive_plan_id && selectedPreventivePlan?.interval_type !== 'dias' && (
                   <div>
                     <label className="form-label">Km/Horímetro previsto na abertura *</label>
-                    <input
-                      type="text"
-                      inputMode="decimal"
+                    <DecimalInput
+                      value={form.meter_at_open === '' ? 0 : Number(form.meter_at_open)}
+                      onChange={(v) => setForm((prev) => ({ ...prev, meter_at_open: v || '' }))}
+                      fractionDigits={1}
+                      min={0}
                       data-testid="os-meter-at-open"
-                      value={form.meter_at_open === '' ? '' : formatDecimalInput(Number(form.meter_at_open), 1)}
-                      onChange={(e) => {
-                        const val = parseLocaleDecimal(e.target.value);
-                        setForm((prev) => ({ ...prev, meter_at_open: val ?? '' }));
-                      }}
-                      className="form-input"
                       placeholder="Ex.: 100,0"
                     />
                   </div>
@@ -1109,7 +1171,7 @@ export default function ServiceOrdersPage() {
         {selectedOS && (
           <div className="space-y-4">
             <div className="flex items-center gap-2 flex-wrap">
-              <span className={`badge ${OS_STATUS_COLORS[selectedOS.status]}`}>{OS_STATUS_LABELS[selectedOS.status]}</span>
+              <span className={`badge ${OS_STATUS_COLORS[selectedOS.status]}`}>{osStatusLabel(selectedOS.status)}</span>
               <span className={`badge ${selectedOS.maintenance_type === 'preventiva' ? 'bg-cyan-500/15 text-cyan-800' : 'bg-amber-500/15 text-amber-800'}`}>{selectedOS.maintenance_type === 'preventiva' ? 'Preventiva' : 'Corretiva'}</span>
               <span className={`badge ${selectedOS.priority === 'urgente' ? 'bg-signal-red-600/10 text-red-400' : selectedOS.priority === 'alta' ? 'bg-orange-500/15 text-orange-400' : 'bg-navy-800 text-steel-400'}`}>Prioridade: {selectedOS.priority}</span>
             </div>
@@ -1208,19 +1270,10 @@ export default function ServiceOrdersPage() {
             {isCliente && selectedOS.status === 'aguardando_confirmacao_cliente' && (
               <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 space-y-3">
                 <p className="text-sm text-amber-200">
-                  A oficina informou que concluiu o serviço. Revise os anexos abaixo e confirme se tudo foi
-                  realizado corretamente. Só depois disso a nota fiscal poderá ser emitida.
+                  A oficina informou que concluiu o serviço. Revise os anexos abaixo e, se estiver tudo certo,
+                  aprove para liberar a emissão da nota fiscal.
                 </p>
-                <button
-                  type="button"
-                  data-testid="client-confirm-service"
-                  onClick={() => void handleClientConfirmService(selectedOS)}
-                  disabled={confirmingService}
-                  className="btn-primary gap-2 bg-emerald-600 hover:bg-emerald-700"
-                >
-                  {confirmingService ? <Loader2 size={15} className="animate-spin" /> : <CheckCircle size={15} />}
-                  Confirmar execução do serviço
-                </button>
+                {renderClientApproveAction(selectedOS)}
               </div>
             )}
 
@@ -1406,12 +1459,11 @@ export default function ServiceOrdersPage() {
             ) : (
               <div>
                 <label className="form-label">Km/Horímetro na conclusão *</label>
-                <input
-                  type="text"
-                  inputMode="decimal"
+                <DecimalInput
                   value={finalizeMeter}
-                  onChange={(e) => setFinalizeMeter(e.target.value)}
-                  className="form-input"
+                  onChange={setFinalizeMeter}
+                  fractionDigits={1}
+                  min={0}
                   placeholder="Ex.: 105,0"
                   data-testid="os-completion-meter"
                 />

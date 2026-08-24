@@ -20,6 +20,7 @@ import { test, expect, Page } from '@playwright/test';
 import { loginAsClient, loginAsGestor, logout } from './helpers/auth';
 import { openFirstContractDetail, readContractFinancials, closeContractDetail } from './helpers/contracts';
 import { formatCurrencyBRL, parseCurrencyBRL } from './helpers/currency';
+import { currencyDigits, fillMaskedInput } from './helpers/masked-inputs';
 import { expectPageHeading, navigateSidebar } from './helpers/navigation';
 
 const BUDGET_UNIT_PRICE = 2_500;
@@ -91,7 +92,7 @@ async function ensurePendingBudget(page: Page): Promise<{ osNumber: string; tota
   await credSelect.selectOption(await credOptions.first().getAttribute('value')!);
 
   await page.getByPlaceholder('Descrição...').fill(`Item E2E ${Date.now()}`);
-  await page.locator('input[type="number"]').nth(1).fill(String(BUDGET_UNIT_PRICE));
+  await fillMaskedInput(page.getByPlaceholder('R$ unit.'), currencyDigits(BUDGET_UNIT_PRICE));
 
   await expect(page.getByText(formatCurrencyBRL(BUDGET_UNIT_PRICE))).toBeVisible();
   await page.getByRole('button', { name: 'Salvar Orçamento' }).click();

@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { Download, Edit2, Loader2, Plane, Plus, Search, Trash2 } from 'lucide-react';
 import FleetClientScope from '../../components/assets/FleetClientScope';
 import FleetMobileCard from '../../components/ui/FleetMobileCard';
+import IntegerInput from '../../components/ui/IntegerInput';
+import DecimalInput from '../../components/ui/DecimalInput';
 import ResponsiveListTable from '../../components/ui/ResponsiveListTable';
 import { supabase } from '../../lib/supabase';
 import { Aircraft, ClientSummary, Contract } from '../../types';
@@ -323,7 +325,13 @@ export default function AircraftPage() {
                 <label className="form-label">Modelo / Ano</label>
                 <div className="flex gap-2">
                   <input value={form.model ?? ''} onChange={f('model')} className="form-input flex-1" />
-                  <input type="number" value={form.year ?? ''} onChange={f('year')} className="form-input w-24" />
+                  <IntegerInput
+                    value={form.year ?? 0}
+                    onChange={(v) => setForm((prev) => ({ ...prev, year: v }))}
+                    className="form-input w-24"
+                    min={1900}
+                    max={2100}
+                  />
                 </div>
               </div>
               <div>
@@ -336,27 +344,54 @@ export default function AircraftPage() {
               </div>
               <div>
                 <label className="form-label">Horas de Voo</label>
-                <input type="number" step="0.1" value={form.flight_hours ?? 0} onChange={f('flight_hours')} className="form-input" min="0" />
+                <DecimalInput
+                  value={form.flight_hours ?? 0}
+                  onChange={(v) => setForm((prev) => ({ ...prev, flight_hours: v }))}
+                  fractionDigits={1}
+                  min={0}
+                />
               </div>
               <div>
                 <label className="form-label">Passageiros (capacidade)</label>
-                <input type="number" min="0" value={form.passenger_capacity ?? ''} onChange={f('passenger_capacity')} className="form-input" />
+                <IntegerInput
+                  value={form.passenger_capacity ?? 0}
+                  onChange={(v) => setForm((prev) => ({ ...prev, passenger_capacity: v || undefined }))}
+                  min={0}
+                />
               </div>
               <div>
                 <label className="form-label">Carga (kg)</label>
-                <input type="number" step="0.01" value={form.cargo_capacity_kg ?? ''} onChange={f('cargo_capacity_kg')} className="form-input" />
+                <IntegerInput
+                  value={form.cargo_capacity_kg ?? 0}
+                  onChange={(v) => setForm((prev) => ({ ...prev, cargo_capacity_kg: v || undefined }))}
+                  min={0}
+                />
               </div>
               <div>
                 <label className="form-label">Peso Máx. Decolagem (kg)</label>
-                <input type="number" step="0.01" value={form.max_takeoff_weight_kg ?? ''} onChange={f('max_takeoff_weight_kg')} className="form-input" />
+                <IntegerInput
+                  value={form.max_takeoff_weight_kg ?? 0}
+                  onChange={(v) => setForm((prev) => ({ ...prev, max_takeoff_weight_kg: v || undefined }))}
+                  min={0}
+                />
               </div>
               <div>
                 <label className="form-label">Vel. Cruzeiro (kt)</label>
-                <input type="number" step="0.1" value={form.cruise_speed_kt ?? ''} onChange={f('cruise_speed_kt')} className="form-input" />
+                <DecimalInput
+                  value={form.cruise_speed_kt ?? 0}
+                  onChange={(v) => setForm((prev) => ({ ...prev, cruise_speed_kt: v || undefined }))}
+                  fractionDigits={1}
+                  min={0}
+                />
               </div>
               <div>
                 <label className="form-label">Alcance (nm)</label>
-                <input type="number" step="0.1" value={form.range_nm ?? ''} onChange={f('range_nm')} className="form-input" />
+                <DecimalInput
+                  value={form.range_nm ?? 0}
+                  onChange={(v) => setForm((prev) => ({ ...prev, range_nm: v || undefined }))}
+                  fractionDigits={1}
+                  min={0}
+                />
               </div>
               <div>
                 <label className="form-label">Base / Local</label>

@@ -7,6 +7,9 @@ import Modal from '../../components/Modal';
 import ContractDetailModal from '../../components/contracts/ContractDetailModal';
 import ContractAttachmentsPanel from '../../components/contracts/ContractAttachmentsPanel';
 import BlockOverdraftField, { BlockOverdraftBadge } from '../../components/contracts/BlockOverdraftField';
+import CurrencyInput from '../../components/ui/CurrencyInput';
+import IntegerInput from '../../components/ui/IntegerInput';
+import PercentInput from '../../components/ui/PercentInput';
 import ExportModal from '../../components/ExportModal';
 import type { ExportColumn, ExportSummaryItem } from '../../lib/export';
 import { CONTRACT_STATUS_LABELS, formatCurrency, formatDate } from '../../lib/utils';
@@ -506,7 +509,11 @@ export default function ContractsPage() {
             </div>
             <div>
               <label className="form-label">Valor Total (R$) *</label>
-              <input type="number" min="0" step="0.01" value={form.total_value} onChange={f('total_value')} className="form-input" placeholder="100000.00" />
+              <CurrencyInput
+                value={parseFloat(form.total_value) || 0}
+                onChange={(v) => setForm((prev) => ({ ...prev, total_value: String(v) }))}
+                placeholder="R$ 0,00"
+              />
             </div>
             <div>
               <label className="form-label">Centro de Custo</label>
@@ -545,27 +552,21 @@ export default function ContractsPage() {
             </div>
             <div>
               <label className="form-label">Prazo de recebimento (dias) *</label>
-              <input
-                type="number"
-                min="0"
-                step="1"
-                value={form.payment_term_days}
-                onChange={f('payment_term_days')}
-                className="form-input"
+              <IntegerInput
+                value={parseInt(form.payment_term_days, 10) || 0}
+                onChange={(v) => setForm((prev) => ({ ...prev, payment_term_days: String(v) }))}
                 placeholder="20"
+                min={0}
               />
               <p className="text-[11px] text-steel-500 mt-1">Prazo do contrato para o cliente pagar (ex.: Marinha 20 dias).</p>
             </div>
             <div>
               <label className="form-label">Desconto da licitação (%)</label>
-              <input
-                type="number"
-                min="0"
-                max="100"
-                step="0.01"
-                value={form.contractual_discount_percent}
-                onChange={f('contractual_discount_percent')}
-                className="form-input"
+              <PercentInput
+                value={parseFloat(form.contractual_discount_percent) || 0}
+                onChange={(v) => setForm((prev) => ({ ...prev, contractual_discount_percent: String(v) }))}
+                min={0}
+                max={100}
               />
               <p className="text-[11px] text-steel-500 mt-1">Aplicado automaticamente na cotação; a oficina não edita.</p>
             </div>

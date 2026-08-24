@@ -8,6 +8,8 @@ import {
 } from '../../types';
 import Modal from '../../components/Modal';
 import FleetMobileCard from '../../components/ui/FleetMobileCard';
+import IntegerInput from '../../components/ui/IntegerInput';
+import DecimalInput from '../../components/ui/DecimalInput';
 import ResponsiveListTable from '../../components/ui/ResponsiveListTable';
 import { useAuth } from '../../contexts/AuthContext';
 import { consumeOpenPreventivePlanId, OPEN_TARGET_EVENT, requestOpenPreventiveOs, useNavigation } from '../../contexts/NavigationContext';
@@ -676,11 +678,10 @@ export default function PreventivePlansPage() {
               </div>
               <div>
                 <label className="form-label">Valor do intervalo</label>
-                <input
-                  type="number"
-                  min={1}
+                <IntegerInput
                   value={form.interval_value}
-                  onChange={(e) => setForm((f) => ({ ...f, interval_value: Number(e.target.value) }))}
+                  onChange={(v) => setForm((f) => ({ ...f, interval_value: Math.max(1, v) }))}
+                  min={1}
                   className="form-input w-full"
                 />
               </div>
@@ -690,14 +691,24 @@ export default function PreventivePlansPage() {
               {form.interval_type !== 'dias' && (
                 <div>
                   <label className="form-label">Última execução ({form.interval_type === 'km' ? 'km' : 'h'})</label>
-                  <input
-                    type="number"
-                    min={0}
-                    value={form.last_done_value}
-                    onChange={(e) => setForm((f) => ({ ...f, last_done_value: e.target.value === '' ? '' : Number(e.target.value) }))}
-                    className="form-input w-full"
-                    placeholder="Opcional — usa hodômetro atual se vazio"
-                  />
+                  {form.interval_type === 'km' ? (
+                    <IntegerInput
+                      value={form.last_done_value === '' ? 0 : Number(form.last_done_value)}
+                      onChange={(v) => setForm((f) => ({ ...f, last_done_value: v || '' }))}
+                      min={0}
+                      className="form-input w-full"
+                      placeholder="Opcional — usa hodômetro atual se vazio"
+                    />
+                  ) : (
+                    <DecimalInput
+                      value={form.last_done_value === '' ? 0 : Number(form.last_done_value)}
+                      onChange={(v) => setForm((f) => ({ ...f, last_done_value: v || '' }))}
+                      fractionDigits={1}
+                      min={0}
+                      className="form-input w-full"
+                      placeholder="Opcional — usa hodômetro atual se vazio"
+                    />
+                  )}
                 </div>
               )}
               <div>

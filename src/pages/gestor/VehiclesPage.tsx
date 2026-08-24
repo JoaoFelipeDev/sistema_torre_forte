@@ -4,6 +4,8 @@ import AssetDetailModal from '../../components/assets/AssetDetailModal';
 import AssetPhotoField from '../../components/assets/AssetPhotoField';
 import FleetClientScope from '../../components/assets/FleetClientScope';
 import FleetMobileCard from '../../components/ui/FleetMobileCard';
+import IntegerInput from '../../components/ui/IntegerInput';
+import DecimalInput from '../../components/ui/DecimalInput';
 import ResponsiveListTable from '../../components/ui/ResponsiveListTable';
 import { supabase } from '../../lib/supabase';
 import { ClientSummary, Contract, Vehicle } from '../../types';
@@ -324,7 +326,13 @@ export default function VehiclesPage() {
             </div>
             <div>
               <label className="form-label">Ano</label>
-              <input type="number" value={form.year ?? ''} onChange={f('year')} className="form-input" placeholder="2022" />
+              <IntegerInput
+                value={form.year ?? 0}
+                onChange={(v) => setForm((prev) => ({ ...prev, year: v }))}
+                placeholder="2022"
+                min={1900}
+                max={2100}
+              />
             </div>
             <div>
               <label className="form-label">Combustível</label>
@@ -339,20 +347,22 @@ export default function VehiclesPage() {
             </div>
             <div>
               <label className="form-label">Capacidade do Tanque (L) *</label>
-              <input
-                type="number"
-                step="0.01"
-                value={form.tank_capacity_liters ?? ''}
-                onChange={f('tank_capacity_liters')}
-                className="form-input"
-                min="0"
-                placeholder="Ex: 1000"
+              <DecimalInput
+                value={form.tank_capacity_liters ?? 0}
+                onChange={(v) => setForm((prev) => ({ ...prev, tank_capacity_liters: v }))}
+                fractionDigits={2}
+                min={0}
+                placeholder="1.000,00"
                 data-testid="vehicle-tank-capacity"
               />
             </div>
             <div>
               <label className="form-label">KM Atual</label>
-              <input type="number" value={form.current_km ?? 0} onChange={f('current_km')} className="form-input" min="0" />
+              <IntegerInput
+                value={form.current_km ?? 0}
+                onChange={(v) => setForm((prev) => ({ ...prev, current_km: v }))}
+                min={0}
+              />
             </div>
             <div>
               <label className="form-label">RENAVAM</label>

@@ -4,6 +4,9 @@ import { supabase } from '../../lib/supabase';
 import { uploadContractDocument, getSignedDocumentUrl } from '../../lib/storage';
 import { Client, CommitmentNote, CommitmentNoteItem, Contract, RegisterCommitmentNoteResult } from '../../types';
 import { formatCurrency } from '../../lib/utils';
+import CurrencyInput from '../ui/CurrencyInput';
+import DecimalInput from '../ui/DecimalInput';
+import IntegerInput from '../ui/IntegerInput';
 import PdfUploadField from './PdfUploadField';
 
 interface CommitmentNoteFormProps {
@@ -229,7 +232,12 @@ export default function CommitmentNoteForm({ contract, note, onSaved, onCancel }
         <div className="grid grid-cols-3 gap-3">
           <div>
             <label className="form-label">Ano *</label>
-            <input value={form.year} onChange={f('year')} className="form-input" type="number" />
+            <IntegerInput
+              value={parseInt(form.year, 10) || 0}
+              onChange={(v) => setForm((prev) => ({ ...prev, year: String(v) }))}
+              min={2000}
+              max={2100}
+            />
           </div>
           <div>
             <label className="form-label">Tipo</label>
@@ -354,20 +362,16 @@ export default function CommitmentNoteForm({ contract, note, onSaved, onCancel }
                 className="form-input col-span-12 sm:col-span-5"
                 placeholder="Descrição do item"
               />
-              <input
-                type="number"
-                min="0.0001"
-                step="any"
-                value={item.quantity}
-                onChange={(e) => updateItem(index, 'quantity', e.target.value)}
+              <DecimalInput
+                value={parseFloat(item.quantity) || 0}
+                onChange={(v) => updateItem(index, 'quantity', String(v))}
                 className="form-input col-span-4 sm:col-span-2"
+                fractionDigits={2}
+                min={0.0001}
               />
-              <input
-                type="number"
-                min="0"
-                step="0.01"
-                value={item.unit_price}
-                onChange={(e) => updateItem(index, 'unit_price', e.target.value)}
+              <CurrencyInput
+                value={parseFloat(item.unit_price) || 0}
+                onChange={(v) => updateItem(index, 'unit_price', String(v))}
                 className="form-input col-span-4 sm:col-span-2"
               />
               <input

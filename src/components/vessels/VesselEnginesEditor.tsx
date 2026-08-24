@@ -1,4 +1,6 @@
 import { Plus, Trash2 } from 'lucide-react';
+import IntegerInput from '../ui/IntegerInput';
+import DecimalInput from '../ui/DecimalInput';
 import type { VesselEngineDraft } from '../../lib/vessel-engines';
 
 interface VesselEnginesEditorProps {
@@ -92,14 +94,11 @@ export default function VesselEnginesEditor({ engines, onChange, readOnlyHourMet
               </div>
               <div>
                 <label className="form-label">Potência (HP)</label>
-                <input
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  value={engine.power_hp}
-                  onChange={(e) => updateEngine(index, { power_hp: e.target.value === '' ? '' : Number(e.target.value) })}
-                  className="form-input"
-                  placeholder="Ex: 330"
+                <IntegerInput
+                  value={typeof engine.power_hp === 'number' ? engine.power_hp : 0}
+                  onChange={(v) => updateEngine(index, { power_hp: v || '' })}
+                  min={0}
+                  placeholder="330"
                 />
               </div>
               <div>
@@ -122,15 +121,11 @@ export default function VesselEnginesEditor({ engines, onChange, readOnlyHourMet
               </div>
               <div>
                 <label className="form-label">Horímetro inicial — contrato (h)</label>
-                <input
-                  type="number"
-                  step="0.1"
-                  min="0"
-                  value={engine.contract_hour_meter}
-                  onChange={(e) => updateEngine(index, {
-                    contract_hour_meter: e.target.value === '' ? '' : Number(e.target.value),
-                  })}
-                  className="form-input"
+                <DecimalInput
+                  value={typeof engine.contract_hour_meter === 'number' ? engine.contract_hour_meter : 0}
+                  onChange={(v) => updateEngine(index, { contract_hour_meter: v })}
+                  fractionDigits={1}
+                  min={0}
                 />
               </div>
               <div>
@@ -146,15 +141,11 @@ export default function VesselEnginesEditor({ engines, onChange, readOnlyHourMet
                     <p className="text-xs text-steel-500 mt-1">Atualizado por abastecimentos e preventivas</p>
                   </>
                 ) : (
-                  <input
-                    type="number"
-                    step="0.1"
-                    min="0"
-                    value={engine.hour_meter}
-                    onChange={(e) => updateEngine(index, {
-                      hour_meter: e.target.value === '' ? '' : Number(e.target.value),
-                    })}
-                    className="form-input"
+                  <DecimalInput
+                    value={typeof engine.hour_meter === 'number' ? engine.hour_meter : 0}
+                    onChange={(v) => updateEngine(index, { hour_meter: v || '' })}
+                    fractionDigits={1}
+                    min={0}
                   />
                 )}
               </div>

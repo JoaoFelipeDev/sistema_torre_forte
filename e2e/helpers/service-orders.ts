@@ -399,7 +399,7 @@ export async function credenciadoFinalizeService(page: Page, osNumber: string): 
     return;
   }
 
-  if (await card.getByText(/Aguard\. Confirmação Cliente|Aguardando Confirmação/i).isVisible().catch(() => false)) {
+  if (await card.getByText(/Aguardando a sua aprovação|Aguard\. Confirmação Cliente/i).isVisible().catch(() => false)) {
     return;
   }
 

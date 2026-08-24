@@ -4,6 +4,8 @@ import AssetDetailModal from '../../components/assets/AssetDetailModal';
 import AssetPhotoField from '../../components/assets/AssetPhotoField';
 import FleetClientScope from '../../components/assets/FleetClientScope';
 import FleetMobileCard from '../../components/ui/FleetMobileCard';
+import IntegerInput from '../../components/ui/IntegerInput';
+import DecimalInput from '../../components/ui/DecimalInput';
 import ResponsiveListTable from '../../components/ui/ResponsiveListTable';
 import VesselEnginesEditor from '../../components/vessels/VesselEnginesEditor';
 import { supabase } from '../../lib/supabase';
@@ -457,26 +459,33 @@ export default function VesselsPage() {
               <label className="form-label">Modelo / Ano</label>
               <div className="flex gap-2">
                 <input value={form.model ?? ''} onChange={f('model')} className="form-input flex-1" placeholder="Modelo" />
-                <input type="number" value={form.year ?? ''} onChange={f('year')} className="form-input w-24" placeholder="Ano" />
+                <IntegerInput
+                  value={form.year ?? 0}
+                  onChange={(v) => setForm((prev) => ({ ...prev, year: v }))}
+                  className="form-input w-24"
+                  placeholder="Ano"
+                  min={1900}
+                  max={2100}
+                />
               </div>
             </div>
 
             <SectionTitle>Dimensões e Navegação</SectionTitle>
             <div>
               <label className="form-label">Comprimento Total (m)</label>
-              <input type="number" step="0.01" value={form.length_total_m ?? ''} onChange={f('length_total_m')} className="form-input" />
+              <DecimalInput value={form.length_total_m ?? 0} onChange={(v) => setForm((prev) => ({ ...prev, length_total_m: v }))} fractionDigits={2} min={0} />
             </div>
             <div>
               <label className="form-label">Boca (m)</label>
-              <input type="number" step="0.01" value={form.beam_m ?? ''} onChange={f('beam_m')} className="form-input" />
+              <DecimalInput value={form.beam_m ?? 0} onChange={(v) => setForm((prev) => ({ ...prev, beam_m: v }))} fractionDigits={2} min={0} />
             </div>
             <div>
               <label className="form-label">Pontal (m)</label>
-              <input type="number" step="0.01" value={form.depth_m ?? ''} onChange={f('depth_m')} className="form-input" />
+              <DecimalInput value={form.depth_m ?? 0} onChange={(v) => setForm((prev) => ({ ...prev, depth_m: v }))} fractionDigits={2} min={0} />
             </div>
             <div>
               <label className="form-label">Calado Carregado (m)</label>
-              <input type="number" step="0.01" value={form.draft_m ?? ''} onChange={f('draft_m')} className="form-input" />
+              <DecimalInput value={form.draft_m ?? 0} onChange={(v) => setForm((prev) => ({ ...prev, draft_m: v }))} fractionDigits={2} min={0} />
             </div>
             <div>
               <label className="form-label">Autonomia</label>
@@ -488,7 +497,7 @@ export default function VesselsPage() {
             </div>
             <div>
               <label className="form-label">Velocidade Máxima (nós)</label>
-              <input type="number" step="0.1" value={form.max_speed_knots ?? ''} onChange={f('max_speed_knots')} className="form-input" />
+              <DecimalInput value={form.max_speed_knots ?? 0} onChange={(v) => setForm((prev) => ({ ...prev, max_speed_knots: v }))} fractionDigits={1} min={0} />
             </div>
             <div>
               <label className="form-label">Material do Casco</label>
@@ -507,18 +516,16 @@ export default function VesselsPage() {
             />
             <div>
               <label className="form-label">Nº de Hélices</label>
-              <input type="number" min="0" value={form.propeller_count ?? ''} onChange={f('propeller_count')} className="form-input" />
+              <IntegerInput value={form.propeller_count ?? 0} onChange={(v) => setForm((prev) => ({ ...prev, propeller_count: v }))} min={0} />
             </div>
             <div>
               <label className="form-label">Capacidade do Tanque (L) *</label>
-              <input
-                type="number"
-                step="0.01"
-                value={form.tank_capacity_liters ?? ''}
-                onChange={f('tank_capacity_liters')}
-                className="form-input"
-                min="0"
-                placeholder="Ex: 1000"
+              <DecimalInput
+                value={form.tank_capacity_liters ?? 0}
+                onChange={(v) => setForm((prev) => ({ ...prev, tank_capacity_liters: v }))}
+                fractionDigits={2}
+                min={0}
+                placeholder="1.000,00"
                 data-testid="vessel-tank-capacity"
               />
             </div>
@@ -534,11 +541,11 @@ export default function VesselsPage() {
             </div>
             <div>
               <label className="form-label">Tripulantes e Reservas</label>
-              <input type="number" min="0" value={form.crew_count ?? ''} onChange={f('crew_count')} className="form-input" />
+              <IntegerInput value={form.crew_count ?? 0} onChange={(v) => setForm((prev) => ({ ...prev, crew_count: v }))} min={0} />
             </div>
             <div>
               <label className="form-label">Passageiros</label>
-              <input type="number" min="0" value={form.passenger_capacity ?? ''} onChange={f('passenger_capacity')} className="form-input" />
+              <IntegerInput value={form.passenger_capacity ?? 0} onChange={(v) => setForm((prev) => ({ ...prev, passenger_capacity: v }))} min={0} />
             </div>
             <div>
               <label className="form-label">Responsável</label>

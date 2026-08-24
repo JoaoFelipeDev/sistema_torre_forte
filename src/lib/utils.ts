@@ -39,6 +39,43 @@ export function parseLocaleDecimal(raw: string): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
+/** Máscara de inteiro pt-BR com separador de milhar (ex.: 50000 → "50.000") */
+export function formatIntegerInput(value: number): string {
+  if (!Number.isFinite(value) || value === 0) return '';
+  return Math.trunc(value).toLocaleString('pt-BR');
+}
+
+/** Converte dígitos digitados em inteiro: "50000" → 50000 */
+export function parseIntegerInput(raw: string): number {
+  const digits = raw.replace(/\D/g, '');
+  if (!digits) return 0;
+  return Number(digits);
+}
+
+/** Máscara de percentual pt-BR (ex.: 15.5 → "15,50") */
+export function formatPercentInput(value: number, fractionDigits = 2): string {
+  if (!Number.isFinite(value) || value === 0) return '';
+  return value.toLocaleString('pt-BR', {
+    minimumFractionDigits: fractionDigits,
+    maximumFractionDigits: fractionDigits,
+  });
+}
+
+/** Converte dígitos digitados em percentual: "1550" → 15,50 (2 casas) */
+export function parsePercentInput(raw: string, fractionDigits = 2): number {
+  const digits = raw.replace(/\D/g, '');
+  if (!digits) return 0;
+  return Number(digits) / 10 ** fractionDigits;
+}
+
+/** Aplica limites min/max após parse */
+export function clampNumber(value: number, min?: number, max?: number): number {
+  let v = value;
+  if (min != null) v = Math.max(min, v);
+  if (max != null) v = Math.min(max, v);
+  return v;
+}
+
 export function formatDate(dateStr: string | null | undefined): string {
   if (!dateStr) return '-';
   return new Date(dateStr).toLocaleDateString('pt-BR');
@@ -74,6 +111,22 @@ export const OS_STATUS_LABELS: Record<string, string> = {
   cancelada: 'Cancelada',
   reprovada: 'Reprovada',
 };
+
+/** Rótulo amigável por perfil — cliente vê linguagem orientada à ação. */
+export function getOsStatusLabel(status: string, role?: string | null): string {
+  if (role === 'cliente') {
+    const clientLabels: Record<string, string> = {
+      aguardando_confirmacao_cliente: 'Aguardando a sua aprovação',
+      aguardando_aprovacao: 'Aguardando sua escolha',
+      aguardando_liberacao: 'Aguardando liberação',
+      finalizada: 'Aguardando nota fiscal',
+      faturada: 'Faturada',
+      paga: 'Paga',
+    };
+    if (clientLabels[status]) return clientLabels[status];
+  }
+  return OS_STATUS_LABELS[status] ?? status;
+}
 
 export const OS_STATUS_COLORS: Record<string, string> = {
   aberta: 'bg-brass-500/10 text-brass-500',

@@ -5,14 +5,12 @@ import { ClientSummary, Contract, FuelStation, Vehicle, Vessel } from '../../typ
 import Modal from '../../components/Modal';
 import ExportModal from '../../components/ExportModal';
 import FleetMobileCard from '../../components/ui/FleetMobileCard';
+import CurrencyInput from '../../components/ui/CurrencyInput';
+import DecimalInput from '../../components/ui/DecimalInput';
 import ResponsiveListTable from '../../components/ui/ResponsiveListTable';
 import {
   formatCurrency,
-  formatCurrencyInput,
   formatDatetime,
-  formatDecimalInput,
-  parseCurrencyInput,
-  parseDecimalInput,
 } from '../../lib/utils';
 import type { ExportColumn, ExportSummaryItem } from '../../lib/export';
 import { notifyClientUsers } from '../../lib/notifications';
@@ -442,8 +440,7 @@ export default function FuelSuppliesPage() {
   );
 
   /** Horímetro/hodômetro atual → recalcula horas/km = atual − último */
-  function setMeterField(field: 'odometer_start' | 'odometer_reading', raw: string) {
-    const value = parseDecimalInput(raw, 1);
+  function setMeterField(field: 'odometer_start' | 'odometer_reading', value: number) {
     setForm((prev) => {
       const next = { ...prev, [field]: value };
       const delta = meterDelta(
@@ -979,13 +976,11 @@ export default function FuelSuppliesPage() {
               <label className="form-label">
                 {form.asset_type === 'veiculo' ? 'Litros abastecidos *' : 'Litros consumidos / abastecidos *'}
               </label>
-              <input
-                type="number"
-                step="0.001"
+              <DecimalInput
                 value={form.liters ?? 0}
-                onChange={f('liters')}
-                className="form-input"
-                min="0"
+                onChange={(v) => setForm((prev) => ({ ...prev, liters: v }))}
+                fractionDigits={3}
+                min={0}
                 data-testid="fuel-liters"
               />
               {form.asset_type === 'embarcacao' && (
@@ -995,13 +990,11 @@ export default function FuelSuppliesPage() {
             {form.asset_type === 'veiculo' && (
               <div>
                 <label className="form-label">Km percorridos *</label>
-                <input
-                  type="number"
-                  step="0.01"
+                <DecimalInput
                   value={form.distance_traveled ?? 0}
-                  onChange={f('distance_traveled')}
-                  className="form-input"
-                  min="0"
+                  onChange={(v) => setForm((prev) => ({ ...prev, distance_traveled: v }))}
+                  fractionDigits={2}
+                  min={0}
                   data-testid="fuel-usage-units"
                 />
                 <p className="text-xs text-steel-500 mt-1">Consumo = km ÷ litros</p>
@@ -1009,25 +1002,21 @@ export default function FuelSuppliesPage() {
             )}
             <div>
               <label className="form-label">Preço por Litro (R$) *</label>
-              <input
-                type="text"
-                inputMode="numeric"
-                value={formatCurrencyInput(form.price_per_liter ?? 0)}
-                onChange={(e) => setForm((prev) => ({ ...prev, price_per_liter: parseCurrencyInput(e.target.value) }))}
-                className="form-input"
+              <CurrencyInput
+                value={form.price_per_liter ?? 0}
+                onChange={(v) => setForm((prev) => ({ ...prev, price_per_liter: v }))}
                 data-testid="fuel-price-per-liter"
               />
             </div>
             <div>
               <label className="form-label">Capacidade do Tanque (L)</label>
-              <input
-                type="number"
-                step="0.01"
+              <DecimalInput
+                value={form.tank_capacity_liters ?? 0}
+                onChange={(v) => setForm((prev) => ({ ...prev, tank_capacity_liters: v }))}
+                fractionDigits={2}
+                min={0}
                 readOnly={!!(form.vehicle_id || form.vessel_id)}
-                value={form.tank_capacity_liters ?? ''}
-                onChange={f('tank_capacity_liters')}
                 className={`form-input ${(form.vehicle_id || form.vessel_id) ? 'bg-navy-900/50 cursor-not-allowed' : ''}`}
-                min="0"
                 data-testid="fuel-tank-capacity"
               />
               <p className="text-xs text-steel-500 mt-1">
@@ -1041,12 +1030,11 @@ export default function FuelSuppliesPage() {
               <label className="form-label">
                 {form.asset_type === 'veiculo' ? 'Hodômetro anterior (km)' : 'Horímetro anterior (h) *'}
               </label>
-              <input
-                type="text"
-                inputMode="decimal"
-                value={formatDecimalInput(form.odometer_start ?? 0, 1)}
-                onChange={(e) => setMeterField('odometer_start', e.target.value)}
-                className="form-input"
+              <DecimalInput
+                value={form.odometer_start ?? 0}
+                onChange={(v) => setMeterField('odometer_start', v)}
+                fractionDigits={1}
+                min={0}
                 data-testid="fuel-odometer-start"
               />
               <p className="text-xs text-steel-500 mt-1">
@@ -1057,12 +1045,11 @@ export default function FuelSuppliesPage() {
               <label className="form-label">
                 {form.asset_type === 'veiculo' ? 'Hodômetro atual (km)' : 'Horímetro atual (h) *'}
               </label>
-              <input
-                type="text"
-                inputMode="decimal"
-                value={formatDecimalInput(form.odometer_reading ?? 0, 1)}
-                onChange={(e) => setMeterField('odometer_reading', e.target.value)}
-                className="form-input"
+              <DecimalInput
+                value={form.odometer_reading ?? 0}
+                onChange={(v) => setMeterField('odometer_reading', v)}
+                fractionDigits={1}
+                min={0}
                 data-testid="fuel-odometer-end"
               />
               <p className="text-xs text-steel-500 mt-1">
@@ -1109,7 +1096,12 @@ export default function FuelSuppliesPage() {
               <label className="form-label">
                 Consumo Manual ({form.asset_type === 'veiculo' ? 'km/l' : 'l/h'})
               </label>
-              <input type="number" step="0.01" value={form.fuel_consumption ?? 0} onChange={f('fuel_consumption')} className="form-input" min="0" />
+              <DecimalInput
+                value={form.fuel_consumption ?? 0}
+                onChange={(v) => setForm((prev) => ({ ...prev, fuel_consumption: v }))}
+                fractionDigits={2}
+                min={0}
+              />
               <p className="text-xs text-steel-500 mt-1">Deixe 0 para calcular automaticamente</p>
             </div>
             <div className="flex items-end pb-2">

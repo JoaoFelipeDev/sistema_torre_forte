@@ -11,6 +11,8 @@ import { PAYMENT_DAYS_OPTIONS } from '../../lib/credenciado-finance';
 import { useConfirm } from '../../components/ConfirmDialog';
 import { toast, getDeleteErrorMessage } from '../../lib/toast';
 import CnpjLookupField from '../../components/CnpjLookupField';
+import CurrencyInput from '../../components/ui/CurrencyInput';
+import PercentInput from '../../components/ui/PercentInput';
 import type { CnpjCompany } from '../../lib/cnpj';
 
 const EMPTY: Partial<Credenciado> = {
@@ -284,14 +286,11 @@ export default function CredenciadosPage() {
             </div>
             <div>
               <label className="form-label">Taxa Torre (%) *</label>
-              <input
-                type="number"
+              <PercentInput
+                value={form.torre_fee_percent ?? 0}
+                onChange={(v) => setForm((prev) => ({ ...prev, torre_fee_percent: v }))}
                 min={0}
                 max={35}
-                step="0.01"
-                value={form.torre_fee_percent ?? 0}
-                onChange={f('torre_fee_percent')}
-                className="form-input"
               />
               <p className="text-[11px] text-steel-500 mt-1">0 a 35% sobre o orçamento bruto aprovado.</p>
             </div>
@@ -310,39 +309,29 @@ export default function CredenciadosPage() {
             </div>
             <div className="col-span-2">
               <label className="form-label">Taxa de manutenção de cadastro (R$)</label>
-              <input
-                type="number"
-                min={0}
-                step="0.01"
+              <CurrencyInput
                 value={form.cadastro_fee ?? 0}
-                onChange={f('cadastro_fee')}
-                className="form-input"
+                onChange={(v) => setForm((prev) => ({ ...prev, cadastro_fee: v }))}
               />
               <p className="text-[11px] text-steel-500 mt-1">Descontada no extrato do mês em que houver movimento. Texto jurídico: pendente.</p>
             </div>
             <div>
               <label className="form-label">Desconto peças (%)</label>
-              <input
-                type="number"
+              <PercentInput
+                value={form.parts_discount_percent ?? 0}
+                onChange={(v) => setForm((prev) => ({ ...prev, parts_discount_percent: v }))}
                 min={0}
                 max={100}
-                step="0.01"
-                value={form.parts_discount_percent ?? 0}
-                onChange={f('parts_discount_percent')}
-                className="form-input"
               />
               <p className="text-[11px] text-steel-500 mt-1">Aplicado automaticamente em itens do tipo peça na cotação.</p>
             </div>
             <div>
               <label className="form-label">Desconto serviços / M.O. (%)</label>
-              <input
-                type="number"
+              <PercentInput
+                value={form.services_discount_percent ?? 0}
+                onChange={(v) => setForm((prev) => ({ ...prev, services_discount_percent: v }))}
                 min={0}
                 max={100}
-                step="0.01"
-                value={form.services_discount_percent ?? 0}
-                onChange={f('services_discount_percent')}
-                className="form-input"
               />
               <p className="text-[11px] text-steel-500 mt-1">Aplicado em serviços e mão de obra. A oficina não altera na proposta.</p>
             </div>

@@ -10,6 +10,7 @@
 import { test, expect } from '@playwright/test';
 import { loginAsGestor } from './helpers/auth';
 import { expectPageHeading, navigateSidebar, dismissUrgentModalIfPresent } from './helpers/navigation';
+import { decimalDigits, fillMaskedInput } from './helpers/masked-inputs';
 import {
   E2E_EXPECTED_NEXT_DUE,
   E2E_METER_AT_COMPLETION,
@@ -91,7 +92,7 @@ test.describe('Preventiva ↔ OS — recálculo na conclusão', () => {
     await finalizarBtn.click();
 
     await expect(page.getByRole('heading', { name: /Finalizar OS-/ })).toBeVisible();
-    await page.getByTestId('os-completion-meter').fill(String(E2E_METER_AT_COMPLETION));
+    await fillMaskedInput(page.getByTestId('os-completion-meter'), decimalDigits(E2E_METER_AT_COMPLETION, 1));
     await page.getByTestId('os-confirm-finalize').click();
 
     await expect(page.getByText(/plano preventivo recalculado/i)).toBeVisible({ timeout: 15_000 });

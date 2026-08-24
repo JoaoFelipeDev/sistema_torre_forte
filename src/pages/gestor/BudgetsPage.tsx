@@ -6,6 +6,8 @@ import Modal from '../../components/Modal';
 import ExportModal from '../../components/ExportModal';
 import BudgetApprovalModal from '../../components/financial/BudgetApprovalModal';
 import FleetMobileCard from '../../components/ui/FleetMobileCard';
+import CurrencyInput from '../../components/ui/CurrencyInput';
+import DecimalInput from '../../components/ui/DecimalInput';
 import ResponsiveListTable from '../../components/ui/ResponsiveListTable';
 import type { ExportColumn, ExportSummaryItem } from '../../lib/export';
 import { BUDGET_STATUS_COLORS, BUDGET_STATUS_LABELS, formatCurrency, formatDate } from '../../lib/utils';
@@ -510,10 +512,22 @@ export default function BudgetsPage() {
                     <input value={item.description} onChange={(e) => updateItem(idx, 'description', e.target.value)} className="form-input text-xs py-2" placeholder="Descrição..." />
                   </div>
                   <div className="col-span-2">
-                    <input type="number" value={item.quantity} onChange={(e) => updateItem(idx, 'quantity', Number(e.target.value))} className="form-input text-xs py-2" min="0.01" step="0.01" placeholder="Qtd" />
+                    <DecimalInput
+                      value={item.quantity}
+                      onChange={(v) => updateItem(idx, 'quantity', v)}
+                      className="form-input text-xs py-2"
+                      fractionDigits={2}
+                      placeholder="Qtd"
+                      min={0.01}
+                    />
                   </div>
                   <div className="col-span-2">
-                    <input type="number" value={item.unit_price} onChange={(e) => updateItem(idx, 'unit_price', Number(e.target.value))} className="form-input text-xs py-2" min="0" step="0.01" placeholder="R$ unit." />
+                    <CurrencyInput
+                      value={item.unit_price}
+                      onChange={(v) => updateItem(idx, 'unit_price', v)}
+                      className="form-input text-xs py-2"
+                      placeholder="R$ unit."
+                    />
                   </div>
                   <div className="col-span-1 flex justify-end">
                     {items.length > 1 && (

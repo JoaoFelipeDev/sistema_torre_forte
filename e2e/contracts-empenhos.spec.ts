@@ -12,6 +12,7 @@
 import { test, expect } from '@playwright/test';
 import { loginAsGestor } from './helpers/auth';
 import { openFirstContractDetail, readContractFinancials } from './helpers/contracts';
+import { currencyDigits, decimalDigits, fillMaskedInput } from './helpers/masked-inputs';
 import { expectPageHeading, navigateSidebar } from './helpers/navigation';
 
 test.describe('Contratos — Empenhos', () => {
@@ -80,8 +81,9 @@ test.describe('Contratos — Empenhos', () => {
     await modal.getByPlaceholder('Descrição do item').fill('Item E2E Playwright');
 
     const itensSection = modal.locator('section').filter({ hasText: 'Itens da NE' });
-    await itensSection.locator('input[type="number"]').nth(0).fill('2');
-    await itensSection.locator('input[type="number"]').nth(1).fill('1500');
+    const itemInputs = itensSection.locator('input[type="text"]');
+    await fillMaskedInput(itemInputs.nth(1), decimalDigits(2, 2));
+    await fillMaskedInput(itemInputs.nth(2), currencyDigits(1500));
 
     await expect(itensSection.getByText('R$ 3.000,00')).toBeVisible();
     await modal.getByRole('button', { name: 'Salvar Nota de Empenho' }).click();
@@ -109,8 +111,9 @@ test.describe('Contratos — Empenhos', () => {
     await modal.getByPlaceholder('Descrição do item').fill('Item para exclusão E2E');
 
     const itensSection = modal.locator('section').filter({ hasText: 'Itens da NE' });
-    await itensSection.locator('input[type="number"]').nth(0).fill('1');
-    await itensSection.locator('input[type="number"]').nth(1).fill('1000');
+    const itemInputs = itensSection.locator('input[type="text"]');
+    await fillMaskedInput(itemInputs.nth(1), decimalDigits(1, 2));
+    await fillMaskedInput(itemInputs.nth(2), currencyDigits(1000));
     await modal.getByRole('button', { name: 'Salvar Nota de Empenho' }).click();
     await expect(modal.getByText(neNumber)).toBeVisible({ timeout: 10_000 });
 

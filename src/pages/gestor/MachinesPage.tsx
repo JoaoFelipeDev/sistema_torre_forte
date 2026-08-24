@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { Download, Edit2, Loader2, Plus, Search, Trash2, Truck } from 'lucide-react';
 import FleetClientScope from '../../components/assets/FleetClientScope';
 import FleetMobileCard from '../../components/ui/FleetMobileCard';
+import IntegerInput from '../../components/ui/IntegerInput';
+import DecimalInput from '../../components/ui/DecimalInput';
 import ResponsiveListTable from '../../components/ui/ResponsiveListTable';
 import { supabase } from '../../lib/supabase';
 import { ClientSummary, Contract, Machine } from '../../types';
@@ -336,7 +338,13 @@ export default function MachinesPage() {
                 <label className="form-label">Modelo / Ano</label>
                 <div className="flex gap-2">
                   <input value={form.model ?? ''} onChange={f('model')} className="form-input flex-1" />
-                  <input type="number" value={form.year ?? ''} onChange={f('year')} className="form-input w-24" />
+                  <IntegerInput
+                    value={form.year ?? 0}
+                    onChange={(v) => setForm((prev) => ({ ...prev, year: v }))}
+                    className="form-input w-24"
+                    min={1900}
+                    max={2100}
+                  />
                 </div>
               </div>
               <div>
@@ -358,19 +366,36 @@ export default function MachinesPage() {
               </div>
               <div>
                 <label className="form-label">Potência (HP)</label>
-                <input type="number" step="0.01" value={form.engine_power_hp ?? ''} onChange={f('engine_power_hp')} className="form-input" />
+                <IntegerInput
+                  value={form.engine_power_hp ?? 0}
+                  onChange={(v) => setForm((prev) => ({ ...prev, engine_power_hp: v }))}
+                  min={0}
+                />
               </div>
               <div>
                 <label className="form-label">Capacidade de Carga (kg)</label>
-                <input type="number" step="0.01" value={form.load_capacity_kg ?? ''} onChange={f('load_capacity_kg')} className="form-input" />
+                <IntegerInput
+                  value={form.load_capacity_kg ?? 0}
+                  onChange={(v) => setForm((prev) => ({ ...prev, load_capacity_kg: v }))}
+                  min={0}
+                />
               </div>
               <div>
                 <label className="form-label">Horímetro (h)</label>
-                <input type="number" step="0.1" value={form.current_hours ?? 0} onChange={f('current_hours')} className="form-input" min="0" />
+                <DecimalInput
+                  value={form.current_hours ?? 0}
+                  onChange={(v) => setForm((prev) => ({ ...prev, current_hours: v }))}
+                  fractionDigits={1}
+                  min={0}
+                />
               </div>
               <div>
                 <label className="form-label">Quilometragem (km)</label>
-                <input type="number" value={form.current_km ?? 0} onChange={f('current_km')} className="form-input" min="0" />
+                <IntegerInput
+                  value={form.current_km ?? 0}
+                  onChange={(v) => setForm((prev) => ({ ...prev, current_km: v }))}
+                  min={0}
+                />
               </div>
               <div>
                 <label className="form-label">Centro de Custo</label>
