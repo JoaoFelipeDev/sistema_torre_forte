@@ -13,7 +13,7 @@ import {
   formatDueSummary, getPlanAssetLabel, getPlanCurrentMeter, getPreventiveUrgency, urgencyBadgeClass, urgencyLabel,
   countByUrgency,
 } from '../../lib/preventive';
-import ContractFinancialPanel from '../../components/financial/ContractFinancialPanel';
+import ClientContractSummary from '../../components/financial/ClientContractSummary';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import KpiCard from '../../components/dashboard/KpiCard';
 import DonutChart from '../../components/dashboard/DonutChart';
@@ -111,12 +111,12 @@ export default function ClienteDashboard() {
 
   const kpis = useMemo(() => {
     const osAbertas = orders.filter((o) => OPEN_STATUSES.includes(o.status)).length;
-    const osFaturadas = orders.filter((o) => INVOICED_STATUSES.includes(o.status)).length;
-    const valorFaturado = orders
-      .filter((o) => INVOICED_STATUSES.includes(o.status))
+    const gastoContrato = orders
+      .filter((o) => ['finalizada', 'faturada', 'paga'].includes(o.status))
       .reduce((s, o) => s + (o.approved_value ?? 0), 0);
+    const osFaturadas = orders.filter((o) => INVOICED_STATUSES.includes(o.status)).length;
     const lead = computeLeadOrCompletion(orders);
-    return { osAbertas, frotaTotal, osFaturadas, valorFaturado, lead };
+    return { osAbertas, frotaTotal, osFaturadas, gastoContrato, lead };
   }, [orders, frotaTotal]);
 
   const trendData = useMemo(() => buildOsTrendData(orders), [orders]);
@@ -176,7 +176,7 @@ export default function ClienteDashboard() {
         <KpiCard label="OS em Andamento" value={kpis.osAbertas} icon={<Clock size={18} />} accent="lime" />
         <KpiCard label="Frota Total" value={kpis.frotaTotal} icon={<Truck size={18} />} accent="steel" />
         <KpiCard label="OS Faturadas" value={kpis.osFaturadas} icon={<CheckCircle size={18} />} accent="green" />
-        <KpiCard label="Valor Faturado" value={kpis.valorFaturado} icon={<DollarSign size={18} />} format="currency" accent="purple" />
+        <KpiCard label="Gasto no Contrato" value={kpis.gastoContrato} icon={<DollarSign size={18} />} format="currency" accent="purple" />
         <KpiCard
           label={kpis.lead.label}
           value={kpis.lead.value}
@@ -265,7 +265,7 @@ export default function ClienteDashboard() {
           <div className="mb-5 flex flex-wrap items-center gap-2 border-b border-accent-gray/60 pb-4">
             <FileText size={16} className="text-brass-500" />
             <h3 className="text-xs font-display font-semibold uppercase tracking-wider text-fog-100">
-              Funil do contrato
+              Resumo do contrato
             </h3>
             <span className="font-mono text-sm font-semibold text-brass-500">{contract.contract_number}</span>
             <span className="badge bg-signal-green-600/10 text-signal-green-600">Ativo</span>
@@ -273,7 +273,7 @@ export default function ClienteDashboard() {
               {formatDate(contract.start_date)} — {formatDate(contract.end_date)}
             </span>
           </div>
-          <ContractFinancialPanel contract={contract} showLedger />
+          <ClientContractSummary contract={contract} orders={orders} />
         </motion.div>
       ) : (
         <div className="dashboard-panel py-10 text-center text-sm text-steel-500">

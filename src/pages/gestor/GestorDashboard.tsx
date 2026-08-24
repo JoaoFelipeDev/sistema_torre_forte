@@ -496,7 +496,9 @@ export default function GestorDashboard() {
           </div>
         </div>
 
-        {viewMode === 'global' && <FinancialFunnelKpis data={scopedFinancial} />}
+        {viewMode === 'global' && (
+          <FinancialFunnelKpis data={scopedFinancial} aggregate />
+        )}
 
         {viewMode === 'individual' && (
           <div className="dashboard-panel space-y-4">
@@ -505,7 +507,6 @@ export default function GestorDashboard() {
                 <button onClick={() => setSelectedContract(null)} className="text-xs text-brass-500 hover:underline">
                   ← Voltar
                 </button>
-                <FinancialFunnelKpis data={aggregateContractFinancials([selectedContract])} />
                 <ContractFinancialPanel
                   contract={selectedContract}
                   clientName={selectedContract.clients?.razao_social}

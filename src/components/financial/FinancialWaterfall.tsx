@@ -9,6 +9,8 @@ interface FinancialWaterfallProps {
   hideTitle?: boolean;
   /** Sem wrapper .panel — para embutir em dashboard-panel */
   bare?: boolean;
+  /** Oculta barras Empenhado/Executado/Faturado/Pago (quando KPI cards já exibem) */
+  hideStages?: boolean;
 }
 
 interface StageRow {
@@ -28,6 +30,7 @@ export default function FinancialWaterfall({
   compact = false,
   hideTitle = false,
   bare = false,
+  hideStages = false,
 }: FinancialWaterfallProps) {
   const total = Math.max(data.total, 0);
   const base = total || 1;
@@ -139,34 +142,35 @@ export default function FinancialWaterfall({
         </div>
       </div>
 
-      {/* Etapas: cada barra proporcional ao CONTRATADO (referência fixa) */}
-      <div className="space-y-2.5 min-w-0">
-        {stages.map((stage) => {
-          const stagePct = pctOfTotal(stage.value, base);
-          return (
-            <div key={stage.label} className="group min-w-0">
-              <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 mb-1 min-w-0">
-                <span className="text-[11px] text-steel-400 font-medium">{stage.label}</span>
-                <div className="flex items-baseline gap-2 min-w-0 max-w-full">
-                  <span className="text-[10px] font-mono text-steel-500 tabular-nums shrink-0">
-                    {stagePct.toFixed(1)}%
-                  </span>
-                  <AnimatedCurrency
-                    value={stage.value}
-                    className="text-xs font-bold text-fog-100 tabular-nums break-words text-right"
+      {!hideStages && (
+        <div className="space-y-2.5 min-w-0">
+          {stages.map((stage) => {
+            const stagePct = pctOfTotal(stage.value, base);
+            return (
+              <div key={stage.label} className="group min-w-0">
+                <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 mb-1 min-w-0">
+                  <span className="text-[11px] text-steel-400 font-medium">{stage.label}</span>
+                  <div className="flex items-baseline gap-2 min-w-0 max-w-full">
+                    <span className="text-[10px] font-mono text-steel-500 tabular-nums shrink-0">
+                      {stagePct.toFixed(1)}%
+                    </span>
+                    <AnimatedCurrency
+                      value={stage.value}
+                      className="text-xs font-bold text-fog-100 tabular-nums break-words text-right"
+                    />
+                  </div>
+                </div>
+                <div className="h-2 rounded-full bg-navy-950 border border-steel-600/20 overflow-hidden">
+                  <div
+                    className={`h-full rounded-full bg-gradient-to-r ${stage.trackClass} transition-all duration-700`}
+                    style={{ width: `${stagePct}%`, minWidth: stage.value > 0 ? '4px' : 0 }}
                   />
                 </div>
               </div>
-              <div className="h-2 rounded-full bg-navy-950 border border-steel-600/20 overflow-hidden">
-                <div
-                  className={`h-full rounded-full bg-gradient-to-r ${stage.trackClass} transition-all duration-700`}
-                  style={{ width: `${stagePct}%`, minWidth: stage.value > 0 ? '4px' : 0 }}
-                />
-              </div>
-            </div>
-          );
-        })}
-      </div>
+            );
+          })}
+        </div>
+      )}
 
       {!compact && data.pctExecuted > 0 && data.committed > 0 && (
         <p className="text-[10px] text-steel-500 border-t border-steel-600/15 pt-2 break-words">

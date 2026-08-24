@@ -3,6 +3,7 @@ import { Contract, FinancialTransaction } from '../../types';
 import { supabase } from '../../lib/supabase';
 import { getContractFinancials, ALERT_THRESHOLD } from '../../lib/finance';
 import FinancialWaterfall from './FinancialWaterfall';
+import FinancialKpiGrid from './FinancialKpiGrid';
 import LedgerTimeline from './LedgerTimeline';
 import LedgerExportControls from './LedgerExportControls';
 import AnimatedCurrency from './AnimatedCurrency';
@@ -55,6 +56,13 @@ export default function ContractFinancialPanel({
 
   return (
     <div className="space-y-5">
+      <FinancialKpiGrid
+        data={financials}
+        contractId={contract.id}
+        contractNumber={contract.contract_number}
+        variant="gestor"
+      />
+
       {isAlert && (
         <div className="flex items-center gap-2 px-4 py-2.5 rounded-xl border border-signal-red-600/30 bg-signal-red-600/5">
           <span className="w-2 h-2 rounded-full bg-signal-red-600 animate-pulse" />
@@ -71,7 +79,7 @@ export default function ContractFinancialPanel({
             size={compact ? 120 : 140}
             strokeWidth={compact ? 16 : 18}
             centerValue={`${financials.pctContractUsed.toFixed(0)}%`}
-            centerLabel="Executado"
+            centerLabel="Utilizado"
           />
           <p className="mt-4 text-[10px] font-display font-semibold uppercase tracking-wider text-steel-500">
             Saldo contratual
@@ -97,7 +105,7 @@ export default function ContractFinancialPanel({
           <h4 className="mb-3 text-xs font-display font-semibold uppercase tracking-wider text-fog-100">
             Fluxo financeiro
           </h4>
-          <FinancialWaterfall data={financials} compact={compact} bare hideTitle />
+          <FinancialWaterfall data={financials} compact={compact} bare hideTitle hideStages />
         </div>
       </div>
 
