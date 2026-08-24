@@ -12,6 +12,7 @@ export type OsStatus =
   | 'aguardando_liberacao'
   | 'aprovada'
   | 'em_execucao'
+  | 'aguardando_confirmacao_cliente'
   | 'finalizada'
   | 'faturada'
   | 'paga'
@@ -460,6 +461,8 @@ export interface ServiceOrder {
   invoice_number?: string | null;
   invoice_submitted_at?: string | null;
   invoice_submitted_by?: string | null;
+  client_service_confirmed_at?: string | null;
+  client_service_confirmed_by?: string | null;
   /** Previsão de pagamento à oficina (fechamento do mês + prazo do credenciado) */
   payment_due_date?: string | null;
   notes?: string;

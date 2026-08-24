@@ -283,6 +283,15 @@ export async function adminSubmitOsInvoice(
     }).eq('id', os.id);
   }
 
+  if (os.status === 'em_execucao' || os.status === 'aguardando_confirmacao_cliente') {
+    await admin.from('service_orders').update({
+      status: 'finalizada',
+      finished_at: new Date().toISOString(),
+      client_service_confirmed_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    }).eq('id', os.id);
+  }
+
   const { createSignedInClient } = await import('./supabase-client');
   const client = await createSignedInClient(credenciadoEmail, credenciadoPassword);
   if (!client) return false;

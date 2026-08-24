@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Download, Edit2, Loader2, MapPin, Plus, Printer, Scale, Search, Send } from 'lucide-react';
+import { Download, Edit2, Loader2, MapPin, Plus, Printer, Scale, Search, Send, CheckCircle } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { AssetType, ClientSummary, Contract, Credenciado, MaintenanceType, OsAttachmentCategory, OsStatus, PreventivePlan, ServiceOrder, Vehicle, Vessel } from '../../types';
 import Modal from '../../components/Modal';
@@ -76,6 +76,7 @@ export default function ServiceOrdersPage() {
   const [finalizing, setFinalizing] = useState(false);
   const [pendingProposalCount, setPendingProposalCount] = useState(0);
   const [printingFormal, setPrintingFormal] = useState(false);
+  const [confirmingService, setConfirmingService] = useState(false);
   const [form, setForm] = useState({
     client_id: '', contract_id: '', asset_type: 'veiculo', vehicle_id: '', vessel_id: '',
     credenciado_id: '', maintenance_type: 'corretiva', title: '', description: '',
@@ -656,10 +657,34 @@ export default function ServiceOrdersPage() {
     setFinalizing(false);
   }
 
+  async function handleClientConfirmService(os: OSWithRels) {
+    setConfirmingService(true);
+    const { data, error: rpcError } = await supabase.rpc('confirm_os_service_by_client', { p_os_id: os.id });
+    setConfirmingService(false);
+    if (rpcError) {
+      toast.error(rpcError.message);
+      return;
+    }
+    if (data && typeof data === 'object' && 'success' in data && !(data as { success?: boolean }).success) {
+      toast.error('Não foi possível confirmar o serviço.');
+      return;
+    }
+    await resolveNotificationsForServiceOrder(os.id, ['os_aguardando_confirmacao']);
+    toast.success('Serviço confirmado — a oficina já pode enviar a nota fiscal.');
+    loadData();
+    if (selectedOS?.id === os.id) {
+      setSelectedOS((prev) => prev ? {
+        ...prev,
+        status: 'finalizada',
+        client_service_confirmed_at: new Date().toISOString(),
+      } : null);
+    }
+  }
+
   const filtered = orders.filter((o) => {
     const matchSearch = o.os_number.toLowerCase().includes(search.toLowerCase()) || o.title.toLowerCase().includes(search.toLowerCase()) || (o.clients?.razao_social ?? '').toLowerCase().includes(search.toLowerCase());
     const matchStatus = statusFilter === 'finalizada_sem_nf'
-      ? (o.status === 'finalizada' && !o.invoice_submitted_at)
+      ? (o.status === 'finalizada' && !!o.client_service_confirmed_at && !o.invoice_submitted_at)
       : statusFilter ? o.status === statusFilter : true;
     return matchSearch && matchStatus;
   });
@@ -1180,6 +1205,25 @@ export default function ServiceOrdersPage() {
               </div>
             )}
 
+            {isCliente && selectedOS.status === 'aguardando_confirmacao_cliente' && (
+              <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 space-y-3">
+                <p className="text-sm text-amber-200">
+                  A oficina informou que concluiu o serviço. Revise os anexos abaixo e confirme se tudo foi
+                  realizado corretamente. Só depois disso a nota fiscal poderá ser emitida.
+                </p>
+                <button
+                  type="button"
+                  data-testid="client-confirm-service"
+                  onClick={() => void handleClientConfirmService(selectedOS)}
+                  disabled={confirmingService}
+                  className="btn-primary gap-2 bg-emerald-600 hover:bg-emerald-700"
+                >
+                  {confirmingService ? <Loader2 size={15} className="animate-spin" /> : <CheckCircle size={15} />}
+                  Confirmar execução do serviço
+                </button>
+              </div>
+            )}
+
             {isCliente && selectedOS.status === 'aberta' && (
               <p className="text-xs text-brass-500 bg-brass-500/10 border border-brass-500/20 rounded-lg px-3 py-2">
                 Você pode anexar fotos do problema abaixo para ajudar no diagnóstico.
@@ -1303,7 +1347,7 @@ export default function ServiceOrdersPage() {
                     {ALL_OS_STATUSES.map((s) => {
                       const needsBudget = s === 'em_execucao' && !selectedOS.approved_budget_id;
                       const wrongTransition = (s === 'em_execucao' && selectedOS.status !== 'aprovada')
-                        || (s === 'finalizada' && selectedOS.status !== 'em_execucao');
+                        || (s === 'finalizada' && !['em_execucao', 'aguardando_confirmacao_cliente'].includes(selectedOS.status));
                       const disabled = selectedOS.status === s || needsBudget || wrongTransition;
                       return (
                       <button

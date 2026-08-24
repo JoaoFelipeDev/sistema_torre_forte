@@ -15,6 +15,7 @@ export type NotificationType =
   | 'os_aberta'
   | 'os_encaminhada'
   | 'os_concluida'
+  | 'os_aguardando_confirmacao'
   | 'os_faturada'
   | 'os_paga'
   | 'preventiva_vencendo'
@@ -103,6 +104,7 @@ export function getNotificationPriority(n: AppNotification): NotificationPriorit
   if (n.type === 'os_encaminhada' || n.type === 'orcamento_reprovado') return 'critical';
   if (n.type === 'orcamento_enviado') return 'warning';
   if (n.type === 'compromisso_lembrete') return 'warning';
+  if (n.type === 'os_aguardando_confirmacao') return 'critical';
   return 'normal';
 }
 
@@ -121,6 +123,7 @@ export const ACTION_REQUIRED_NOTIFICATION_TYPES = new Set<string>([
   'orcamento_reprovado',
   'preventiva_vencendo',
   'contrato_alerta',
+  'os_aguardando_confirmacao',
 ]);
 
 export function isActionRequiredNotification(n: Pick<AppNotification, 'type'>): boolean {
@@ -234,6 +237,7 @@ const URGENT_STILL_RELEVANT: Record<string, string[]> = {
   os_encaminhada: ['aguardando_orcamento', 'aguardando_diagnostico', 'em_analise'],
   orcamento_enviado: ['aguardando_aprovacao'],
   orcamento_reprovado: ['aguardando_orcamento', 'aguardando_diagnostico', 'aguardando_aprovacao'],
+  os_aguardando_confirmacao: ['aguardando_confirmacao_cliente'],
 };
 
 /** Marca como lidas notificações de um chamado (ex.: após direcionar cotação). */

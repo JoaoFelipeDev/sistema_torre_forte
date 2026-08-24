@@ -97,7 +97,9 @@ export default function CredenciadoFinancial() {
     const aReceber = periodOrders.filter((o) => o.status === 'faturada');
     const pagos = periodOrders.filter((o) => o.status === 'paga');
     const aFaturar = periodOrders.filter((o) =>
-      o.status === 'em_execucao' || (o.status === 'finalizada' && !o.invoice_submitted_at)
+      o.status === 'em_execucao'
+      || o.status === 'aguardando_confirmacao_cliente'
+      || (o.status === 'finalizada' && !o.invoice_submitted_at)
     );
     const billed = [...aReceber, ...pagos];
     const statement = statementForOrders(billed, { torre_fee_percent: feePct, cadastro_fee: cadastroFee });
@@ -134,6 +136,9 @@ export default function CredenciadoFinancial() {
   function financialLabel(os: OsFinancial): { label: string; className: string } {
     if (os.status === 'paga') return { label: 'Pago', className: 'bg-signal-green-600/10 text-signal-green-600' };
     if (os.status === 'faturada') return { label: 'A receber', className: 'bg-amber-500/15 text-amber-300' };
+    if (os.status === 'aguardando_confirmacao_cliente') {
+      return { label: 'Aguard. cliente', className: 'bg-amber-500/10 text-amber-300' };
+    }
     if (os.status === 'em_execucao' || os.status === 'finalizada') {
       return { label: 'A faturar', className: 'bg-steel-600/15 text-steel-400' };
     }

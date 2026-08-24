@@ -7,8 +7,10 @@
  * 4. Cliente escolhe proposta
  * 5. Gestor libera execução (prazo)
  * 6. Credenciado inicia execução
- * 7. Credenciado anexa foto + NF e fatura
- * 8. Gestor confirma status Faturada
+ * 7. Credenciado finaliza serviço (fotos)
+ * 8. Cliente confirma execução
+ * 9. Credenciado anexa NF e fatura
+ * 10. Gestor confirma status Faturada
  *
  * Variáveis no .env:
  * - E2E_EMAIL / E2E_PASSWORD — gestor
@@ -29,6 +31,8 @@ import {
 } from './helpers/auth';
 import {
   clientChooseFirstProposal,
+  clientConfirmService,
+  credenciadoFinalizeService,
   credenciadoSubmitInvoice,
   credenciadoSubmitProposal,
   gestorCreateServiceOrder,
@@ -111,6 +115,14 @@ test.describe('Fluxo completo — chamado até NF', () => {
         await loginAsGestor(page);
         await gestorSetOsInExecution(page, osNumber);
         await logout(page);
+        await loginAsCredenciado(page);
+        await credenciadoFinalizeService(page, osNumber);
+        await logout(page);
+
+        await loginDemoUser(page, clientEmail, CLIENT_PASSWORD, 'cliente');
+        await clientConfirmService(page, osNumber);
+        await logout(page);
+
         await loginAsCredenciado(page);
         await credenciadoSubmitInvoice(page, osNumber, invoiceNumber);
         await logout(page);

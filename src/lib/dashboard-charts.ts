@@ -18,6 +18,7 @@ export const STATUS_CHART_COLORS: Record<string, string> = {
   aguardando_liberacao: '#F07122',
   aprovada: '#91AF00',
   em_execucao: '#A262F1',
+  aguardando_confirmacao_cliente: '#F59E0B',
   finalizada: '#91AF00',
   faturada: '#A262F1',
   paga: '#6B7280',

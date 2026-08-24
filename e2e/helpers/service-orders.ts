@@ -359,7 +359,7 @@ export async function credenciadoStartExecution(page: Page, osNumber: string): P
     return;
   }
 
-  if (await card.getByRole('button', { name: 'Finalizar e enviar NF' }).isVisible().catch(() => false)) {
+  if (await card.getByRole('button', { name: 'Finalizar serviço' }).isVisible().catch(() => false)) {
     return;
   }
 
@@ -377,6 +377,49 @@ async function uploadAttachmentInPanel(
   await expect(panel.getByText(fileName)).toBeVisible({ timeout: 25_000 });
 }
 
+export async function credenciadoFinalizeService(page: Page, osNumber: string): Promise<void> {
+  await navigateSidebar(page, 'Solicitações');
+  const card = page.locator('.card').filter({ hasText: osNumber }).first();
+  await expect(card).toBeVisible({ timeout: 15_000 });
+  await card.click();
+
+  const finalizeBtn = card.getByRole('button', { name: 'Finalizar serviço' });
+  if (await finalizeBtn.isVisible().catch(() => false)) {
+    await finalizeBtn.click();
+    const modal = page.getByRole('heading', { name: /Finalizar serviço/i }).locator('..').locator('..');
+    const panel = page.getByTestId('os-attachments-panel').last();
+    if (!(await modal.getByText('Foto de execução/finalização OK').isVisible().catch(() => false))) {
+      await uploadAttachmentInPanel(panel, 'finalizacao', FIXTURE_PHOTO);
+    }
+    await page.getByTestId('confirm-finalize-service').click();
+    await expect(page.getByRole('heading', { name: /Finalizar serviço/i })).not.toBeVisible({ timeout: 30_000 });
+    await page.reload();
+    await navigateSidebar(page, 'Solicitações');
+    await expect(page.locator('.card').filter({ hasText: osNumber }).first().getByText(/Aguard\. Confirmação Cliente|Aguardando Confirmação/i)).toBeVisible({ timeout: 20_000 });
+    return;
+  }
+
+  if (await card.getByText(/Aguard\. Confirmação Cliente|Aguardando Confirmação/i).isVisible().catch(() => false)) {
+    return;
+  }
+
+  throw new Error(`OS ${osNumber} sem botão de finalizar serviço.`);
+}
+
+export async function clientConfirmService(page: Page, osNumber: string): Promise<void> {
+  await navigateSidebar(page, 'Chamados');
+  await expectPageHeading(page, 'Meus Chamados');
+
+  const row = page.locator('tr, .card').filter({ hasText: osNumber }).first();
+  await expect(row).toBeVisible({ timeout: 15_000 });
+  await row.click();
+
+  const confirmBtn = page.getByTestId('client-confirm-service');
+  await expect(confirmBtn).toBeVisible({ timeout: 15_000 });
+  await confirmBtn.click();
+  await expect(page.getByText(/Serviço confirmado/i)).toBeVisible({ timeout: 15_000 });
+}
+
 export async function credenciadoSubmitInvoice(
   page: Page,
   osNumber: string,
@@ -387,7 +430,15 @@ export async function credenciadoSubmitInvoice(
   await expect(card).toBeVisible({ timeout: 15_000 });
   await card.click();
 
-  await card.getByRole('button', { name: 'Finalizar e enviar NF' }).click();
+  const invoiceBtn = card.getByRole('button', { name: 'Enviar NF e faturar' });
+  if (!(await invoiceBtn.isVisible().catch(() => false))) {
+    await credenciadoFinalizeService(page, osNumber);
+    await page.reload();
+    await navigateSidebar(page, 'Solicitações');
+    await card.click();
+  }
+
+  await card.getByRole('button', { name: 'Enviar NF e faturar' }).click();
   const modal = invoiceModal(page);
   await expect(modal).toBeVisible();
 

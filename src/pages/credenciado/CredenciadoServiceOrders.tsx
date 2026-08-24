@@ -211,6 +211,7 @@ export default function CredenciadoServiceOrders() {
     { key: 'aguardando_liberacao', label: 'Aguard. Liberação', count: orders.filter((o) => o.status === 'aguardando_liberacao').length },
     { key: 'aprovada', label: 'Aprovadas', count: orders.filter((o) => o.status === 'aprovada').length },
     { key: 'em_execucao', label: 'Em Execução', count: orders.filter((o) => o.status === 'em_execucao').length },
+    { key: 'aguardando_confirmacao_cliente', label: 'Aguard. Cliente', count: orders.filter((o) => o.status === 'aguardando_confirmacao_cliente').length },
     { key: 'faturada', label: 'Faturadas', count: orders.filter((o) => o.status === 'faturada').length },
     { key: 'paga', label: 'Pagas', count: orders.filter((o) => o.status === 'paga').length },
   ];
@@ -264,15 +265,14 @@ export default function CredenciadoServiceOrders() {
     const now = new Date().toISOString();
     const { error: updateError } = await supabase
       .from('service_orders')
-      .update({ status: 'finalizada', finished_at: now, updated_at: now })
+      .update({ status: 'aguardando_confirmacao_cliente', finished_at: now, updated_at: now })
       .eq('id', finalizeModalOS.id);
     setFinalizing(false);
     if (updateError) {
       setFinalizeError(updateError.message);
       return;
     }
-    // O trigger do banco (notify_os_status_milestone) alerta gestor e cliente automaticamente.
-    toast.success('Serviço finalizado — gestor e cliente foram avisados. Envie a NF para faturar.');
+    toast.success('Serviço concluído — aguardando confirmação do cliente para faturar.');
     setFinalizeModalOS(null);
     void loadData();
   }
@@ -563,8 +563,10 @@ export default function CredenciadoServiceOrders() {
               const canStartExecution = os.status === 'aprovada';
               const awaitingRelease = os.status === 'aguardando_liberacao';
               const canFinalize = os.status === 'em_execucao';
-              const canSubmitInvoice = os.status === 'em_execucao'
-                || (os.status === 'finalizada' && !os.invoice_submitted_at);
+              const awaitingClientConfirm = os.status === 'aguardando_confirmacao_cliente';
+              const canSubmitInvoice = os.status === 'finalizada'
+                && !!os.client_service_confirmed_at
+                && !os.invoice_submitted_at;
 
             return (
               <div key={os.id} data-os-id={os.id} className="card overflow-hidden">
@@ -695,8 +697,14 @@ export default function CredenciadoServiceOrders() {
                           onClick={() => void openInvoiceModal(os)}
                           className="btn-primary gap-2 text-sm bg-emerald-600 hover:bg-emerald-700"
                         >
-                          <FileText size={15} /> {os.status === 'finalizada' ? 'Enviar NF e faturar' : 'Finalizar e enviar NF'}
+                          <FileText size={15} /> Enviar NF e faturar
                         </button>
+                      )}
+                      {awaitingClientConfirm && (
+                        <div className="flex items-center gap-2 text-sm text-amber-300 bg-amber-500/10 rounded-lg px-3 py-2">
+                          <Clock size={14} />
+                          Aguardando o cliente confirmar que o serviço foi realizado corretamente
+                        </div>
                       )}
                       {os.status === 'faturada' && (
                         <div className="flex items-center gap-2 text-sm text-emerald-400 bg-emerald-500/15 rounded-lg px-3 py-2">
@@ -1019,9 +1027,8 @@ export default function CredenciadoServiceOrders() {
             <div className="bg-chart-5/10 rounded-xl p-4 text-sm text-cyan-200">
               <p className="font-semibold">{finalizeModalOS.title}</p>
               <p className="text-xs text-brass-500 mt-1">
-                Ao confirmar, a OS será marcada como <strong>Finalizada</strong> e o
-                <strong> gestor e o cliente serão avisados</strong>. Depois, anexe a nota fiscal para faturar —
-                o prazo de pagamento começa a contar a partir do envio da NF.
+                Ao confirmar, a OS ficará <strong>aguardando confirmação do cliente</strong>.
+                O cliente precisa validar que o serviço foi realizado corretamente antes de você enviar a NF.
               </p>
             </div>
 
@@ -1074,7 +1081,7 @@ export default function CredenciadoServiceOrders() {
       <Modal
         open={!!invoiceModalOS}
         onClose={() => setInvoiceModalOS(null)}
-        title={`Finalizar e enviar NF — ${invoiceModalOS?.os_number ?? ''}`}
+        title={`Enviar NF — ${invoiceModalOS?.os_number ?? ''}`}
         size="xl"
       >
         {invoiceModalOS && (
@@ -1082,8 +1089,8 @@ export default function CredenciadoServiceOrders() {
             <div className="bg-chart-5/10 rounded-xl p-4 text-sm text-cyan-200">
               <p className="font-semibold">{invoiceModalOS.title}</p>
               <p className="text-xs text-brass-500 mt-1">
-                Anexe fotos do serviço e a nota fiscal. Ao confirmar, a OS será finalizada e faturada —
-                o valor entra em <strong>Financeiro → A receber</strong>.
+                O cliente já confirmou a execução. Anexe a nota fiscal e confirme para faturar —
+                o valor entra em <strong>Financeiro → A receber</strong> e o prazo de pagamento passa a contar.
               </p>
               {invoiceModalOS.approved_value > 0 && (
                 <p className="text-sm font-bold text-emerald-400 mt-2">
