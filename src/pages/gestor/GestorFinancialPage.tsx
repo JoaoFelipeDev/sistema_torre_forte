@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  AlertTriangle, CheckCircle, Clock, DollarSign, Download,
+  AlertTriangle, CheckCircle, Clock, DollarSign, Download, RotateCcw,
 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { ClientSummary, Credenciado, ServiceOrder } from '../../types';
 import ExportModal from '../../components/ExportModal';
 import ResponsiveListTable from '../../components/ui/ResponsiveListTable';
 import RegisterOsPaymentModal from '../../components/financial/RegisterOsPaymentModal';
+import { useConfirm } from '../../components/ConfirmDialog';
+import { toast } from '../../lib/toast';
 import type { ExportColumn, ExportSummaryItem } from '../../lib/export';
 import { formatCurrency, formatDate } from '../../lib/utils';
 import { isOsOverdue, osDueDate } from '../../lib/os-workflow';
@@ -37,6 +39,7 @@ export default function GestorFinancialPage() {
   const [statusFilter, setStatusFilter] = useState<PayFilter>('all');
   const [search, setSearch] = useState('');
   const [paymentOs, setPaymentOs] = useState<OsPayable | null>(null);
+  const { confirm } = useConfirm();
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -113,6 +116,19 @@ export default function GestorFinancialPage() {
 
     return { aPagar, vencido, pagoMes, faturadasCount: faturadas.length, pagasMesCount: pagasMes.length };
   }, [orders, period, credMap]);
+
+  async function handleRevertPayment(os: OsPayable) {
+    const ok = await confirm({
+      title: 'Reverter pagamento?',
+      description: `A OS ${os.os_number} voltará para "Faturada" e o valor será removido do total pago ao credenciado.`,
+      confirmLabel: 'Reverter',
+    });
+    if (!ok) return;
+    const { error } = await supabase.rpc('revert_os_payment', { p_os_id: os.id });
+    if (error) { toast.error(error.message); return; }
+    toast.success('Pagamento revertido. OS voltou para faturada.');
+    void load();
+  }
 
   function payLabel(os: OsPayable) {
     if (os.status === 'paga') return { label: 'Paga', className: 'bg-signal-green-600/10 text-signal-green-600' };
@@ -244,11 +260,20 @@ export default function GestorFinancialPage() {
                 <span className="text-steel-500">Líquido</span>
                 <span className="font-medium text-fog-100">{formatCurrency(line.net)}</span>
               </div>
-              <div className="flex justify-between text-xs text-steel-500">
+              <div className="flex justify-between items-center text-xs text-steel-500">
                 <span>Venc.: {formatDate(osDueDate(o, paymentDaysFor(o)))}</span>
                 {o.status === 'faturada' && (
                   <button type="button" className="text-brass-500 font-medium" onClick={() => setPaymentOs(o)}>
                     Registrar pagamento
+                  </button>
+                )}
+                {o.status === 'paga' && (
+                  <button
+                    type="button"
+                    className="flex items-center gap-1 text-steel-400 font-medium"
+                    onClick={() => void handleRevertPayment(o)}
+                  >
+                    <RotateCcw size={12} /> Reverter
                   </button>
                 )}
               </div>
@@ -290,8 +315,20 @@ export default function GestorFinancialPage() {
                               Registrar pagamento
                             </button>
                           )}
-                          {o.status === 'paga' && o.paid_at && (
-                            <span className="text-xs text-steel-500">Pago {formatDate(o.paid_at)}</span>
+                          {o.status === 'paga' && (
+                            <div className="flex items-center justify-end gap-2">
+                              {o.paid_at && (
+                                <span className="text-xs text-steel-500">Pago {formatDate(o.paid_at)}</span>
+                              )}
+                              <button
+                                type="button"
+                                className="btn-icon"
+                                title="Reverter pagamento"
+                                onClick={() => void handleRevertPayment(o)}
+                              >
+                                <RotateCcw size={15} />
+                              </button>
+                            </div>
                           )}
                         </td>
                       </tr>
