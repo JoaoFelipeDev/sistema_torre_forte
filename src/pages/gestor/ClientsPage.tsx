@@ -10,10 +10,61 @@ import { useConfirm } from '../../components/ConfirmDialog';
 import { toast, getDeleteErrorMessage } from '../../lib/toast';
 import CnpjLookupField from '../../components/CnpjLookupField';
 import type { CnpjCompany } from '../../lib/cnpj';
+import { brDateToIso } from '../../lib/cnpj';
 
 const EMPTY_CLIENT: Omit<Client, 'id' | 'created_at'> = {
-  razao_social: '', cnpj: '', email: '', phone: '', address: '', city: '', state: '', contact_name: '', status: 'ativo', notes: '',
+  razao_social: '',
+  cnpj: '',
+  email: '',
+  phone: '',
+  address: '',
+  city: '',
+  state: '',
+  contact_name: '',
+  status: 'ativo',
+  notes: '',
+  nome_fantasia: '',
+  porte: '',
+  natureza_juridica: '',
+  cnae_principal: '',
+  cnaes_secundarios: '',
+  cep: '',
+  opening_date: '',
+  situacao_cadastral: '',
+  situacao_cadastral_data: '',
+  situacao_cadastral_motivo: '',
+  situacao_especial: '',
+  situacao_especial_data: '',
+  ente_federativo_responsavel: '',
 };
+
+function clientToForm(c: Client): Omit<Client, 'id' | 'created_at'> {
+  return {
+    razao_social: c.razao_social,
+    cnpj: c.cnpj ?? '',
+    email: c.email ?? '',
+    phone: c.phone ?? '',
+    address: c.address ?? '',
+    city: c.city ?? '',
+    state: c.state ?? '',
+    contact_name: c.contact_name ?? '',
+    status: c.status,
+    notes: c.notes ?? '',
+    nome_fantasia: c.nome_fantasia ?? '',
+    porte: c.porte ?? '',
+    natureza_juridica: c.natureza_juridica ?? '',
+    cnae_principal: c.cnae_principal ?? '',
+    cnaes_secundarios: c.cnaes_secundarios ?? '',
+    cep: c.cep ?? '',
+    opening_date: c.opening_date ?? '',
+    situacao_cadastral: c.situacao_cadastral ?? '',
+    situacao_cadastral_data: c.situacao_cadastral_data ?? '',
+    situacao_cadastral_motivo: c.situacao_cadastral_motivo ?? '',
+    situacao_especial: c.situacao_especial ?? '',
+    situacao_especial_data: c.situacao_especial_data ?? '',
+    ente_federativo_responsavel: c.ente_federativo_responsavel ?? '',
+  };
+}
 
 export default function ClientsPage() {
   const { confirm } = useConfirm();
@@ -37,7 +88,7 @@ export default function ClientsPage() {
   }
 
   function openCreate() { setEditing(null); setForm({ ...EMPTY_CLIENT }); setError(''); setModalOpen(true); }
-  function openEdit(c: Client) { setEditing(c); setForm({ razao_social: c.razao_social, cnpj: c.cnpj ?? '', email: c.email ?? '', phone: c.phone ?? '', address: c.address ?? '', city: c.city ?? '', state: c.state ?? '', contact_name: c.contact_name ?? '', status: c.status, notes: c.notes ?? '' }); setError(''); setModalOpen(true); }
+  function openEdit(c: Client) { setEditing(c); setForm(clientToForm(c)); setError(''); setModalOpen(true); }
 
   async function handleSave() {
     if (!form.razao_social.trim()) { setError('Razão social é obrigatória.'); return; }
@@ -52,18 +103,7 @@ export default function ClientsPage() {
       const { data, error: e } = await supabase.from('clients').insert(form).select('*').single();
       if (e) { setError('Erro ao criar cliente.'); setSaving(false); return; }
       setEditing(data as Client);
-      setForm({
-        razao_social: data.razao_social,
-        cnpj: data.cnpj ?? '',
-        email: data.email ?? '',
-        phone: data.phone ?? '',
-        address: data.address ?? '',
-        city: data.city ?? '',
-        state: data.state ?? '',
-        contact_name: data.contact_name ?? '',
-        status: data.status,
-        notes: data.notes ?? '',
-      });
+      setForm(clientToForm(data as Client));
       toast.success('Cliente criado. Anexe os documentos de cadastro abaixo.');
       setSaving(false);
       loadClients();
@@ -105,12 +145,25 @@ export default function ClientsPage() {
       ...prev,
       cnpj: company.cnpj,
       razao_social: company.razaoSocial || prev.razao_social,
+      nome_fantasia: company.nomeFantasia || prev.nome_fantasia,
       email: company.email || prev.email,
       phone: company.phone || prev.phone,
       address: company.address || prev.address,
       city: company.city || prev.city,
       state: company.state || prev.state,
+      cep: company.cep || prev.cep,
       contact_name: prev.contact_name || company.contactName,
+      porte: company.porte || prev.porte,
+      natureza_juridica: company.naturezaJuridica || prev.natureza_juridica,
+      cnae_principal: company.cnaePrincipal || prev.cnae_principal,
+      cnaes_secundarios: company.cnaesSecundarios || prev.cnaes_secundarios,
+      opening_date: company.openingDate ? brDateToIso(company.openingDate) || prev.opening_date : prev.opening_date,
+      situacao_cadastral: company.situacaoCadastral || prev.situacao_cadastral,
+      situacao_cadastral_data: company.situacaoCadastralData ? brDateToIso(company.situacaoCadastralData) || prev.situacao_cadastral_data : prev.situacao_cadastral_data,
+      situacao_cadastral_motivo: company.situacaoCadastralMotivo || prev.situacao_cadastral_motivo,
+      situacao_especial: company.situacaoEspecial || prev.situacao_especial,
+      situacao_especial_data: company.situacaoEspecialData ? brDateToIso(company.situacaoEspecialData) || prev.situacao_especial_data : prev.situacao_especial_data,
+      ente_federativo_responsavel: company.enteFederativoResponsavel || prev.ente_federativo_responsavel,
     }));
   }
 
@@ -225,7 +278,7 @@ export default function ClientsPage() {
             </div>
             <div className="col-span-2">
               <CnpjLookupField
-                value={form.cnpj}
+                value={form.cnpj ?? ''}
                 onChange={(cnpj) => setForm((prev) => ({ ...prev, cnpj }))}
                 onFound={applyCnpjCompany}
               />
@@ -261,6 +314,69 @@ export default function ClientsPage() {
               <label className="form-label">Endereço</label>
               <input value={form.address} onChange={f('address')} className="form-input" placeholder="Rua, número, bairro" />
             </div>
+            <div>
+              <label className="form-label">CEP</label>
+              <input value={form.cep ?? ''} onChange={f('cep')} className="form-input" placeholder="00000-000" />
+            </div>
+            <div>
+              <label className="form-label">Nome Fantasia</label>
+              <input value={form.nome_fantasia ?? ''} onChange={f('nome_fantasia')} className="form-input" placeholder="Nome de fantasia" />
+            </div>
+          </div>
+
+          <details className="rounded-lg border border-steel-600/20 bg-navy-800/20">
+            <summary className="px-4 py-3 cursor-pointer text-sm font-semibold text-steel-400 select-none">
+              Dados da Receita Federal (Cartão CNPJ)
+            </summary>
+            <div className="px-4 pb-4 grid grid-cols-2 gap-4 border-t border-steel-600/15 pt-4">
+              <div>
+                <label className="form-label">Porte</label>
+                <input value={form.porte ?? ''} onChange={f('porte')} className="form-input" placeholder="Ex.: DEMAIS" />
+              </div>
+              <div>
+                <label className="form-label">Data de Abertura</label>
+                <input type="date" value={form.opening_date ?? ''} onChange={f('opening_date')} className="form-input" />
+              </div>
+              <div className="col-span-2">
+                <label className="form-label">Natureza Jurídica</label>
+                <input value={form.natureza_juridica ?? ''} onChange={f('natureza_juridica')} className="form-input" placeholder="205-4 - Sociedade Anônima Fechada" />
+              </div>
+              <div className="col-span-2">
+                <label className="form-label">Atividade Econômica Principal (CNAE)</label>
+                <input value={form.cnae_principal ?? ''} onChange={f('cnae_principal')} className="form-input" placeholder="30.11-3/01 - Construção de embarcações..." />
+              </div>
+              <div className="col-span-2">
+                <label className="form-label">Atividades Econômicas Secundárias</label>
+                <textarea value={form.cnaes_secundarios ?? ''} onChange={f('cnaes_secundarios')} className="form-input min-h-[72px] resize-y" placeholder="Uma atividade por linha" />
+              </div>
+              <div>
+                <label className="form-label">Situação Cadastral</label>
+                <input value={form.situacao_cadastral ?? ''} onChange={f('situacao_cadastral')} className="form-input" placeholder="ATIVA" />
+              </div>
+              <div>
+                <label className="form-label">Data da Situação Cadastral</label>
+                <input type="date" value={form.situacao_cadastral_data ?? ''} onChange={f('situacao_cadastral_data')} className="form-input" />
+              </div>
+              <div className="col-span-2">
+                <label className="form-label">Motivo da Situação Cadastral</label>
+                <input value={form.situacao_cadastral_motivo ?? ''} onChange={f('situacao_cadastral_motivo')} className="form-input" />
+              </div>
+              <div>
+                <label className="form-label">Situação Especial</label>
+                <input value={form.situacao_especial ?? ''} onChange={f('situacao_especial')} className="form-input" placeholder="Ex.: RECUPERACAO JUDICIAL" />
+              </div>
+              <div>
+                <label className="form-label">Data da Situação Especial</label>
+                <input type="date" value={form.situacao_especial_data ?? ''} onChange={f('situacao_especial_data')} className="form-input" />
+              </div>
+              <div className="col-span-2">
+                <label className="form-label">Ente Federativo Responsável (EFR)</label>
+                <input value={form.ente_federativo_responsavel ?? ''} onChange={f('ente_federativo_responsavel')} className="form-input" />
+              </div>
+            </div>
+          </details>
+
+          <div className="grid grid-cols-2 gap-4">
             <div className="col-span-2">
               <label className="form-label">Observações</label>
               <textarea value={form.notes} onChange={f('notes')} className="form-input min-h-[80px] resize-none" placeholder="Informações adicionais..." />

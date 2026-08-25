@@ -12,7 +12,7 @@ import IntegerInput from '../../components/ui/IntegerInput';
 import PercentInput from '../../components/ui/PercentInput';
 import ExportModal from '../../components/ExportModal';
 import type { ExportColumn, ExportSummaryItem } from '../../lib/export';
-import { CONTRACT_STATUS_LABELS, formatCurrency, formatDate } from '../../lib/utils';
+import { CONTRACT_STATUS_LABELS, addMonthsToDateInput, CONTRACT_DURATION_OPTIONS, formatCurrency, formatDate } from '../../lib/utils';
 import { useConfirm } from '../../components/ConfirmDialog';
 import { toast, getContractDeleteErrorMessage } from '../../lib/toast';
 import { consumeOpenContractId, OPEN_TARGET_EVENT } from '../../contexts/NavigationContext';
@@ -43,6 +43,7 @@ export default function ContractsPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [exportOpen, setExportOpen] = useState(false);
+  const [durationMonths, setDurationMonths] = useState(0);
   const [form, setForm] = useState({
     contract_number: '',
     client_id: '',
@@ -102,6 +103,7 @@ export default function ContractsPage() {
       contract_objective: 'servico', objective_description: '',
     });
     setError('');
+    setDurationMonths(0);
     setModalOpen(true);
   }
 
@@ -128,6 +130,7 @@ export default function ContractsPage() {
       contract_objective: (c.contract_objective ?? 'servico') as ContractObjective,
       objective_description: c.objective_description ?? '',
     });
+    setDurationMonths(0);
     setError('');
     setModalOpen(true);
   }
@@ -501,11 +504,49 @@ export default function ContractsPage() {
             </div>
             <div>
               <label className="form-label">Data de Início *</label>
-              <input type="date" value={form.start_date} onChange={f('start_date')} className="form-input" />
+              <input
+                type="date"
+                value={form.start_date}
+                onChange={(e) => {
+                  const start = e.target.value;
+                  setForm((prev) => ({
+                    ...prev,
+                    start_date: start,
+                    end_date: durationMonths > 0 ? addMonthsToDateInput(start, durationMonths) : prev.end_date,
+                  }));
+                }}
+                className="form-input"
+              />
+            </div>
+            <div>
+              <label className="form-label">Duração</label>
+              <select
+                value={durationMonths}
+                onChange={(e) => {
+                  const months = Number(e.target.value);
+                  setDurationMonths(months);
+                  if (months > 0 && form.start_date) {
+                    setForm((prev) => ({ ...prev, end_date: addMonthsToDateInput(form.start_date, months) }));
+                  }
+                }}
+                className="form-select"
+              >
+                {CONTRACT_DURATION_OPTIONS.map((o) => (
+                  <option key={o.value} value={o.value}>{o.label}</option>
+                ))}
+              </select>
             </div>
             <div>
               <label className="form-label">Data de Término *</label>
-              <input type="date" value={form.end_date} onChange={f('end_date')} className="form-input" />
+              <input
+                type="date"
+                value={form.end_date}
+                onChange={(e) => {
+                  setDurationMonths(0);
+                  setForm((prev) => ({ ...prev, end_date: e.target.value }));
+                }}
+                className="form-input"
+              />
             </div>
             <div>
               <label className="form-label">Valor Total (R$) *</label>

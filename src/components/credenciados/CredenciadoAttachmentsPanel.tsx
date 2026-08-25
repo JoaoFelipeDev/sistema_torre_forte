@@ -10,6 +10,7 @@ import { CredenciadoAttachment, CredenciadoDocCategory } from '../../types';
 import { toast } from '../../lib/toast';
 import { formatDatetime } from '../../lib/utils';
 import type { CnpjCompany } from '../../lib/cnpj';
+import { emptyCnpjCompany } from '../../lib/cnpj';
 
 const CATEGORY_LABELS: Record<CredenciadoDocCategory, string> = {
   contrato_social: 'Contrato social',
@@ -119,7 +120,7 @@ export default function CredenciadoAttachmentsPanel({
         try {
           const { parseCnpjCardPdf } = await import('../../lib/cnpj-pdf');
           const { company } = await parseCnpjCardPdf(file);
-          onCnpjCardParsed({
+          onCnpjCardParsed(emptyCnpjCompany({
             cnpj: company.cnpj,
             razaoSocial: company.razaoSocial ?? '',
             nomeFantasia: company.nomeFantasia ?? '',
@@ -128,9 +129,19 @@ export default function CredenciadoAttachmentsPanel({
             address: company.address ?? '',
             city: company.city ?? '',
             state: company.state ?? '',
-            contactName: '',
             situacaoCadastral: company.situacaoCadastral ?? '',
-          });
+            porte: company.porte ?? '',
+            naturezaJuridica: company.naturezaJuridica ?? '',
+            cnaePrincipal: company.cnaePrincipal ?? '',
+            cnaesSecundarios: company.cnaesSecundarios ?? '',
+            cep: company.cep ?? '',
+            openingDate: company.openingDate ?? '',
+            situacaoCadastralData: company.situacaoCadastralData ?? '',
+            situacaoCadastralMotivo: company.situacaoCadastralMotivo ?? '',
+            situacaoEspecial: company.situacaoEspecial ?? '',
+            situacaoEspecialData: company.situacaoEspecialData ?? '',
+            enteFederativoResponsavel: company.enteFederativoResponsavel ?? '',
+          }));
         } catch {
           toast.error(`${file.name}: não consegui ler os dados do cartão CNPJ (arquivo anexado mesmo assim).`);
         }

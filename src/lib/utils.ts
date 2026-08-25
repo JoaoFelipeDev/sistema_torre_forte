@@ -39,6 +39,12 @@ export function parseLocaleDecimal(raw: string): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
+/** Inteiro sem separador de milhar — para anos, códigos, etc. */
+export function formatPlainInteger(value: number): string {
+  if (!Number.isFinite(value) || value === 0) return '';
+  return String(Math.trunc(value));
+}
+
 /** Máscara de inteiro pt-BR com separador de milhar (ex.: 50000 → "50.000") */
 export function formatIntegerInput(value: number): string {
   if (!Number.isFinite(value) || value === 0) return '';
@@ -75,6 +81,27 @@ export function clampNumber(value: number, min?: number, max?: number): number {
   if (max != null) v = Math.min(max, v);
   return v;
 }
+
+/** Soma meses a uma data YYYY-MM-DD e retorna YYYY-MM-DD */
+export function addMonthsToDateInput(startDate: string, months: number): string {
+  if (!startDate || !months) return '';
+  const [y, m, d] = startDate.split('-').map(Number);
+  if (!y || !m || !d) return '';
+  const date = new Date(y, m - 1 + months, d);
+  const yy = date.getFullYear();
+  const mm = String(date.getMonth() + 1).padStart(2, '0');
+  const dd = String(date.getDate()).padStart(2, '0');
+  return `${yy}-${mm}-${dd}`;
+}
+
+export const CONTRACT_DURATION_OPTIONS = [
+  { value: 0, label: 'Personalizado' },
+  { value: 12, label: '12 meses' },
+  { value: 24, label: '24 meses' },
+  { value: 36, label: '36 meses' },
+  { value: 48, label: '48 meses' },
+  { value: 60, label: '60 meses' },
+] as const;
 
 export function formatDate(dateStr: string | null | undefined): string {
   if (!dateStr) return '-';

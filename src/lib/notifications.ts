@@ -240,6 +240,31 @@ const URGENT_STILL_RELEVANT: Record<string, string[]> = {
   os_aguardando_confirmacao: ['aguardando_confirmacao_cliente'],
 };
 
+/** Marca como lidas notificações de lembrete de um compromisso da agenda. */
+export async function resolveNotificationsForAppointment(appointmentId: string): Promise<void> {
+  const { data } = await supabase
+    .from('notifications')
+    .select('id, type, metadata')
+    .is('read_at', null)
+    .eq('type', 'compromisso_lembrete');
+
+  const ids = (data ?? [])
+    .filter((n) => {
+      const meta = n.metadata as Record<string, unknown> | null;
+      return meta?.appointment_id === appointmentId;
+    })
+    .map((n) => n.id as string);
+
+  if (ids.length === 0) return;
+
+  await supabase
+    .from('notifications')
+    .update({ read_at: new Date().toISOString() })
+    .in('id', ids);
+
+  dispatchNotificationsUpdated();
+}
+
 /** Marca como lidas notificações de um chamado (ex.: após direcionar cotação). */
 export async function resolveNotificationsForServiceOrder(
   serviceOrderId: string,
@@ -398,12 +423,64 @@ export async function resolveStaleContractAlertNotifications(
   });
 }
 
-/** Sincroniza pendências urgentes com o estado atual de OS e contratos. */
+/**
+ * Marca como lidos lembretes de compromisso obsoletos:
+ * - compromisso excluído, concluído ou com data/hora já passada.
+ */
+export async function resolveStaleAppointmentReminderNotifications(
+  notifications: AppNotification[],
+): Promise<AppNotification[]> {
+  const tracked = notifications.filter(
+    (n) => n.type === 'compromisso_lembrete' && typeof n.metadata?.appointment_id === 'string',
+  );
+  if (tracked.length === 0) return notifications;
+
+  const apptIds = [...new Set(tracked.map((n) => String(n.metadata!.appointment_id)))];
+  const { data: appts } = await supabase
+    .from('appointments')
+    .select('id, starts_at, completed_at')
+    .in('id', apptIds);
+
+  const now = new Date();
+  const apptById = new Map(
+    (appts ?? []).map((a) => [
+      a.id as string,
+      {
+        startsAt: a.starts_at as string,
+        completedAt: a.completed_at as string | null,
+      },
+    ]),
+  );
+
+  const stillRelevant = (n: AppNotification) => {
+    const row = apptById.get(String(n.metadata!.appointment_id));
+    if (!row) return false;
+    if (row.completedAt) return false;
+    return new Date(row.startsAt) > now;
+  };
+
+  const staleIds = tracked.filter((n) => !n.read_at && !stillRelevant(n)).map((n) => n.id);
+
+  if (staleIds.length === 0) return notifications;
+
+  await supabase
+    .from('notifications')
+    .update({ read_at: new Date().toISOString() })
+    .in('id', staleIds);
+
+  dispatchNotificationsUpdated();
+  const staleSet = new Set(staleIds);
+  const readAt = new Date().toISOString();
+  return notifications.map((n) => (staleSet.has(n.id) ? { ...n, read_at: readAt } : n));
+}
+
+/** Sincroniza pendências urgentes com o estado atual de OS, contratos e compromissos. */
 export async function resolveStaleUrgentNotifications(
   notifications: AppNotification[],
 ): Promise<AppNotification[]> {
   let result = await resolveStaleOsAbertaNotifications(notifications);
   result = await resolveStaleContractAlertNotifications(result);
+  result = await resolveStaleAppointmentReminderNotifications(result);
   return result;
 }
 

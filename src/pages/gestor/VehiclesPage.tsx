@@ -332,6 +332,7 @@ export default function VehiclesPage() {
                 placeholder="2022"
                 min={1900}
                 max={2100}
+                noGrouping
               />
             </div>
             <div>

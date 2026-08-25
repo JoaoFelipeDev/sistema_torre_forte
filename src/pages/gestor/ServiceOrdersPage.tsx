@@ -315,9 +315,26 @@ export default function ServiceOrdersPage() {
 
     setSelectedOS(detail);
     setForwardCredenciadoIds(os.credenciado_id ? [os.credenciado_id] : []);
-    setReleaseDeadline('');
     setReleaseNotes('');
     setReleaseError('');
+
+    let deadline = '';
+    if (detail.status === 'aguardando_liberacao' && detail.approved_budget_id) {
+      const { data: budget } = await supabase
+        .from('budgets')
+        .select('delivery_days')
+        .eq('id', detail.approved_budget_id)
+        .maybeSingle();
+      const days = budget?.delivery_days;
+      if (days && days > 0) {
+        const due = new Date();
+        due.setDate(due.getDate() + days);
+        due.setHours(17, 0, 0, 0);
+        deadline = due.toISOString().slice(0, 16);
+      }
+    }
+    setReleaseDeadline(deadline);
+
     const { data: client } = await supabase
       .from('clients')
       .select('city, state, latitude, longitude')
@@ -1349,10 +1366,18 @@ export default function ServiceOrdersPage() {
 
             {isGestor && (
               <>
-                <div className="border-t border-steel-600/20 pt-4">
+                {(() => {
+                  const canForwardQuotes = ['aberta', 'em_analise', 'aguardando_orcamento'].includes(selectedOS.status);
+                  return (
+                <div className={`border-t border-steel-600/20 pt-4 ${!canForwardQuotes ? 'opacity-60' : ''}`}>
                   <p className="text-xs font-semibold text-steel-400 uppercase mb-2 flex items-center gap-1">
                     <MapPin size={14} /> Credenciados próximos ao cliente
                   </p>
+                  {!canForwardQuotes && (
+                    <p className="text-xs text-steel-500 mb-2 bg-navy-800/40 rounded-lg px-3 py-2">
+                      Proposta já escolhida — a seleção de credenciados não está mais disponível nesta etapa.
+                    </p>
+                  )}
                   {clientLocation?.city && (
                     <p className="text-xs text-steel-400 mb-2">
                       Referência: {clientLocation.city}{clientLocation.state ? `/${clientLocation.state}` : ''}
@@ -1361,12 +1386,13 @@ export default function ServiceOrdersPage() {
                   )}
                   <div className="max-h-48 overflow-y-auto border border-steel-600/25 rounded-lg p-3 space-y-2 mb-3">
                     {sortedCredenciados.map((c) => (
-                      <label key={c.id} className="flex items-center gap-2 text-sm cursor-pointer">
+                      <label key={c.id} className={`flex items-center gap-2 text-sm ${canForwardQuotes ? 'cursor-pointer' : 'cursor-not-allowed'}`}>
                         <input
                           type="checkbox"
                           checked={forwardCredenciadoIds.includes(c.id)}
                           onChange={() => toggleForwardCredenciado(c.id)}
-                          className="rounded border-steel-600/30"
+                          disabled={!canForwardQuotes}
+                          className="rounded border-steel-600/30 disabled:opacity-50"
                         />
                         <span className="flex-1">{c.razao_social}</span>
                         {(c.city || c.distanceKm != null) && (
@@ -1382,9 +1408,9 @@ export default function ServiceOrdersPage() {
                     type="button"
                     onClick={forwardToCredenciado}
                     disabled={
+                      !canForwardQuotes ||
                       forwardCredenciadoIds.length === 0 ||
-                      forwarding ||
-                      !['aberta', 'em_analise', 'aguardando_orcamento'].includes(selectedOS.status)
+                      forwarding
                     }
                     className="btn-primary whitespace-nowrap justify-center w-full sm:w-auto"
                   >
@@ -1395,14 +1421,18 @@ export default function ServiceOrdersPage() {
                     Fluxo 1: selecione credenciados próximos que possam atender. Eles enviam propostas; o cliente escolhe.
                   </p>
                 </div>
+                  );
+                })()}
 
                 {selectedOS.status === 'aguardando_liberacao' && (
-                  <div className="border-t border-steel-600/20 pt-4 space-y-3 bg-amber-500/10 rounded-xl p-4">
-                    <p className="text-xs font-semibold text-amber-800 uppercase">Fluxo 3 — Liberar execução</p>
-                    <p className="text-sm text-amber-800">
+                  <div className="border border-amber-300 bg-amber-50 rounded-xl p-4 space-y-3">
+                    <p className="text-xs font-semibold text-amber-900 uppercase">Fluxo 3 — Liberar execução</p>
+                    <p className="text-sm text-amber-900">
                       O cliente escolheu a proposta de <strong>{selectedOS.credenciados?.razao_social ?? 'credenciado'}</strong>
                       {selectedOS.approved_value > 0 && <> ({formatCurrency(selectedOS.approved_value)})</>}.
-                      Notifique o credenciado e defina o prazo.
+                      {releaseDeadline
+                        ? ' O prazo abaixo foi sugerido com base no prazo de entrega informado na cotação — ajuste se necessário.'
+                        : ' Notifique o credenciado e defina o prazo.'}
                     </p>
                     <div>
                       <label className="form-label">Prazo para execução *</label>

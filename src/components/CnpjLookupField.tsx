@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { FileUp, Loader2, Search } from 'lucide-react';
-import { formatCnpj, lookupCnpj, onlyDigits, type CnpjCompany } from '../lib/cnpj';
+import { formatCnpj, lookupCnpj, onlyDigits, emptyCnpjCompany, type CnpjCompany } from '../lib/cnpj';
 import { toast } from '../lib/toast';
 
 interface CnpjLookupFieldProps {
@@ -9,18 +9,7 @@ interface CnpjLookupFieldProps {
   onFound: (company: CnpjCompany) => void;
 }
 
-const EMPTY_COMPANY: CnpjCompany = {
-  cnpj: '',
-  razaoSocial: '',
-  nomeFantasia: '',
-  email: '',
-  phone: '',
-  address: '',
-  city: '',
-  state: '',
-  contactName: '',
-  situacaoCadastral: '',
-};
+const EMPTY_COMPANY = emptyCnpjCompany();
 
 export default function CnpjLookupField({ value, onChange, onFound }: CnpjLookupFieldProps) {
   const [loading, setLoading] = useState(false);

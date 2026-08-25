@@ -577,7 +577,7 @@ export default function CredenciadoServiceOrders() {
                   <div className="flex items-center gap-4 min-w-0">
                     <div className="min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-mono text-sm font-bold text-cyan-300">{os.os_number}</span>
+                        <span className="font-mono text-sm font-bold text-brass-500">{os.os_number}</span>
                         <span className={`badge ${OS_STATUS_COLORS[os.status]}`}>{OS_STATUS_LABELS[os.status]}</span>
                         {os.priority === 'alta' && (
                           <span className="badge bg-signal-red-600/10 text-red-600">Alta Prioridade</span>
@@ -758,10 +758,44 @@ export default function CredenciadoServiceOrders() {
             </div>
           )}
 
-          <div className="bg-chart-5/10 rounded-xl p-4 text-sm text-cyan-200">
-            <p className="font-semibold">{budgetModalOS?.title}</p>
-            <p className="text-xs text-brass-500 mt-0.5">{budgetModalOS?.description}</p>
-            <p className="text-xs text-brass-500 mt-2">O cliente comparará sua proposta com as demais e escolherá a melhor.</p>
+          <div className="rounded-xl border border-accent-gray/80 bg-navy-800/30 p-4 space-y-3 text-sm">
+            <div>
+              <p className="font-semibold text-ink">{budgetModalOS?.title}</p>
+              {budgetModalOS?.description && (
+                <p className="text-xs text-ink-muted mt-1">{budgetModalOS.description}</p>
+              )}
+            </div>
+            <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2 text-xs">
+              <div>
+                <dt className="text-steel-500 uppercase tracking-wide text-[10px] font-semibold">Cliente</dt>
+                <dd className="text-ink mt-0.5">{budgetModalOS?.clients?.razao_social ?? '—'}</dd>
+              </div>
+              <div>
+                <dt className="text-steel-500 uppercase tracking-wide text-[10px] font-semibold">Ativo</dt>
+                <dd className="text-ink mt-0.5">
+                  {budgetModalOS?.asset_type === 'veiculo'
+                    ? `${budgetModalOS.vehicles?.plate ?? '—'} — ${budgetModalOS.vehicles?.brand ?? ''} ${budgetModalOS.vehicles?.model ?? ''}`.trim()
+                    : budgetModalOS?.vessels?.name ?? '—'}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-steel-500 uppercase tracking-wide text-[10px] font-semibold">Tipo</dt>
+                <dd className="text-ink mt-0.5 capitalize">{budgetModalOS?.maintenance_type ?? '—'}</dd>
+              </div>
+              <div>
+                <dt className="text-steel-500 uppercase tracking-wide text-[10px] font-semibold">Prioridade</dt>
+                <dd className="text-ink mt-0.5 capitalize">{budgetModalOS?.priority ?? 'normal'}</dd>
+              </div>
+              {budgetModalOS?.diagnosis && (
+                <div className="sm:col-span-2">
+                  <dt className="text-steel-500 uppercase tracking-wide text-[10px] font-semibold">Problema / Diagnóstico</dt>
+                  <dd className="text-ink mt-0.5">{budgetModalOS.diagnosis}</dd>
+                </div>
+              )}
+            </dl>
+            <p className="text-xs text-steel-500 pt-1 border-t border-steel-600/15">
+              O cliente comparará sua proposta com as demais e escolherá a melhor.
+            </p>
           </div>
 
           <div className="max-w-xs">
@@ -963,7 +997,7 @@ export default function CredenciadoServiceOrders() {
             <p className="text-[11px] text-steel-500">Aplicado automaticamente pelo contrato. A oficina não altera este percentual.</p>
             <div className="flex justify-between font-bold text-base pt-2 border-t border-steel-600/25">
               <span>O cliente paga</span>
-              <span className="text-emerald-400">{formatCurrency(netTotal)}</span>
+              <span className="text-emerald-700">{formatCurrency(netTotal)}</span>
             </div>
             <div className="flex justify-between text-sm">
               <span className="text-steel-400">Taxa Torre ({torreFeePercent.toLocaleString('pt-BR')}%)</span>
@@ -971,7 +1005,7 @@ export default function CredenciadoServiceOrders() {
             </div>
             <div className="flex justify-between font-bold text-base">
               <span>Você recebe</span>
-              <span className="text-cyan-300">{formatCurrency(osLineFinance(netTotal, torreFeePercent).net)}</span>
+              <span className="text-cyan-800">{formatCurrency(osLineFinance(netTotal, torreFeePercent).net)}</span>
             </div>
           </div>
 

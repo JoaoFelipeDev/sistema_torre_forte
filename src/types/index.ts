@@ -64,6 +64,20 @@ export interface Client {
   notes?: string;
   latitude?: number | null;
   longitude?: number | null;
+  /** Dados da Receita Federal (Cartão CNPJ) — todos opcionais */
+  nome_fantasia?: string | null;
+  porte?: string | null;
+  natureza_juridica?: string | null;
+  cnae_principal?: string | null;
+  cnaes_secundarios?: string | null;
+  cep?: string | null;
+  opening_date?: string | null;
+  situacao_cadastral?: string | null;
+  situacao_cadastral_data?: string | null;
+  situacao_cadastral_motivo?: string | null;
+  situacao_especial?: string | null;
+  situacao_especial_data?: string | null;
+  ente_federativo_responsavel?: string | null;
   created_at: string;
 }
 
@@ -627,6 +641,7 @@ export interface Appointment {
   service_order_id?: string | null;
   remind_minutes_before: number;
   reminded_at?: string | null;
+  completed_at?: string | null;
   created_at: string;
   updated_at?: string;
   clients?: { razao_social: string };

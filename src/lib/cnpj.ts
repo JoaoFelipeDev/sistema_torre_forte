@@ -9,6 +9,44 @@ export interface CnpjCompany {
   state: string;
   contactName: string;
   situacaoCadastral: string;
+  porte: string;
+  naturezaJuridica: string;
+  cnaePrincipal: string;
+  cnaesSecundarios: string;
+  cep: string;
+  openingDate: string;
+  situacaoCadastralData: string;
+  situacaoCadastralMotivo: string;
+  situacaoEspecial: string;
+  situacaoEspecialData: string;
+  enteFederativoResponsavel: string;
+}
+
+export function emptyCnpjCompany(overrides: Partial<CnpjCompany> = {}): CnpjCompany {
+  return {
+    cnpj: '',
+    razaoSocial: '',
+    nomeFantasia: '',
+    email: '',
+    phone: '',
+    address: '',
+    city: '',
+    state: '',
+    contactName: '',
+    situacaoCadastral: '',
+    porte: '',
+    naturezaJuridica: '',
+    cnaePrincipal: '',
+    cnaesSecundarios: '',
+    cep: '',
+    openingDate: '',
+    situacaoCadastralData: '',
+    situacaoCadastralMotivo: '',
+    situacaoEspecial: '',
+    situacaoEspecialData: '',
+    enteFederativoResponsavel: '',
+    ...overrides,
+  };
 }
 
 export function onlyDigits(value: string): string {
@@ -47,6 +85,33 @@ function formatPhone(raw?: string | null): string {
   return (raw ?? '').trim();
 }
 
+function formatCep(raw?: string | null): string {
+  const d = onlyDigits(raw ?? '');
+  if (d.length !== 8) return (raw ?? '').trim();
+  return `${d.slice(0, 5)}-${d.slice(5)}`;
+}
+
+function formatCnae(code?: number | string | null, desc?: string | null): string {
+  const c = code != null ? String(code).padStart(7, '0') : '';
+  const d = (desc ?? '').trim();
+  if (c && d) return `${c.slice(0, 2)}.${c.slice(2, 4)}-${c.slice(4, 5)}/${c.slice(5)} - ${d}`;
+  return d || c;
+}
+
+function formatNatureza(code?: number | string | null, desc?: string | null): string {
+  const c = code != null ? String(code).padStart(3, '0') : '';
+  const d = (desc ?? '').trim();
+  if (c && d) return `${c} - ${d}`;
+  return d || c;
+}
+
+function formatDateBr(raw?: string | null): string {
+  if (!raw) return '';
+  const m = raw.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (m) return `${m[3]}/${m[2]}/${m[1]}`;
+  return raw.trim();
+}
+
 function joinAddress(parts: {
   tipo?: string | null;
   logradouro?: string | null;
@@ -65,6 +130,11 @@ function joinAddress(parts: {
   ].filter(Boolean).join(' — ');
 }
 
+interface CnaeSecundario {
+  codigo?: number;
+  descricao?: string;
+}
+
 interface BrasilApiCnpj {
   cnpj?: string;
   razao_social?: string;
@@ -78,7 +148,21 @@ interface BrasilApiCnpj {
   bairro?: string | null;
   municipio?: string | null;
   uf?: string | null;
+  cep?: string | null;
   descricao_situacao_cadastral?: string | null;
+  data_situacao_cadastral?: string | null;
+  motivo_situacao_cadastral?: string | null;
+  descricao_situacao_especial?: string | null;
+  data_situacao_especial?: string | null;
+  data_inicio_atividade?: string | null;
+  codigo_natureza_juridica?: number | null;
+  natureza_juridica?: string | null;
+  cnae_fiscal?: number | null;
+  cnae_fiscal_descricao?: string | null;
+  cnaes_secundarios?: CnaeSecundario[];
+  porte?: string | null;
+  descricao_porte?: string | null;
+  ente_federativo_responsavel?: string | null;
   qsa?: { nome_socio?: string }[];
 }
 
@@ -98,15 +182,36 @@ interface MinhaReceitaCnpj {
   bairro?: string | null;
   municipio?: string | null;
   uf?: string | null;
+  cep?: string | null;
   descricao_situacao_cadastral?: string | null;
   situacao?: string | null;
+  data_situacao_cadastral?: string | null;
+  motivo_situacao_cadastral?: string | null;
+  situacao_especial?: string | null;
+  descricao_situacao_especial?: string | null;
+  data_situacao_especial?: string | null;
+  data_inicio_atividade?: string | null;
+  codigo_natureza_juridica?: number | null;
+  natureza_juridica?: string | null;
+  cnae_fiscal?: number | null;
+  cnae_fiscal_descricao?: string | null;
+  cnaes_secundarios?: CnaeSecundario[];
+  porte?: string | null;
+  descricao_porte?: string | null;
+  ente_federativo_responsavel?: string | null;
   qsa?: { nome_socio?: string; nome?: string }[];
 }
 
 function mapCompany(raw: MinhaReceitaCnpj, fallbackCnpj: string): CnpjCompany {
   const razao = (raw.razao_social || raw.nome || '').trim();
   const qsaName = raw.qsa?.[0]?.nome_socio || raw.qsa?.[0]?.nome || '';
-  return {
+  const porte = (raw.descricao_porte || raw.porte || '').trim();
+  const cnaesSec = (raw.cnaes_secundarios ?? [])
+    .map((c) => formatCnae(c.codigo, c.descricao))
+    .filter(Boolean)
+    .join('\n');
+
+  return emptyCnpjCompany({
     cnpj: formatCnpj(raw.cnpj || fallbackCnpj),
     razaoSocial: razao,
     nomeFantasia: (raw.nome_fantasia || raw.fantasia || '').trim(),
@@ -123,7 +228,18 @@ function mapCompany(raw: MinhaReceitaCnpj, fallbackCnpj: string): CnpjCompany {
     state: (raw.uf ?? '').trim().toUpperCase().slice(0, 2),
     contactName: qsaName.trim(),
     situacaoCadastral: (raw.descricao_situacao_cadastral || raw.situacao || '').trim(),
-  };
+    porte,
+    naturezaJuridica: formatNatureza(raw.codigo_natureza_juridica, raw.natureza_juridica),
+    cnaePrincipal: formatCnae(raw.cnae_fiscal, raw.cnae_fiscal_descricao),
+    cnaesSecundarios: cnaesSec,
+    cep: formatCep(raw.cep),
+    openingDate: formatDateBr(raw.data_inicio_atividade),
+    situacaoCadastralData: formatDateBr(raw.data_situacao_cadastral),
+    situacaoCadastralMotivo: (raw.motivo_situacao_cadastral ?? '').trim(),
+    situacaoEspecial: (raw.situacao_especial ?? raw.descricao_situacao_especial ?? '').trim(),
+    situacaoEspecialData: formatDateBr(raw.data_situacao_especial),
+    enteFederativoResponsavel: (raw.ente_federativo_responsavel ?? '').trim(),
+  });
 }
 
 async function fetchJson(url: string): Promise<unknown> {
@@ -166,4 +282,19 @@ export async function lookupCnpj(value: string): Promise<CnpjCompany> {
   }
 
   throw lastError ?? new Error('Não foi possível consultar o CNPJ agora. Preencha os dados manualmente.');
+}
+
+/** Converte data DD/MM/YYYY para YYYY-MM-DD (input date) */
+export function brDateToIso(br: string): string {
+  const m = br.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  if (!m) return '';
+  return `${m[3]}-${m[2]}-${m[1]}`;
+}
+
+/** Converte YYYY-MM-DD para DD/MM/YYYY */
+export function isoDateToBr(iso: string | null | undefined): string {
+  if (!iso) return '';
+  const m = iso.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (m) return `${m[3]}/${m[2]}/${m[1]}`;
+  return iso;
 }

@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Calendar, ChevronLeft, ChevronRight, Clock, Edit2, Loader2, MapPin, Plus, Trash2 } from 'lucide-react';
+import { Calendar, CheckCircle, ChevronLeft, ChevronRight, Clock, Edit2, Loader2, MapPin, Plus, Trash2 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { Appointment, Client } from '../../types';
 import Modal from '../../components/Modal';
 import { useConfirm } from '../../components/ConfirmDialog';
 import { toast } from '../../lib/toast';
 import { formatDate, formatDatetime } from '../../lib/utils';
+import { resolveNotificationsForAppointment } from '../../lib/notifications';
 
 const WEEKDAYS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 const MONTH_NAMES = [
@@ -197,7 +198,21 @@ export default function AgendaPage() {
     if (!ok) return;
     const { error } = await supabase.from('appointments').delete().eq('id', id);
     if (error) { toast.error('Erro ao excluir.'); return; }
+    await resolveNotificationsForAppointment(id);
     toast.success('Compromisso excluído.');
+    load();
+  }
+
+  async function handleComplete(appt: Appointment) {
+    if (appt.completed_at) return;
+    const now = new Date().toISOString();
+    const { error } = await supabase
+      .from('appointments')
+      .update({ completed_at: now, updated_at: now })
+      .eq('id', appt.id);
+    if (error) { toast.error('Erro ao concluir compromisso.'); return; }
+    await resolveNotificationsForAppointment(appt.id);
+    toast.success('Compromisso concluído.');
     load();
   }
 
@@ -256,7 +271,14 @@ export default function AgendaPage() {
                       {dayAppts.length > 0 && (
                         <div className="mt-1 space-y-0.5">
                           {dayAppts.slice(0, 2).map((a) => (
-                            <div key={a.id} className="text-[10px] truncate px-1 py-0.5 rounded bg-cyan-500/15 text-cyan-700">
+                            <div
+                              key={a.id}
+                              className={`text-[10px] truncate px-1 py-0.5 rounded ${
+                                a.completed_at
+                                  ? 'bg-steel-600/15 text-steel-500 line-through'
+                                  : 'bg-cyan-500/15 text-cyan-700'
+                              }`}
+                            >
                               {a.title}
                             </div>
                           ))}
@@ -285,15 +307,29 @@ export default function AgendaPage() {
             <p className="text-steel-500 text-sm">Nenhum compromisso neste dia.</p>
           ) : (
             <div className="space-y-3">
-              {selectedDayAppts.map((a) => (
-                <div key={a.id} className="p-3 rounded-lg bg-navy-800/40 border border-steel-600/20">
+              {selectedDayAppts.map((a) => {
+                const done = !!a.completed_at;
+                return (
+                <div
+                  key={a.id}
+                  className={`p-3 rounded-lg border ${
+                    done
+                      ? 'bg-navy-800/20 border-steel-600/10 opacity-70'
+                      : 'bg-navy-800/40 border-steel-600/20'
+                  }`}
+                >
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <p className="font-medium text-fog-100">{a.title}</p>
+                      <p className={`font-medium ${done ? 'text-steel-500 line-through' : 'text-fog-100'}`}>{a.title}</p>
                       <p className="text-xs text-steel-400 flex items-center gap-1 mt-1">
                         <Clock size={12} />
                         {a.all_day ? 'Dia inteiro' : formatDatetime(a.starts_at)}
                       </p>
+                      {done && (
+                        <p className="text-xs text-emerald-600 mt-1 flex items-center gap-1">
+                          <CheckCircle size={12} /> Concluído em {formatDatetime(a.completed_at)}
+                        </p>
+                      )}
                       {a.location && (
                         <p className="text-xs text-steel-500 flex items-center gap-1 mt-0.5">
                           <MapPin size={12} /> {a.location}
@@ -303,13 +339,23 @@ export default function AgendaPage() {
                         <p className="text-xs text-steel-500 mt-0.5">{a.clients.razao_social}</p>
                       )}
                     </div>
-                    <div className="flex gap-1">
+                    <div className="flex gap-1 flex-shrink-0">
+                      {!done && (
+                        <button
+                          type="button"
+                          onClick={() => void handleComplete(a)}
+                          className="btn-icon text-emerald-600"
+                          title="Concluir compromisso"
+                        >
+                          <CheckCircle size={14} />
+                        </button>
+                      )}
                       <button onClick={() => openEdit(a)} className="btn-icon"><Edit2 size={14} /></button>
                       <button onClick={() => handleDelete(a.id)} className="btn-icon text-red-400"><Trash2 size={14} /></button>
                     </div>
                   </div>
                 </div>
-              ))}
+              );})}
             </div>
           )}
         </div>

@@ -237,6 +237,7 @@ export default function CommitmentNoteForm({ contract, note, onSaved, onCancel }
               onChange={(v) => setForm((prev) => ({ ...prev, year: String(v) }))}
               min={2000}
               max={2100}
+              noGrouping
             />
           </div>
           <div>

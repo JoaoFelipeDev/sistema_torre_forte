@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Loader2, Save } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { Client, ClientSummary, Contract, ContractStatus } from '../../types';
-import { CONTRACT_STATUS_LABELS, formatCurrency, formatDate } from '../../lib/utils';
+import { CONTRACT_STATUS_LABELS, addMonthsToDateInput, CONTRACT_DURATION_OPTIONS, formatCurrency, formatDate } from '../../lib/utils';
 import Modal from '../Modal';
 import ContractAttachmentsPanel from './ContractAttachmentsPanel';
 import EmpenhosTab from './EmpenhosTab';
@@ -45,6 +45,7 @@ export default function ContractDetailModal({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [localContract, setLocalContract] = useState<ContractWithClient | null>(null);
+  const [durationMonths, setDurationMonths] = useState(0);
   const [form, setForm] = useState({
     contract_number: '',
     client_id: '',
@@ -70,6 +71,7 @@ export default function ContractDetailModal({
     setLocalContract(contract);
     setTab('contrato');
     setError('');
+    setDurationMonths(0);
     setForm({
       contract_number: contract.contract_number,
       client_id: contract.client_id,
@@ -262,11 +264,52 @@ export default function ContractDetailModal({
             </div>
             <div>
               <label className="form-label">Data de Início *</label>
-              <input type="date" value={form.start_date} onChange={f('start_date')} className="form-input" disabled={!canEdit} />
+              <input
+                type="date"
+                value={form.start_date}
+                onChange={(e) => {
+                  const start = e.target.value;
+                  setForm((prev) => ({
+                    ...prev,
+                    start_date: start,
+                    end_date: durationMonths > 0 ? addMonthsToDateInput(start, durationMonths) : prev.end_date,
+                  }));
+                }}
+                className="form-input"
+                disabled={!canEdit}
+              />
+            </div>
+            <div>
+              <label className="form-label">Duração</label>
+              <select
+                value={durationMonths}
+                onChange={(e) => {
+                  const months = Number(e.target.value);
+                  setDurationMonths(months);
+                  if (months > 0 && form.start_date) {
+                    setForm((prev) => ({ ...prev, end_date: addMonthsToDateInput(form.start_date, months) }));
+                  }
+                }}
+                className="form-select"
+                disabled={!canEdit}
+              >
+                {CONTRACT_DURATION_OPTIONS.map((o) => (
+                  <option key={o.value} value={o.value}>{o.label}</option>
+                ))}
+              </select>
             </div>
             <div>
               <label className="form-label">Data de Término *</label>
-              <input type="date" value={form.end_date} onChange={f('end_date')} className="form-input" disabled={!canEdit} />
+              <input
+                type="date"
+                value={form.end_date}
+                onChange={(e) => {
+                  setDurationMonths(0);
+                  setForm((prev) => ({ ...prev, end_date: e.target.value }));
+                }}
+                className="form-input"
+                disabled={!canEdit}
+              />
             </div>
             <div>
               <label className="form-label">Valor Total (R$) *</label>

@@ -331,6 +331,7 @@ export default function AircraftPage() {
                     className="form-input w-24"
                     min={1900}
                     max={2100}
+                    noGrouping
                   />
                 </div>
               </div>

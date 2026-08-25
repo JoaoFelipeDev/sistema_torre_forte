@@ -466,6 +466,7 @@ export default function VesselsPage() {
                   placeholder="Ano"
                   min={1900}
                   max={2100}
+                  noGrouping
                 />
               </div>
             </div>

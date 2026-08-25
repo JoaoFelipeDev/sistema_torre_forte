@@ -19,6 +19,16 @@ const LABELS = {
   telefone: ['TELEFONE', 'TELEFONES'],
   email: ['ENDEREÇO ELETRÔNICO', 'ENDERECO ELETRONICO'],
   situacao: ['SITUAÇÃO CADASTRAL', 'SITUACAO CADASTRAL'],
+  porte: ['PORTE'],
+  naturezaJuridica: ['CÓDIGO E DESCRIÇÃO DA NATUREZA JURÍDICA', 'CODIGO E DESCRICAO DA NATUREZA JURIDICA', 'NATUREZA JURÍDICA', 'NATUREZA JURIDICA'],
+  cnaePrincipal: ['CÓDIGO E DESCRIÇÃO DA ATIVIDADE ECONÔMICA PRINCIPAL', 'CODIGO E DESCRICAO DA ATIVIDADE ECONOMICA PRINCIPAL', 'ATIVIDADE ECONÔMICA PRINCIPAL'],
+  cnaesSecundarios: ['CÓDIGO E DESCRIÇÃO DAS ATIVIDADES ECONÔMICAS SECUNDÁRIAS', 'CODIGO E DESCRICAO DAS ATIVIDADES ECONOMICAS SECUNDARIAS'],
+  openingDate: ['DATA DE ABERTURA'],
+  situacaoData: ['DATA DA SITUAÇÃO CADASTRAL', 'DATA DA SITUACAO CADASTRAL'],
+  situacaoMotivo: ['MOTIVO DE SITUAÇÃO CADASTRAL', 'MOTIVO DE SITUACAO CADASTRAL'],
+  situacaoEspecial: ['SITUAÇÃO ESPECIAL', 'SITUACAO ESPECIAL'],
+  situacaoEspecialData: ['DATA DA SITUAÇÃO ESPECIAL', 'DATA DA SITUACAO ESPECIAL'],
+  efr: ['ENTE FEDERATIVO RESPONSÁVEL', 'ENTE FEDERATIVO RESPONSAVEL', 'EFR'],
 } as const;
 
 /** Rótulos que NÃO são campo de endereço, para não confundir "NÚMERO" com "NÚMERO DE INSCRIÇÃO". */
@@ -110,6 +120,16 @@ export function parseCnpjCardLines(lines: string[]): CnpjCardParseResult {
     city: fieldValue(lines, LABELS.municipio),
     state: fieldValue(lines, LABELS.uf).toUpperCase().slice(0, 2),
     situacaoCadastral: fieldValue(lines, LABELS.situacao),
+    porte: fieldValue(lines, LABELS.porte),
+    naturezaJuridica: fieldValue(lines, LABELS.naturezaJuridica),
+    cnaePrincipal: fieldValue(lines, LABELS.cnaePrincipal),
+    cnaesSecundarios: fieldValue(lines, LABELS.cnaesSecundarios),
+    openingDate: fieldValue(lines, LABELS.openingDate),
+    situacaoCadastralData: fieldValue(lines, LABELS.situacaoData),
+    situacaoCadastralMotivo: fieldValue(lines, LABELS.situacaoMotivo),
+    situacaoEspecial: fieldValue(lines, LABELS.situacaoEspecial),
+    situacaoEspecialData: fieldValue(lines, LABELS.situacaoEspecialData),
+    enteFederativoResponsavel: fieldValue(lines, LABELS.efr),
   };
 
   if (company.nomeFantasia && !/^[*]+$/.test(company.nomeFantasia.trim())) {
@@ -120,7 +140,8 @@ export function parseCnpjCardLines(lines: string[]): CnpjCardParseResult {
 
   const cepDigits = onlyDigits(cepRaw);
   if (cepDigits.length === 8) {
-    company.address = [company.address, `CEP ${cepDigits.slice(0, 5)}-${cepDigits.slice(5)}`]
+    company.cep = `${cepDigits.slice(0, 5)}-${cepDigits.slice(5)}`;
+    company.address = [company.address, `CEP ${company.cep}`]
       .filter(Boolean)
       .join(' — ');
   }
