@@ -445,7 +445,7 @@ export default function BudgetsPage() {
       <Modal open={modalOpen} onClose={() => setModalOpen(false)} title="Novo Orçamento" size="xl">
         <div className="space-y-5">
           {isCredenciado && !profile?.credenciado_id && (
-            <div className="bg-amber-500/10 border border-amber-500/25 rounded-lg px-3 py-2 text-sm text-amber-200">
+            <div className="bg-amber-500/15 border border-amber-500/25 rounded-lg px-3 py-2 text-sm text-amber-800">
               Seu usuário não está vinculado a um credenciado. Peça ao gestor para vincular seu perfil em Credenciados.
             </div>
           )}
@@ -465,7 +465,7 @@ export default function BudgetsPage() {
                 ))}
               </select>
               {serviceOrders.length === 0 && (
-                <p className="text-xs text-amber-300 mt-1.5 leading-relaxed">
+                <p className="text-xs text-amber-700 mt-1.5 leading-relaxed">
                   {isCredenciado
                     ? 'Nenhuma OS sua está em "Aguardando Orçamento". Acesse Solicitações ou peça ao gestor para atualizar o status da OS.'
                     : 'Nenhuma OS disponível. Crie uma OS e coloque-a em "Aguardando Orçamento" antes de registrar o orçamento.'}
@@ -647,7 +647,7 @@ export default function BudgetsPage() {
             )}
 
             {isGestor && selectedBudget.status === 'pendente' && (
-              <p className="text-sm text-amber-300 bg-amber-500/10 rounded-lg px-3 py-2">
+              <p className="text-sm text-amber-800 bg-amber-500/15 rounded-lg px-3 py-2">
                 Proposta pendente — aguardando o cliente escolher. Após a escolha, você libera a execução com prazo.
               </p>
             )}

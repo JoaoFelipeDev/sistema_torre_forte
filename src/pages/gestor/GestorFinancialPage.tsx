@@ -135,7 +135,7 @@ export default function GestorFinancialPage() {
     if (isOsOverdue(os, paymentDaysFor(os))) {
       return { label: 'Atrasada', className: 'bg-signal-red-600/10 text-signal-red-600' };
     }
-    return { label: 'A pagar', className: 'bg-amber-500/15 text-amber-300' };
+    return { label: 'A pagar', className: 'bg-amber-500/15 text-amber-800' };
   }
 
   const exportColumns: ExportColumn[] = [
@@ -192,7 +192,7 @@ export default function GestorFinancialPage() {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="card p-4">
           <p className="text-xs text-steel-400 mb-1 flex items-center gap-1"><Clock size={14} /> A pagar</p>
-          <p className="text-2xl font-bold text-amber-300">{formatCurrency(stats.aPagar)}</p>
+          <p className="text-2xl font-bold text-amber-700">{formatCurrency(stats.aPagar)}</p>
           <p className="text-xs text-steel-500 mt-1">{stats.faturadasCount} OS faturada(s)</p>
         </div>
         <div className="card p-4">

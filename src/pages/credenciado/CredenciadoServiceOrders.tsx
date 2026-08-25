@@ -627,7 +627,7 @@ export default function CredenciadoServiceOrders() {
                       {os.execution_deadline && (
                         <div>
                           <p className="text-xs text-steel-500 uppercase font-semibold mb-1">Prazo de Execução</p>
-                          <p className="text-amber-300 font-semibold">{formatDatetime(os.execution_deadline)}</p>
+                          <p className="text-amber-700 font-semibold">{formatDatetime(os.execution_deadline)}</p>
                         </div>
                       )}
                       {os.payment_due_date ? (
@@ -668,7 +668,7 @@ export default function CredenciadoServiceOrders() {
                         </button>
                       )}
                       {awaitingRelease && (
-                        <div className="flex items-center gap-2 text-sm text-amber-300 bg-amber-500/10 rounded-lg px-3 py-2">
+                        <div className="flex items-center gap-2 text-sm text-amber-800 bg-amber-500/10 rounded-lg px-3 py-2">
                           <Clock size={14} />
                           Proposta escolhida — aguardando o gestor definir prazo e liberar execução
                         </div>
@@ -701,7 +701,7 @@ export default function CredenciadoServiceOrders() {
                         </button>
                       )}
                       {awaitingClientConfirm && (
-                        <div className="flex items-center gap-2 text-sm text-amber-300 bg-amber-500/10 rounded-lg px-3 py-2">
+                        <div className="flex items-center gap-2 text-sm text-amber-800 bg-amber-500/10 rounded-lg px-3 py-2">
                           <Clock size={14} />
                           Aguardando o cliente confirmar que o serviço foi realizado corretamente
                         </div>
@@ -1024,7 +1024,7 @@ export default function CredenciadoServiceOrders() {
       >
         {finalizeModalOS && (
           <div className="space-y-5">
-            <div className="bg-chart-5/10 rounded-xl p-4 text-sm text-cyan-200">
+            <div className="bg-chart-5/10 rounded-xl p-4 text-sm text-cyan-800">
               <p className="font-semibold">{finalizeModalOS.title}</p>
               <p className="text-xs text-brass-500 mt-1">
                 Ao confirmar, a OS ficará <strong>aguardando confirmação do cliente</strong>.
@@ -1033,7 +1033,7 @@ export default function CredenciadoServiceOrders() {
             </div>
 
             <div className={`rounded-lg px-3 py-2 text-sm flex items-center gap-2 ${
-              finalizeHasPhoto ? 'bg-signal-green-600/10 text-signal-green-600' : 'bg-amber-500/10 text-amber-300'
+              finalizeHasPhoto ? 'bg-signal-green-600/10 text-signal-green-600' : 'bg-amber-500/15 text-amber-800'
             }`}>
               <CheckCircle size={15} />
               {finalizeHasPhoto ? 'Foto de execução/finalização OK' : 'Falta foto de execução/finalização'}
@@ -1086,7 +1086,7 @@ export default function CredenciadoServiceOrders() {
       >
         {invoiceModalOS && (
           <div className="space-y-5">
-            <div className="bg-chart-5/10 rounded-xl p-4 text-sm text-cyan-200">
+            <div className="bg-chart-5/10 rounded-xl p-4 text-sm text-cyan-800">
               <p className="font-semibold">{invoiceModalOS.title}</p>
               <p className="text-xs text-brass-500 mt-1">
                 O cliente já confirmou a execução. Anexe a nota fiscal e confirme para faturar —
@@ -1100,7 +1100,7 @@ export default function CredenciadoServiceOrders() {
             </div>
 
             {invoiceModalOS.contracts?.tax_withholding && (
-              <div className="flex items-start gap-2 rounded-lg px-4 py-3 bg-amber-500/10 text-amber-200 text-sm">
+              <div className="flex items-start gap-2 rounded-lg px-4 py-3 bg-amber-500/15 text-amber-800 text-sm">
                 <AlertCircle size={16} className="flex-shrink-0 mt-0.5" />
                 <p>
                   O destinatário deste contrato retém impostos federais (IR, PIS, COFINS, CSLL etc.).
@@ -1111,13 +1111,13 @@ export default function CredenciadoServiceOrders() {
 
             <div className="grid grid-cols-2 gap-3">
               <div className={`rounded-lg px-3 py-2 text-sm flex items-center gap-2 ${
-                invoiceChecklist.hasPhoto ? 'bg-signal-green-600/10 text-signal-green-600' : 'bg-amber-500/10 text-amber-300'
+                invoiceChecklist.hasPhoto ? 'bg-signal-green-600/10 text-signal-green-600' : 'bg-amber-500/15 text-amber-800'
               }`}>
                 <CheckCircle size={15} />
                 {invoiceChecklist.hasPhoto ? 'Foto de execução OK' : 'Falta foto (execução/finalização)'}
               </div>
               <div className={`rounded-lg px-3 py-2 text-sm flex items-center gap-2 ${
-                invoiceChecklist.hasNf ? 'bg-signal-green-600/10 text-signal-green-600' : 'bg-amber-500/10 text-amber-300'
+                invoiceChecklist.hasNf ? 'bg-signal-green-600/10 text-signal-green-600' : 'bg-amber-500/15 text-amber-800'
               }`}>
                 <FileText size={15} />
                 {invoiceChecklist.hasNf ? 'Nota fiscal OK' : 'Falta nota fiscal (PDF/imagem)'}

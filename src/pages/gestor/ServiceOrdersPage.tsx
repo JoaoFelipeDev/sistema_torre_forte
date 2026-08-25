@@ -817,14 +817,14 @@ export default function ServiceOrdersPage() {
           className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
         >
           <div className="flex items-start gap-3">
-            <CheckCircle size={20} className="text-amber-400 shrink-0 mt-0.5" />
+            <CheckCircle size={20} className="text-amber-700 shrink-0 mt-0.5" />
             <div>
-              <p className="font-semibold text-amber-200">
+              <p className="font-semibold text-amber-800">
                 {pendingConfirmCount === 1
                   ? '1 serviço aguardando a sua aprovação'
                   : `${pendingConfirmCount} serviços aguardando a sua aprovação`}
               </p>
-              <p className="text-sm text-steel-400 mt-0.5">
+              <p className="text-sm text-steel-500 mt-0.5">
                 A oficina concluiu o trabalho. Revise fotos e anexos e clique em <strong>Aprovar serviço</strong> para liberar a nota fiscal.
               </p>
             </div>
@@ -916,17 +916,17 @@ export default function ServiceOrdersPage() {
           />
         ))}
         desktop={(
-          <table className="w-full min-w-[640px] text-sm table-divider table-fixed">
+          <table className="w-full min-w-[760px] text-sm table-divider table-fixed">
             <thead>
               <tr className="bg-navy-800/50 border-b border-steel-600/20">
-                <th className="text-left px-3 lg:px-4 py-3 text-xs font-semibold text-steel-400 uppercase whitespace-nowrap w-[108px]">OS</th>
+                <th className="text-left px-3 lg:px-4 py-3 text-xs font-semibold text-steel-400 uppercase whitespace-nowrap w-[100px]">OS</th>
                 <th className="text-left px-3 lg:px-4 py-3 text-xs font-semibold text-steel-400 uppercase">Título</th>
                 <th className="text-left px-3 lg:px-4 py-3 text-xs font-semibold text-steel-400 uppercase">Cliente</th>
-                <th className="text-left px-3 lg:px-4 py-3 text-xs font-semibold text-steel-400 uppercase whitespace-nowrap">Tipo</th>
-                <th className="text-left px-3 lg:px-4 py-3 text-xs font-semibold text-steel-400 uppercase">Status</th>
-                <th className="text-left px-3 lg:px-4 py-3 text-xs font-semibold text-steel-400 uppercase whitespace-nowrap">Abertura</th>
-                <th className="text-right px-3 lg:px-4 py-3 text-xs font-semibold text-steel-400 uppercase whitespace-nowrap">Valor</th>
-                <th className="table-actions-th px-3 lg:px-4 py-3 w-[88px]" />
+                <th className="text-left px-3 lg:px-4 py-3 text-xs font-semibold text-steel-400 uppercase whitespace-nowrap w-[100px]">Tipo</th>
+                <th className="text-left px-3 lg:px-4 py-3 text-xs font-semibold text-steel-400 uppercase w-[170px]">Status</th>
+                <th className="text-left px-3 lg:px-4 py-3 text-xs font-semibold text-steel-400 uppercase whitespace-nowrap w-[95px]">Abertura</th>
+                <th className="text-right px-3 lg:px-4 py-3 text-xs font-semibold text-steel-400 uppercase whitespace-nowrap w-[115px]">Valor</th>
+                <th className={`table-actions-th px-3 lg:px-4 py-3 ${isCliente ? 'w-[195px]' : 'w-[88px]'}`} />
               </tr>
             </thead>
             <tbody>
@@ -944,7 +944,7 @@ export default function ServiceOrdersPage() {
                       {o.maintenance_type === 'preventiva' ? 'Preventiva' : 'Corretiva'}
                     </span>
                   </td>
-                  <td className="px-3 lg:px-4 py-3 whitespace-nowrap">
+                  <td className="px-3 lg:px-4 py-3">
                     {renderOsStatusBadge(o)}
                   </td>
                   <td className="px-3 lg:px-4 py-3 text-ink-muted text-xs whitespace-nowrap">{formatDate(o.opened_at)}</td>
@@ -952,7 +952,7 @@ export default function ServiceOrdersPage() {
                     {o.approved_value > 0 ? formatCurrency(o.approved_value) : '-'}
                   </td>
                   <td className="table-actions-td px-3 lg:px-4 py-3">
-                    <div className="flex items-center justify-end gap-1 flex-nowrap">
+                    <div className="flex items-center justify-end gap-1 flex-wrap">
                       {renderClientApproveAction(o, true)}
                       <button onClick={() => openDetail(o)} className="p-1.5 rounded hover:bg-navy-800 text-steel-400 hover:text-brass-500 transition-colors text-xs font-medium px-2">Ver</button>
                       {isGestor && (
@@ -1311,7 +1311,7 @@ export default function ServiceOrdersPage() {
 
             {isCliente && selectedOS.status === 'aguardando_confirmacao_cliente' && (
               <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 space-y-3">
-                <p className="text-sm text-amber-200">
+                <p className="text-sm text-amber-800">
                   A oficina informou que concluiu o serviço. Revise os anexos abaixo e, se estiver tudo certo,
                   aprove para liberar a emissão da nota fiscal.
                 </p>
@@ -1398,8 +1398,8 @@ export default function ServiceOrdersPage() {
 
                 {selectedOS.status === 'aguardando_liberacao' && (
                   <div className="border-t border-steel-600/20 pt-4 space-y-3 bg-amber-500/10 rounded-xl p-4">
-                    <p className="text-xs font-semibold text-amber-200 uppercase">Fluxo 3 — Liberar execução</p>
-                    <p className="text-sm text-amber-200">
+                    <p className="text-xs font-semibold text-amber-800 uppercase">Fluxo 3 — Liberar execução</p>
+                    <p className="text-sm text-amber-800">
                       O cliente escolheu a proposta de <strong>{selectedOS.credenciados?.razao_social ?? 'credenciado'}</strong>
                       {selectedOS.approved_value > 0 && <> ({formatCurrency(selectedOS.approved_value)})</>}.
                       Notifique o credenciado e defina o prazo.

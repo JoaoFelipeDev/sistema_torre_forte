@@ -24,7 +24,7 @@ const STATUS_LABELS: Record<DirectOrderStatus, string> = {
 
 const STATUS_COLORS: Record<DirectOrderStatus, string> = {
   rascunho: 'bg-steel-500/15 text-steel-300',
-  orcamento_enviado: 'bg-amber-500/10 text-amber-300',
+  orcamento_enviado: 'bg-amber-500/15 text-amber-800',
   aprovado: 'bg-emerald-500/10 text-emerald-400',
   recusado: 'bg-red-500/10 text-red-400',
   em_execucao: 'bg-purple-500/10 text-purple-300',

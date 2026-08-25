@@ -137,7 +137,7 @@ export const OS_STATUS_COLORS: Record<string, string> = {
   aguardando_liberacao: 'bg-accent-orange/15 text-accent-orange',
   aprovada: 'bg-brass-500/10 text-brass-500',
   em_execucao: 'bg-accent-purple/15 text-accent-purple',
-  aguardando_confirmacao_cliente: 'bg-amber-500/10 text-amber-300',
+  aguardando_confirmacao_cliente: 'bg-amber-500/15 text-amber-800',
   finalizada: 'bg-brass-500/10 text-brass-500',
   faturada: 'bg-accent-purple/15 text-accent-purple',
   paga: 'bg-accent-gray/50 text-ink-muted',

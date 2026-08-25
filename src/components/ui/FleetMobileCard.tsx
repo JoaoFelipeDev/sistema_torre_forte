@@ -45,7 +45,7 @@ export default function FleetMobileCard({
         </dl>
       )}
       {actions && (
-        <div className="flex items-center justify-end gap-2 pt-2 border-t border-steel-600/20">
+        <div className="flex items-center justify-end flex-wrap gap-2 pt-2 border-t border-steel-600/20">
           {actions}
         </div>
       )}

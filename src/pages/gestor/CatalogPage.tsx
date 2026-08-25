@@ -211,7 +211,7 @@ export default function CatalogPage() {
                         </div>
                       </td>
                       <td className="px-4 py-3">
-                        <span className={`badge ${item.kind === 'produto' ? 'bg-amber-500/10 text-amber-300' : 'bg-cyan-500/15 text-cyan-700'}`}>
+                        <span className={`badge ${item.kind === 'produto' ? 'bg-amber-500/15 text-amber-800' : 'bg-cyan-500/15 text-cyan-700'}`}>
                           {KIND_LABELS[item.kind]}
                         </span>
                       </td>

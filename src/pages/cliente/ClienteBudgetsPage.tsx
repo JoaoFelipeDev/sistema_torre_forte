@@ -220,7 +220,7 @@ export default function ClienteBudgetsPage() {
           Compare propostas e escolha a melhor opção para cada chamado. Quando um credenciado responder à cotação, a proposta aparece aqui.
         </p>
         {pendingGroups.length > 0 && (
-          <div className="mt-3 rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-200">
+          <div className="mt-3 rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-800">
             Você tem <strong>{pendingGroups.length}</strong> chamado(s) aguardando sua escolha de proposta.
           </div>
         )}
@@ -251,8 +251,8 @@ export default function ClienteBudgetsPage() {
                     >
                       <div>
                         <div className="flex items-center gap-2">
-                          <span className="font-mono text-sm font-bold text-cyan-300">{group.osNumber}</span>
-                          <span className="badge bg-amber-500/10 text-amber-300">{group.budgets.length} proposta(s)</span>
+                          <span className="font-mono text-sm font-bold text-cyan-700">{group.osNumber}</span>
+                          <span className="badge bg-amber-500/15 text-amber-800">{group.budgets.length} proposta(s)</span>
                         </div>
                         <p className="font-medium text-fog-100 mt-0.5">{group.title}</p>
                         <p className="text-xs text-steel-400">Menor valor: <strong className="text-emerald-400">{formatCurrency(lowest)}</strong></p>

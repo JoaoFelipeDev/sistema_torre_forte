@@ -289,7 +289,7 @@ export default function ExpensesPage() {
   function statusBadge(e: BusinessExpense) {
     if (e.status === 'paga') return { label: 'Paga', className: 'bg-signal-green-600/10 text-signal-green-600' };
     if (isExpenseOverdue(e)) return { label: 'Vencida', className: 'bg-signal-red-600/10 text-signal-red-600' };
-    return { label: 'Pendente', className: 'bg-amber-500/15 text-amber-300' };
+    return { label: 'Pendente', className: 'bg-amber-500/15 text-amber-800' };
   }
 
   const exportColumns: ExportColumn[] = [
@@ -334,7 +334,7 @@ export default function ExpensesPage() {
         </div>
         <div className="card p-4">
           <p className="text-xs text-steel-400 mb-1">Pendente no período</p>
-          <p className="text-2xl font-bold text-amber-300">{formatCurrency(stats.pendingTotal)}</p>
+          <p className="text-2xl font-bold text-amber-700">{formatCurrency(stats.pendingTotal)}</p>
         </div>
         <div className="card p-4">
           <p className="text-xs text-steel-400 mb-1">Vencidas</p>

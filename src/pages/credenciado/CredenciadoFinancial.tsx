@@ -135,9 +135,9 @@ export default function CredenciadoFinancial() {
 
   function financialLabel(os: OsFinancial): { label: string; className: string } {
     if (os.status === 'paga') return { label: 'Pago', className: 'bg-signal-green-600/10 text-signal-green-600' };
-    if (os.status === 'faturada') return { label: 'A receber', className: 'bg-amber-500/15 text-amber-300' };
+    if (os.status === 'faturada') return { label: 'A receber', className: 'bg-amber-500/15 text-amber-800' };
     if (os.status === 'aguardando_confirmacao_cliente') {
-      return { label: 'Aguard. cliente', className: 'bg-amber-500/10 text-amber-300' };
+      return { label: 'Aguard. cliente', className: 'bg-amber-500/15 text-amber-800' };
     }
     if (os.status === 'em_execucao' || os.status === 'finalizada') {
       return { label: 'A faturar', className: 'bg-steel-600/15 text-steel-400' };
@@ -222,9 +222,9 @@ export default function CredenciadoFinancial() {
           {
             label: 'A receber (líquido)',
             value: formatCurrency(stats.aReceberNet),
-            color: 'text-amber-300',
+            color: 'text-amber-700',
             bg: 'bg-amber-500/10',
-            icon: <Clock size={18} className="text-amber-400" />,
+            icon: <Clock size={18} className="text-amber-600" />,
           },
           {
             label: 'Pago (líquido)',
@@ -236,7 +236,7 @@ export default function CredenciadoFinancial() {
           {
             label: 'Bruto do período',
             value: formatCurrency(stats.statement.gross),
-            color: 'text-cyan-300',
+            color: 'text-cyan-700',
             bg: 'bg-chart-5/10',
             icon: <TrendingUp size={18} className="text-brass-500" />,
           },

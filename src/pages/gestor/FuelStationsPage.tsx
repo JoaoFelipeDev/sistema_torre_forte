@@ -154,7 +154,7 @@ export default function FuelStationsPage() {
   }));
 
   const typeColor: Record<string, string> = {
-    posto: 'bg-amber-500/10 text-amber-300',
+    posto: 'bg-amber-500/15 text-amber-800',
     distribuidora: 'bg-cyan-500/15 text-cyan-800',
     flutuante: 'bg-cyan-500/15 text-cyan-700',
     outro: 'bg-navy-800 text-steel-400',
