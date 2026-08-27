@@ -1,13 +1,11 @@
 import { useMemo, useState } from 'react';
 import { CircleDollarSign, DollarSign, TrendingDown } from 'lucide-react';
 import { Contract, ServiceOrder } from '../../types';
-import { getContractFinancials } from '../../lib/finance';
+import { getApprovalBalance, getContractFinancials, sumPendingApprovedValue } from '../../lib/finance';
 import FinancialKpiCard from './FinancialKpiCard';
 import FinancialMetricDetailModal from './FinancialMetricDetailModal';
 import { FinancialMetricId } from '../../lib/financial-metric-help';
 import { formatCurrency } from '../../lib/utils';
-
-const DONE_STATUSES = ['finalizada', 'faturada', 'paga'] as const;
 
 interface ClientContractSummaryProps {
   contract: Contract;
@@ -17,22 +15,23 @@ interface ClientContractSummaryProps {
 export default function ClientContractSummary({ contract, orders }: ClientContractSummaryProps) {
   const [activeMetric, setActiveMetric] = useState<FinancialMetricId | null>(null);
 
-  const utilized = useMemo(
-    () => orders
-      .filter((o) => DONE_STATUSES.includes(o.status as (typeof DONE_STATUSES)[number]))
-      .reduce((sum, o) => sum + (o.approved_value ?? 0), 0),
-    [orders],
+  const pendingReserved = useMemo(() => sumPendingApprovedValue(orders), [orders]);
+  const approvalBalance = useMemo(
+    () => getApprovalBalance(contract, pendingReserved),
+    [contract, pendingReserved],
   );
 
+  const executed = contract.executed_value ?? 0;
   const financials = getContractFinancials(contract);
-  const saldo = Math.max(0, contract.total_value - utilized);
-  const pctUsed = contract.total_value > 0 ? (utilized / contract.total_value) * 100 : 0;
+  const saldoContrato = Math.max(0, contract.total_value - executed);
+  const pctUsed = contract.total_value > 0 ? (executed / contract.total_value) * 100 : 0;
+  const usesEmpenhoPool = (contract.committed_value ?? 0) > 0;
 
   const snapshot = {
     ...financials,
-    executed: utilized,
-    invoiced: utilized,
-    contractRemaining: saldo,
+    executed,
+    invoiced: contract.invoiced_value ?? executed,
+    contractRemaining: saldoContrato,
     pctContractUsed: pctUsed,
   };
 
@@ -52,9 +51,9 @@ export default function ClientContractSummary({ contract, orders }: ClientContra
         />
         <FinancialKpiCard
           label="Gasto no Contrato"
-          value={utilized}
+          value={executed}
           icon={<TrendingDown size={18} />}
-          tooltip="Soma dos valores aprovados dos serviços já concluídos. É o mesmo valor que aparece em cada OS."
+          tooltip="Valor dos serviços já concluídos (finalizados, faturados ou pagos)."
           subtitle={`${pctUsed.toFixed(1)}% utilizado`}
           format="currency"
           accent="orange"
@@ -63,10 +62,18 @@ export default function ClientContractSummary({ contract, orders }: ClientContra
         />
         <FinancialKpiCard
           label="Saldo Disponível"
-          value={saldo}
+          value={approvalBalance.availableForApproval}
           icon={<CircleDollarSign size={18} />}
-          tooltip="Quanto ainda resta do contrato para novos serviços (contrato − gasto)."
-          subtitle={`${(100 - pctUsed).toFixed(1)}% livre`}
+          tooltip={
+            usesEmpenhoPool
+              ? 'Saldo liberado para escolher novas propostas (empenho − gasto − reservas de OS aprovadas).'
+              : 'Saldo contratual disponível para escolher novas propostas (contrato − gasto − reservas).'
+          }
+          subtitle={
+            pendingReserved > 0
+              ? `${formatCurrency(pendingReserved)} reservado(s)`
+              : `${(100 - pctUsed).toFixed(1)}% livre`
+          }
           format="currency"
           accent="green"
           onHelpClick={() => setActiveMetric('saldo_contratual')}
@@ -74,9 +81,17 @@ export default function ClientContractSummary({ contract, orders }: ClientContra
         />
       </div>
 
-      {utilized > 0 && (
+      {usesEmpenhoPool && approvalBalance.availableForApproval < approvalBalance.contractHeadroom && (
+        <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs text-amber-800 leading-relaxed">
+          Há <strong>{formatCurrency(approvalBalance.contractHeadroom)}</strong> de saldo contratual,
+          mas apenas <strong>{formatCurrency(approvalBalance.availableForApproval)}</strong> liberados
+          para novas propostas via empenho (NE). Solicite novo empenho ao gestor se precisar de mais.
+        </div>
+      )}
+
+      {executed > 0 && (
         <div className="rounded-xl border border-accent-gray/70 bg-canvas/40 px-4 py-3 text-xs text-ink-muted leading-relaxed">
-          Seus serviços concluídos somam <strong className="text-ink">{formatCurrency(utilized)}</strong>.
+          Seus serviços concluídos somam <strong className="text-ink">{formatCurrency(executed)}</strong>.
           {' '}Cada OS mostra o mesmo valor aprovado — não há cobrança duplicada.
         </div>
       )}

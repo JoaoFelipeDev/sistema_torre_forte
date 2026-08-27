@@ -1,4 +1,40 @@
 import { Contract, ContractFinancialSnapshot } from '../types';
+import type { OsStatus } from '../types';
+
+/** OS com proposta já escolhida, aguardando liberação ou em execução — reservam saldo do pool. */
+export const PENDING_EXECUTION_STATUSES: OsStatus[] = [
+  'aguardando_liberacao',
+  'aprovada',
+  'em_execucao',
+];
+
+export function sumPendingApprovedValue(
+  orders: readonly { id?: string; status: OsStatus; approved_value?: number | null }[],
+  excludeOsId?: string | null,
+): number {
+  return orders.reduce((sum, order) => {
+    if (!PENDING_EXECUTION_STATUSES.includes(order.status)) return sum;
+    if (excludeOsId && order.id === excludeOsId) return sum;
+    const value = order.approved_value ?? 0;
+    return value > 0 ? sum + value : sum;
+  }, 0);
+}
+
+/** Espelha a regra de approve_budget: pool de NE quando houver empenho; senão teto contratual. */
+export function getApprovalBalance(
+  contract: Pick<Contract, 'total_value' | 'committed_value' | 'executed_value'>,
+  pendingReserved = 0,
+): { executionPool: number; contractHeadroom: number; availableForApproval: number } {
+  const total = contract.total_value ?? 0;
+  const committed = contract.committed_value ?? 0;
+  const executed = contract.executed_value ?? 0;
+
+  const executionPool = Math.max(0, committed - executed - pendingReserved);
+  const contractHeadroom = Math.max(0, total - executed - pendingReserved);
+  const availableForApproval = committed > 0 ? executionPool : contractHeadroom;
+
+  return { executionPool, contractHeadroom, availableForApproval };
+}
 
 /** Fonte única de verdade para cálculos financeiros contratuais */
 export function getContractFinancials(contract: Pick<

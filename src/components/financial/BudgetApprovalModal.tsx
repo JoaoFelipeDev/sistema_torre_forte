@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, CheckCircle, Loader2, XCircle } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import Modal from '../Modal';
 import { Budget, BudgetItem, Contract, ServiceOrder } from '../../types';
 import { formatCurrency } from '../../lib/utils';
-import { getContractFinancials } from '../../lib/finance';
+import { getApprovalBalance, PENDING_EXECUTION_STATUSES, sumPendingApprovedValue } from '../../lib/finance';
+import { supabase } from '../../lib/supabase';
 import { budgetNetTotal } from '../../lib/credenciado-finance';
 import { BUDGET_ITEM_TYPE_LABELS } from '../../lib/budget-item-types';
 import AnimatedCurrency from './AnimatedCurrency';
@@ -45,18 +46,42 @@ export default function BudgetApprovalModal({
   const [step, setStep] = useState<'review' | 'confirm-approve' | 'confirm-reject'>(initialStep);
   const [rejectReason, setRejectReason] = useState('');
   const [error, setError] = useState('');
+  const [pendingOrders, setPendingOrders] = useState<
+    Pick<ServiceOrder, 'id' | 'status' | 'approved_value'>[]
+  >([]);
+  const contract = serviceOrder?.contracts;
 
   useEffect(() => {
     if (open) setStep(initialStep);
   }, [open, initialStep]);
 
-  const contract = serviceOrder?.contracts;
-  const financials = contract ? getContractFinancials(contract) : null;
+  useEffect(() => {
+    if (!open || !contract?.id) {
+      setPendingOrders([]);
+      return;
+    }
+    let cancelled = false;
+    void (async () => {
+      const { data } = await supabase
+        .from('service_orders')
+        .select('id, status, approved_value')
+        .eq('contract_id', contract.id)
+        .in('status', PENDING_EXECUTION_STATUSES);
+      if (!cancelled) setPendingOrders((data ?? []) as Pick<ServiceOrder, 'id' | 'status' | 'approved_value'>[]);
+    })();
+    return () => { cancelled = true; };
+  }, [open, contract?.id]);
+
+  const pendingReserved = useMemo(
+    () => sumPendingApprovedValue(pendingOrders, serviceOrder?.id),
+    [pendingOrders, serviceOrder?.id],
+  );
+  const approvalBalance = contract ? getApprovalBalance(contract, pendingReserved) : null;
   const amount = budgetNetTotal(budget);
   const discountPct = budget.contractual_discount_percent ?? 0;
-  const saldoApos = financials ? financials.executionBalance - amount : null;
+  const saldoApos = approvalBalance ? approvalBalance.availableForApproval - amount : null;
   const excedeSaldoExec = saldoApos !== null && saldoApos < 0;
-  const saldoContratoApos = financials ? financials.contractRemaining - amount : null;
+  const saldoContratoApos = approvalBalance ? approvalBalance.contractHeadroom - amount : null;
   const excedeSaldoContrato = saldoContratoApos !== null && saldoContratoApos < 0;
   const excedeSaldo = excedeSaldoExec || excedeSaldoContrato;
 
@@ -157,22 +182,22 @@ export default function BudgetApprovalModal({
               </div>
             </div>
 
-            {financials && (
+            {approvalBalance && (
               <div className="panel p-4 grid grid-cols-2 sm:grid-cols-4 gap-4 text-center">
                 <div>
-                  <p className="text-[10px] uppercase text-steel-600">Saldo p/ execução</p>
-                  <AnimatedCurrency value={financials.executionBalance} className="text-sm font-bold text-fog-100" />
+                  <p className="text-[10px] uppercase text-steel-600">Saldo p/ aprovar</p>
+                  <AnimatedCurrency value={approvalBalance.availableForApproval} className="text-sm font-bold text-fog-100" />
                 </div>
                 <div>
                   <p className="text-[10px] uppercase text-steel-600">Saldo contratual</p>
-                  <AnimatedCurrency value={financials.contractRemaining} className="text-sm font-bold text-fog-100" />
+                  <AnimatedCurrency value={approvalBalance.contractHeadroom} className="text-sm font-bold text-fog-100" />
                 </div>
                 <div>
                   <p className="text-[10px] uppercase text-steel-600">Valor do orçamento</p>
                   <AnimatedCurrency value={amount} className="text-sm font-bold text-brass-500" />
                 </div>
                 <div>
-                  <p className="text-[10px] uppercase text-steel-600">Saldo exec. após</p>
+                  <p className="text-[10px] uppercase text-steel-600">Saldo após</p>
                   <AnimatedCurrency
                     value={saldoApos ?? 0}
                     className={`text-sm font-bold ${excedeSaldoExec ? 'text-signal-red-600' : 'text-signal-green-600'}`}
@@ -187,7 +212,7 @@ export default function BudgetApprovalModal({
                 <p className="text-sm text-signal-red-600">
                   {excedeSaldoExec && (
                     <>
-                      Este orçamento excede o saldo para execução em{' '}
+                      Este orçamento excede o saldo disponível para aprovação em{' '}
                       {formatCurrency(Math.abs(saldoApos ?? 0))}.
                     </>
                   )}
@@ -196,6 +221,13 @@ export default function BudgetApprovalModal({
                     <>
                       Excede o saldo contratual em{' '}
                       {formatCurrency(Math.abs(saldoContratoApos ?? 0))}.
+                    </>
+                  )}
+                  {pendingReserved > 0 && (
+                    <>
+                      {' '}
+                      Há {formatCurrency(pendingReserved)} reservados em outras OS já aprovadas
+                      (aguardando liberação ou em execução).
                     </>
                   )}
                   {contract?.block_overdraft !== false && ' A aprovação será bloqueada.'}
