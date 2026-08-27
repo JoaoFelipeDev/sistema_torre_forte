@@ -842,7 +842,7 @@ export default function ServiceOrdersPage() {
                   : `${pendingConfirmCount} serviços aguardando a sua aprovação`}
               </p>
               <p className="text-sm text-steel-500 mt-0.5">
-                A oficina concluiu o trabalho. Revise fotos e anexos e clique em <strong>Aprovar serviço</strong> para liberar a nota fiscal.
+                A oficina concluiu o trabalho. Revise fotos e anexos e clique em <strong>Aprovar serviço</strong> para liberar nota ou documento compatível.
               </p>
             </div>
           </div>
@@ -1330,7 +1330,7 @@ export default function ServiceOrdersPage() {
               <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 space-y-3">
                 <p className="text-sm text-amber-800">
                   A oficina informou que concluiu o serviço. Revise os anexos abaixo e, se estiver tudo certo,
-                  aprove para liberar a emissão da nota fiscal.
+                  aprove para liberar nota ou documento compatível.
                 </p>
                 {renderClientApproveAction(selectedOS)}
               </div>
