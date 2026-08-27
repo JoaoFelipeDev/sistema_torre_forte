@@ -130,6 +130,15 @@ export function isActionRequiredNotification(n: Pick<AppNotification, 'type'>): 
   return ACTION_REQUIRED_NOTIFICATION_TYPES.has(n.type);
 }
 
+/** Proposta recusada: credenciado pode ignorar sem reenviar. */
+export function isAcknowledgeableNotification(n: Pick<AppNotification, 'type'>): boolean {
+  return n.type === 'orcamento_reprovado';
+}
+
+export async function acknowledgeNotification(id: string): Promise<void> {
+  await markNotificationRead(id);
+}
+
 export function dispatchNotificationsUpdated() {
   window.dispatchEvent(new Event('notifications-updated'));
 }
@@ -321,7 +330,9 @@ export async function resolveStaleOsAbertaNotifications(
   };
 
   const staleIds = tracked.filter((n) => !n.read_at && !stillRelevant(n)).map((n) => n.id);
-  const reopenIds = tracked.filter((n) => n.read_at && stillRelevant(n)).map((n) => n.id);
+  const reopenIds = tracked
+    .filter((n) => n.type !== 'orcamento_reprovado' && n.read_at && stillRelevant(n))
+    .map((n) => n.id);
 
   if (staleIds.length > 0) {
     await supabase

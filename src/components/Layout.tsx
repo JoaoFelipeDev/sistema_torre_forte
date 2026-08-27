@@ -6,6 +6,8 @@ import UrgentAlertsBanner from './UrgentAlertsBanner';
 import UrgentAlertModal from './UrgentAlertModal';
 import { consumeSuppressUrgentModal, NavigationProvider } from '../contexts/NavigationContext';
 import { useUrgentNotifications } from '../hooks/useUrgentNotifications';
+import { acknowledgeNotification } from '../lib/notifications';
+import type { AppNotification } from '../lib/notifications';
 
 interface LayoutProps {
   activeModule: string;
@@ -16,13 +18,19 @@ interface LayoutProps {
 export default function Layout({ activeModule, onNavigate, children }: LayoutProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [urgentModalOpen, setUrgentModalOpen] = useState(false);
-  const { urgentItems, criticalItems, loading: urgentLoading } = useUrgentNotifications();
+  const { urgentItems, criticalItems, loading: urgentLoading, refresh: refreshUrgent } = useUrgentNotifications();
   const prevModuleRef = useRef(activeModule);
   const isFirstMount = useRef(true);
 
   function navigate(module: string) {
     onNavigate(module);
     setMobileOpen(false);
+  }
+
+  async function handleAcknowledge(notification: AppNotification) {
+    await acknowledgeNotification(notification.id);
+    setUrgentModalOpen(false);
+    await refreshUrgent();
   }
 
   useEffect(() => {
@@ -86,6 +94,7 @@ export default function Layout({ activeModule, onNavigate, children }: LayoutPro
           items={urgentItems}
           onNavigate={navigate}
           onOpenModal={() => setUrgentModalOpen(true)}
+          onAcknowledge={(n) => void handleAcknowledge(n)}
         />
 
         <main className="flex-1 overflow-y-auto bg-canvas">
@@ -100,6 +109,7 @@ export default function Layout({ activeModule, onNavigate, children }: LayoutPro
         items={urgentItems}
         onClose={() => setUrgentModalOpen(false)}
         onNavigate={navigate}
+        onAcknowledge={(n) => void handleAcknowledge(n)}
       />
     </div>
   );

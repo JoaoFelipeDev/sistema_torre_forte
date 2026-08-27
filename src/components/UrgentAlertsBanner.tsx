@@ -1,14 +1,15 @@
 import { AlertTriangle } from 'lucide-react';
-import { AppNotification, getNotificationPriority, navigateToNotification } from '../lib/notifications';
+import { AppNotification, getNotificationPriority, isAcknowledgeableNotification, navigateToNotification } from '../lib/notifications';
 
 interface UrgentAlertsBannerProps {
   items: AppNotification[];
   onNavigate: (module: string) => void;
   /** Abre o modal de pendências (em vez de navegar direto). */
   onOpenModal?: () => void;
+  onAcknowledge?: (notification: AppNotification) => void;
 }
 
-export default function UrgentAlertsBanner({ items, onNavigate, onOpenModal }: UrgentAlertsBannerProps) {
+export default function UrgentAlertsBanner({ items, onNavigate, onOpenModal, onAcknowledge }: UrgentAlertsBannerProps) {
   if (items.length === 0) return null;
 
   const hasCritical = items.some((n) => getNotificationPriority(n) === 'critical');
@@ -44,6 +45,20 @@ export default function UrgentAlertsBanner({ items, onNavigate, onOpenModal }: U
         </div>
 
         <div className="flex items-center gap-2 px-3 shrink-0">
+          {isAcknowledgeableNotification(primary) && onAcknowledge && (
+            <button
+              type="button"
+              data-testid="urgent-banner-acknowledge"
+              onClick={() => onAcknowledge(primary)}
+              className={`text-xs font-bold px-3 py-1 rounded-md transition-colors border ${
+                hasCritical
+                  ? 'border-white/80 text-white hover:bg-white/15'
+                  : 'border-amber-950/30 text-amber-950 hover:bg-amber-600/30'
+              }`}
+            >
+              Ciente
+            </button>
+          )}
           <button
             type="button"
             data-testid="urgent-banner-resolve"

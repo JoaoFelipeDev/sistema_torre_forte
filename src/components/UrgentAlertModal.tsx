@@ -1,11 +1,12 @@
 import { AlertTriangle, X } from 'lucide-react';
-import { AppNotification, getNotificationPriority, navigateToNotification } from '../lib/notifications';
+import { AppNotification, getNotificationPriority, isAcknowledgeableNotification, navigateToNotification } from '../lib/notifications';
 
 interface UrgentAlertModalProps {
   open: boolean;
   items: AppNotification[];
   onClose: () => void;
   onNavigate: (module: string) => void;
+  onAcknowledge?: (notification: AppNotification) => void;
 }
 
 export default function UrgentAlertModal({
@@ -13,6 +14,7 @@ export default function UrgentAlertModal({
   items,
   onClose,
   onNavigate,
+  onAcknowledge,
 }: UrgentAlertModalProps) {
   if (!open || items.length === 0) return null;
 
@@ -21,6 +23,11 @@ export default function UrgentAlertModal({
 
   function handleResolve(n: AppNotification) {
     navigateToNotification(n, onNavigate);
+    onClose();
+  }
+
+  function handleAcknowledge(n: AppNotification) {
+    onAcknowledge?.(n);
     onClose();
   }
 
@@ -51,16 +58,30 @@ export default function UrgentAlertModal({
 
         <div className="px-5 py-4 space-y-3 max-h-64 overflow-y-auto">
           {items.slice(0, 5).map((n) => (
-            <button
+            <div
               key={n.id}
-              type="button"
-              onClick={() => handleResolve(n)}
-              className="w-full text-left rounded-lg border border-accent-gray bg-canvas px-3 py-2.5 hover:border-brass-500/40 transition-colors"
+              className="rounded-lg border border-accent-gray bg-canvas px-3 py-2.5"
               data-testid={`urgent-modal-item-${n.id}`}
             >
-              <p className="text-sm font-semibold text-ink">{n.title}</p>
-              <p className="text-xs text-ink-muted mt-1">{n.message}</p>
-            </button>
+              <button
+                type="button"
+                onClick={() => handleResolve(n)}
+                className="w-full text-left hover:opacity-90 transition-opacity"
+              >
+                <p className="text-sm font-semibold text-ink">{n.title}</p>
+                <p className="text-xs text-ink-muted mt-1">{n.message}</p>
+              </button>
+              {isAcknowledgeableNotification(n) && onAcknowledge && (
+                <button
+                  type="button"
+                  onClick={() => handleAcknowledge(n)}
+                  className="mt-2 text-xs font-semibold text-steel-500 hover:text-ink underline-offset-2 hover:underline"
+                  data-testid={`urgent-modal-acknowledge-${n.id}`}
+                >
+                  Ciente — ignorar esta proposta recusada
+                </button>
+              )}
+            </div>
           ))}
         </div>
 
@@ -68,6 +89,16 @@ export default function UrgentAlertModal({
           <button type="button" onClick={onClose} className="btn-secondary" data-testid="urgent-modal-dismiss">
             Continuar depois
           </button>
+          {isAcknowledgeableNotification(primary) && onAcknowledge && (
+            <button
+              type="button"
+              onClick={() => handleAcknowledge(primary)}
+              className="btn-secondary"
+              data-testid="urgent-modal-acknowledge-primary"
+            >
+              Ciente
+            </button>
+          )}
           <button
             type="button"
             onClick={() => handleResolve(primary)}
