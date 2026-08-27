@@ -697,6 +697,8 @@ export default function ServiceOrdersPage() {
     }
   }
 
+  const isClienteRole = profile?.role === 'cliente';
+
   const filtered = orders.filter((o) => {
     const matchSearch = o.os_number.toLowerCase().includes(search.toLowerCase()) || o.title.toLowerCase().includes(search.toLowerCase()) || (o.clients?.razao_social ?? '').toLowerCase().includes(search.toLowerCase());
     const paymentDays = o.credenciados?.payment_days_after_close ?? 45;
@@ -704,7 +706,14 @@ export default function ServiceOrdersPage() {
       ? (o.status === 'finalizada' && !!o.client_service_confirmed_at && !o.invoice_submitted_at)
       : statusFilter === 'faturada_atrasada'
         ? (o.status === 'faturada' && isOsOverdue(o, paymentDays))
-        : statusFilter ? o.status === statusFilter : true;
+        : statusFilter === 'finalizadas_pagas'
+          ? o.status === 'paga'
+          // Cliente: visão padrão = em andamento (OS pagas ficam em Finalizadas)
+          : !statusFilter && isClienteRole
+            ? o.status !== 'paga'
+            : statusFilter
+              ? o.status === statusFilter
+              : true;
     return matchSearch && matchStatus;
   });
 
@@ -976,7 +985,7 @@ export default function ServiceOrdersPage() {
           <input value={search} onChange={(e) => setSearch(e.target.value)} className="form-input pl-9" placeholder="Buscar por OS, título ou cliente..." />
         </div>
         <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="form-select w-full sm:w-52">
-          <option value="">Todos os status</option>
+          <option value="">{isCliente ? 'Em andamento' : 'Todos os status'}</option>
           {isCliente && (
             <option value="aguardando_confirmacao_cliente">Aguardando a sua aprovação</option>
           )}
@@ -984,11 +993,18 @@ export default function ServiceOrdersPage() {
           {isCliente && (
             <option value="faturada">Pendente de pagamento</option>
           )}
+          {isCliente && (
+            <option value="finalizadas_pagas">Finalizadas (pagas)</option>
+          )}
           {!isCliente && (
             <option value="faturada_atrasada">Faturadas atrasadas</option>
           )}
           {Object.entries(OS_STATUS_LABELS)
-            .filter(([k]) => !isCliente || (k !== 'aguardando_confirmacao_cliente' && k !== 'faturada'))
+            .filter(([k]) => !isCliente || (
+              k !== 'aguardando_confirmacao_cliente'
+              && k !== 'faturada'
+              && k !== 'paga'
+            ))
             .map(([k]) => (
               <option key={k} value={k}>{osStatusLabel(k)}</option>
             ))}
