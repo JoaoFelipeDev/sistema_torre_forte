@@ -172,6 +172,27 @@ export default function ClienteDashboard() {
         </button>
       </div>
 
+      {contract ? (
+        <motion.div {...panelMotion} className="dashboard-panel">
+          <div className="mb-5 flex flex-wrap items-center gap-2 border-b border-accent-gray/60 pb-4">
+            <FileText size={16} className="text-brass-500" />
+            <h3 className="text-xs font-display font-semibold uppercase tracking-wider text-fog-100">
+              Resumo do contrato
+            </h3>
+            <span className="font-mono text-sm font-semibold text-brass-500">{contract.contract_number}</span>
+            <span className="badge bg-signal-green-600/10 text-signal-green-600">Ativo</span>
+            <span className="ml-auto text-xs text-steel-500">
+              {formatDate(contract.start_date)} — {formatDate(contract.end_date)}
+            </span>
+          </div>
+          <ClientContractSummary contract={contract} orders={orders} />
+        </motion.div>
+      ) : (
+        <div className="dashboard-panel py-10 text-center text-sm text-steel-500">
+          Nenhum contrato ativo. Cadastre o primeiro contrato com o gestor.
+        </div>
+      )}
+
       <div ref={kpiRef} className="grid grid-cols-2 lg:grid-cols-5 gap-3 md:gap-4" data-testid="cliente-os-kpis">
         <KpiCard label="OS em Andamento" value={kpis.osAbertas} icon={<Clock size={18} />} accent="lime" />
         <KpiCard label="Frota Total" value={kpis.frotaTotal} icon={<Truck size={18} />} accent="steel" />
@@ -191,93 +212,6 @@ export default function ClienteDashboard() {
         <div className="grid grid-cols-2 gap-3 md:gap-4">
           <KpiCard label="Preventiva Atrasada" value={preventiveStats.overdue} icon={<Wrench size={18} />} accent="steel" />
           <KpiCard label="Preventiva Vencendo" value={preventiveStats.due_soon} icon={<Calendar size={18} />} accent="lime" />
-        </div>
-      )}
-
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 min-w-0">
-        <motion.div {...panelMotion} className="xl:col-span-7 dashboard-panel min-w-0">
-          <div className="flex items-center justify-between mb-4">
-            <h3 className="text-xs font-display font-semibold text-fog-100 uppercase tracking-wider">Evolução Mensal de OS</h3>
-            <div className="flex gap-3 text-[10px] text-steel-400">
-              <span className="flex items-center gap-1"><span className="w-3 h-0.5 bg-brass-500 inline-block" /> Concluídas</span>
-              <span className="flex items-center gap-1"><span className="w-3 h-0.5 bg-accent-purple inline-block" /> Total</span>
-            </div>
-          </div>
-          <OsTrendChart data={trendData} />
-        </motion.div>
-
-        <motion.div {...panelMotion} className="xl:col-span-5 dashboard-panel">
-          <h3 className="text-xs font-display font-semibold text-fog-100 uppercase tracking-wider mb-4">SLA / Conclusão</h3>
-          <div className="flex items-center justify-around gap-4">
-            <DonutChart data={osStatusDonut} centerValue={`${completionPct}%`} centerLabel="Concluídas" />
-          </div>
-        </motion.div>
-
-        <motion.div {...panelMotion} className="xl:col-span-4 dashboard-panel">
-          <h3 className="text-xs font-display font-semibold text-fog-100 uppercase tracking-wider mb-4">OS por Status</h3>
-          <DonutChart data={osStatusDonut} size={120} strokeWidth={18} />
-        </motion.div>
-
-        <motion.div {...panelMotion} className="xl:col-span-4 dashboard-panel" data-testid="cliente-frota-kpis">
-          <h3 className="text-xs font-display font-semibold text-fog-100 uppercase tracking-wider mb-4">Mix de Frota</h3>
-          <DonutChart
-            data={fleetDonut}
-            size={120}
-            strokeWidth={18}
-            centerValue={String(frotaTotal)}
-            centerLabel="Ativos"
-          />
-          <div className="mt-4 grid grid-cols-2 gap-2 text-xs">
-            {[
-              { label: 'Veículos', value: fleet.vehicles, icon: Car },
-              { label: 'Embarcações', value: fleet.vessels, icon: Anchor },
-              { label: 'Máquinas', value: fleet.machines, icon: Truck },
-              { label: 'Aeronaves', value: fleet.aircraft, icon: Plane },
-            ]
-              .filter(({ value }) => value > 0)
-              .map(({ label, value, icon: Icon }) => (
-              <div key={label} className="flex items-center gap-2 text-steel-400">
-                <Icon size={13} className="text-brass-500" />
-                <span>{label}</span>
-                <span className="ml-auto font-mono text-fog-100">{value}</span>
-              </div>
-            ))}
-          </div>
-        </motion.div>
-
-        <motion.div {...panelMotion} className="xl:col-span-4 dashboard-panel">
-          <h3 className="text-xs font-display font-semibold text-fog-100 uppercase tracking-wider mb-4">OS Concluídas</h3>
-          <DonutChart
-            data={osStatusDonut}
-            size={120}
-            strokeWidth={18}
-            centerValue={`${completionPct}%`}
-            centerLabel="Taxa"
-          />
-          <p className="mt-4 text-center text-xs text-steel-500">
-            {orders.filter((o) => ['finalizada', 'faturada', 'paga'].includes(o.status)).length} de {orders.length} ordens
-          </p>
-        </motion.div>
-      </div>
-
-      {contract ? (
-        <motion.div {...panelMotion} className="dashboard-panel">
-          <div className="mb-5 flex flex-wrap items-center gap-2 border-b border-accent-gray/60 pb-4">
-            <FileText size={16} className="text-brass-500" />
-            <h3 className="text-xs font-display font-semibold uppercase tracking-wider text-fog-100">
-              Resumo do contrato
-            </h3>
-            <span className="font-mono text-sm font-semibold text-brass-500">{contract.contract_number}</span>
-            <span className="badge bg-signal-green-600/10 text-signal-green-600">Ativo</span>
-            <span className="ml-auto text-xs text-steel-500">
-              {formatDate(contract.start_date)} — {formatDate(contract.end_date)}
-            </span>
-          </div>
-          <ClientContractSummary contract={contract} orders={orders} />
-        </motion.div>
-      ) : (
-        <div className="dashboard-panel py-10 text-center text-sm text-steel-500">
-          Nenhum contrato ativo. Cadastre o primeiro contrato com o gestor.
         </div>
       )}
 
@@ -347,6 +281,72 @@ export default function ClienteDashboard() {
             </tbody>
           </table>
         </div>
+      </div>
+
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 min-w-0">
+        <motion.div {...panelMotion} className="xl:col-span-7 dashboard-panel min-w-0">
+          <div className="flex items-center justify-between mb-4">
+            <h3 className="text-xs font-display font-semibold text-fog-100 uppercase tracking-wider">Evolução Mensal de OS</h3>
+            <div className="flex gap-3 text-[10px] text-steel-400">
+              <span className="flex items-center gap-1"><span className="w-3 h-0.5 bg-brass-500 inline-block" /> Concluídas</span>
+              <span className="flex items-center gap-1"><span className="w-3 h-0.5 bg-accent-purple inline-block" /> Total</span>
+            </div>
+          </div>
+          <OsTrendChart data={trendData} />
+        </motion.div>
+
+        <motion.div {...panelMotion} className="xl:col-span-5 dashboard-panel">
+          <h3 className="text-xs font-display font-semibold text-fog-100 uppercase tracking-wider mb-4">SLA / Conclusão</h3>
+          <div className="flex items-center justify-around gap-4">
+            <DonutChart data={osStatusDonut} centerValue={`${completionPct}%`} centerLabel="Concluídas" />
+          </div>
+        </motion.div>
+
+        <motion.div {...panelMotion} className="xl:col-span-4 dashboard-panel">
+          <h3 className="text-xs font-display font-semibold text-fog-100 uppercase tracking-wider mb-4">OS por Status</h3>
+          <DonutChart data={osStatusDonut} size={120} strokeWidth={18} />
+        </motion.div>
+
+        <motion.div {...panelMotion} className="xl:col-span-4 dashboard-panel" data-testid="cliente-frota-kpis">
+          <h3 className="text-xs font-display font-semibold text-fog-100 uppercase tracking-wider mb-4">Mix de Frota</h3>
+          <DonutChart
+            data={fleetDonut}
+            size={120}
+            strokeWidth={18}
+            centerValue={String(frotaTotal)}
+            centerLabel="Ativos"
+          />
+          <div className="mt-4 grid grid-cols-2 gap-2 text-xs">
+            {[
+              { label: 'Veículos', value: fleet.vehicles, icon: Car },
+              { label: 'Embarcações', value: fleet.vessels, icon: Anchor },
+              { label: 'Máquinas', value: fleet.machines, icon: Truck },
+              { label: 'Aeronaves', value: fleet.aircraft, icon: Plane },
+            ]
+              .filter(({ value }) => value > 0)
+              .map(({ label, value, icon: Icon }) => (
+              <div key={label} className="flex items-center gap-2 text-steel-400">
+                <Icon size={13} className="text-brass-500" />
+                <span>{label}</span>
+                <span className="ml-auto font-mono text-fog-100">{value}</span>
+              </div>
+            ))}
+          </div>
+        </motion.div>
+
+        <motion.div {...panelMotion} className="xl:col-span-4 dashboard-panel">
+          <h3 className="text-xs font-display font-semibold text-fog-100 uppercase tracking-wider mb-4">OS Concluídas</h3>
+          <DonutChart
+            data={osStatusDonut}
+            size={120}
+            strokeWidth={18}
+            centerValue={`${completionPct}%`}
+            centerLabel="Taxa"
+          />
+          <p className="mt-4 text-center text-xs text-steel-500">
+            {orders.filter((o) => ['finalizada', 'faturada', 'paga'].includes(o.status)).length} de {orders.length} ordens
+          </p>
+        </motion.div>
       </div>
     </div>
   );
