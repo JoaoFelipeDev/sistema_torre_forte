@@ -115,6 +115,7 @@ export default function Sidebar({ activeModule, onNavigate }: SidebarProps) {
     { id: 'service-orders', label: 'Chamados', icon: <ClipboardList size={18} /> },
     { id: 'preventive-plans', label: 'Preventiva', icon: <Wrench size={18} /> },
     { id: 'budgets', label: 'Cotações', icon: <DollarSign size={18} /> },
+    { id: 'financeiro', label: 'Financeiro', icon: <BarChart3 size={18} /> },
     { id: 'contracts', label: 'Meu Contrato', icon: <FileText size={18} /> },
     { id: 'fuel-supplies', label: 'Abastecimentos', icon: <Fuel size={18} /> },
   ];

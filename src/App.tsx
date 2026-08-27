@@ -35,6 +35,7 @@ import GestorFinancialPage from './pages/gestor/GestorFinancialPage';
 // Cliente pages
 import ClienteDashboard from './pages/cliente/ClienteDashboard';
 import ClienteBudgetsPage from './pages/cliente/ClienteBudgetsPage';
+import ClienteFinancialPage from './pages/cliente/ClienteFinancialPage';
 
 // Credenciado pages
 import CredenciadoDashboard from './pages/credenciado/CredenciadoDashboard';
@@ -118,6 +119,7 @@ function AppContent() {
         case 'service-orders': return <ServiceOrdersPage />;
         case 'preventive-plans': return <PreventivePlansPage />;
         case 'budgets': return <ClienteBudgetsPage />;
+        case 'financeiro': return <ClienteFinancialPage />;
         case 'contracts': return <ContractsPage />;
         case 'fuel-supplies': return <FuelSuppliesPage />;
         default: return <ClienteDashboard />;
