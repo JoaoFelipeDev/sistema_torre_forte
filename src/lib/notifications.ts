@@ -273,22 +273,22 @@ export const URGENT_CATEGORY_META: Record<
   responder_hoje: {
     label: 'Urgente · Responder hoje',
     labelClass: 'text-signal-red-600',
-    cardClass: 'border-signal-red-600/25 bg-signal-red-600/[0.06]',
+    cardClass: 'border border-accent-gray border-l-4 border-l-signal-red-600 bg-paper',
   },
   liberar_execucao: {
     label: 'Liberar execução',
     labelClass: 'text-accent-orange',
-    cardClass: 'border-accent-orange/35 bg-accent-orange/[0.08]',
+    cardClass: 'border border-accent-gray border-l-4 border-l-accent-orange bg-paper',
   },
   aguardando_cliente: {
     label: 'Aguardando escolha do cliente',
     labelClass: 'text-amber-700',
-    cardClass: 'border-amber-500/35 bg-amber-500/[0.08]',
+    cardClass: 'border border-accent-gray border-l-4 border-l-amber-500 bg-paper',
   },
   informativo: {
     label: 'Informativo',
-    labelClass: 'text-steel-500',
-    cardClass: 'border-accent-gray bg-canvas',
+    labelClass: 'text-steel-600',
+    cardClass: 'border border-accent-gray border-l-4 border-l-steel-400 bg-paper',
   },
 };
 

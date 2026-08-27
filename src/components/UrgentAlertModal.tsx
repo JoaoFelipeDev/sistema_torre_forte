@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { AlertTriangle, X } from 'lucide-react';
 import {
   AppNotification,
@@ -25,13 +26,21 @@ export default function UrgentAlertModal({
   onNavigate,
   onAcknowledge,
 }: UrgentAlertModalProps) {
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (open) setSelectedId(null);
+  }, [open, items]);
+
   if (!open || items.length === 0) return null;
 
-  const primary = items[0];
   const groups = groupUrgentNotifications(items);
   const hasCritical = items.some((n) => getNotificationPriority(n) === 'critical');
   const hasRelease = items.some((n) => n.type === 'orcamento_aprovado');
   const headerUrgent = hasCritical || hasRelease;
+
+  const resolveTarget = (selectedId ? items.find((n) => n.id === selectedId) : null) ?? items[0];
+  const resolveLabel = selectedId ? getUrgentResolveLabel(resolveTarget) : 'Ir resolver';
 
   function handleResolve(n: AppNotification) {
     navigateToNotification(n, onNavigate);
@@ -70,7 +79,7 @@ export default function UrgentAlertModal({
           </button>
         </div>
 
-        <div className="px-5 py-4 space-y-4 max-h-[min(24rem,60vh)] overflow-y-auto bg-paper">
+        <div className="px-5 py-4 space-y-4 max-h-[min(24rem,60vh)] overflow-y-auto bg-canvas">
           {groups.map(({ category, items: groupItems }) => {
             const meta = URGENT_CATEGORY_META[category];
             return (
@@ -79,47 +88,53 @@ export default function UrgentAlertModal({
                   {meta.label}
                 </p>
                 <div className="space-y-2">
-                  {groupItems.map((n) => (
-                    <div
-                      key={n.id}
-                      className={`rounded-xl border px-3 py-2.5 ${meta.cardClass}`}
-                      data-testid={`urgent-modal-item-${n.id}`}
-                    >
-                      <button
-                        type="button"
-                        onClick={() => handleResolve(n)}
-                        className="w-full text-left hover:opacity-90 transition-opacity"
+                  {groupItems.map((n) => {
+                    const isSelected = selectedId === n.id;
+                    return (
+                      <div
+                        key={n.id}
+                        className={`rounded-xl px-3 py-2.5 transition-shadow ${meta.cardClass} ${
+                          isSelected ? 'ring-2 ring-brass-500 shadow-sm' : 'hover:shadow-sm'
+                        }`}
+                        data-testid={`urgent-modal-item-${n.id}`}
                       >
-                        <p className="text-sm font-semibold text-ink leading-snug">{n.title}</p>
-                        <p className="text-xs text-ink-muted mt-1 leading-relaxed">{n.message}</p>
-                        <p className="text-[10px] text-steel-500 mt-1.5">{formatDatetime(n.created_at)}</p>
-                      </button>
-                      {isAcknowledgeableNotification(n) && onAcknowledge && (
                         <button
                           type="button"
-                          onClick={() => handleAcknowledge(n)}
-                          className="mt-2 text-xs font-semibold text-steel-500 hover:text-ink underline-offset-2 hover:underline"
-                          data-testid={`urgent-modal-acknowledge-${n.id}`}
+                          onClick={() => setSelectedId(n.id)}
+                          className="w-full text-left"
+                          aria-pressed={isSelected}
                         >
-                          Ciente — ignorar esta proposta recusada
+                          <p className="text-sm font-semibold text-ink leading-snug">{n.title}</p>
+                          <p className="text-xs text-ink/85 mt-1 leading-relaxed">{n.message}</p>
+                          <p className="text-[11px] text-steel-600 mt-1.5">{formatDatetime(n.created_at)}</p>
                         </button>
-                      )}
-                    </div>
-                  ))}
+                        {isAcknowledgeableNotification(n) && onAcknowledge && (
+                          <button
+                            type="button"
+                            onClick={() => handleAcknowledge(n)}
+                            className="mt-2 text-xs font-semibold text-steel-600 hover:text-ink underline-offset-2 hover:underline"
+                            data-testid={`urgent-modal-acknowledge-${n.id}`}
+                          >
+                            Ciente — ignorar esta proposta recusada
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
               </section>
             );
           })}
         </div>
 
-        <div className="flex flex-col-reverse sm:flex-row justify-end gap-2 px-5 py-4 border-t border-accent-gray bg-canvas">
+        <div className="flex flex-col-reverse sm:flex-row justify-end gap-2 px-5 py-4 border-t border-accent-gray bg-paper">
           <button type="button" onClick={onClose} className="btn-secondary" data-testid="urgent-modal-dismiss">
             Continuar depois
           </button>
-          {isAcknowledgeableNotification(primary) && onAcknowledge && (
+          {isAcknowledgeableNotification(resolveTarget) && onAcknowledge && selectedId && (
             <button
               type="button"
-              onClick={() => handleAcknowledge(primary)}
+              onClick={() => handleAcknowledge(resolveTarget)}
               className="btn-secondary"
               data-testid="urgent-modal-acknowledge-primary"
             >
@@ -128,11 +143,11 @@ export default function UrgentAlertModal({
           )}
           <button
             type="button"
-            onClick={() => handleResolve(primary)}
+            onClick={() => handleResolve(resolveTarget)}
             className={headerUrgent ? 'btn-primary bg-signal-red-600 hover:bg-signal-red-700 border-signal-red-600' : 'btn-primary'}
             data-testid="urgent-modal-resolve"
           >
-            {getUrgentResolveLabel(primary)}
+            {resolveLabel}
           </button>
         </div>
       </div>
