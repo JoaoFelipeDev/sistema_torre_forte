@@ -13,7 +13,7 @@ import type { ExportColumn, ExportSummaryItem } from '../../lib/export';
 import { BUDGET_STATUS_COLORS, BUDGET_STATUS_LABELS, formatCurrency, formatDate } from '../../lib/utils';
 import { useAuth } from '../../contexts/AuthContext';
 import { notifyClientUsers, notifyCredenciadoUsers, resolveNotificationsForServiceOrder } from '../../lib/notifications';
-import { notifyPropostaEnviada } from '../../lib/os-workflow';
+import { notifyPropostaEnviada, fetchOsNotifySource, notifyPropostaRecusadaCredenciado } from '../../lib/os-workflow';
 import { submitBudgetProposal } from '../../lib/budget-submit';
 import { budgetNetTotal, osLineFinance } from '../../lib/credenciado-finance';
 import { consumeOpenBudgetOsId, OPEN_TARGET_EVENT } from '../../contexts/NavigationContext';
@@ -213,16 +213,11 @@ export default function BudgetsPage() {
     const selectedOs = serviceOrders.find((o) => o.id === form.service_order_id);
     if (selectedOs?.client_id) {
       const cred = credenciados.find((c) => c.id === form.credenciado_id);
+      const osSource = await fetchOsNotifySource(form.service_order_id);
       await notifyPropostaEnviada(
-        {
-          id: form.service_order_id,
-          os_number: selectedOs.os_number,
-          title: selectedOs.title,
-          client_id: selectedOs.client_id,
-          credenciado_id: form.credenciado_id,
-        },
+        osSource ?? selectedOs,
         formatCurrency(grandTotal),
-        cred?.razao_social
+        cred?.razao_social,
       );
     }
 
@@ -289,14 +284,21 @@ export default function BudgetsPage() {
       : `Orçamento da ${osNum} reprovado. Motivo: ${reason}`;
 
     const osId = selectedBudget.service_order_id;
+    const osSource = await fetchOsNotifySource(osId);
+    const rejectReason = wasApproved
+      ? `Orçamento reprovado com estorno de ${formatCurrency(budgetNetTotal(selectedBudget))}. ${reason}`
+      : reason;
+
     await Promise.all([
-      notifyCredenciadoUsers(
+      notifyPropostaRecusadaCredenciado(
+        osSource ?? {
+          id: osId,
+          os_number: osNum,
+          title: selectedBudget.service_orders?.title ?? '',
+          client_id: clientId ?? '',
+        },
         credId,
-        'Orçamento reprovado',
-        msg,
-        'orcamento_reprovado',
-        'service-orders',
-        { service_order_id: osId }
+        rejectReason,
       ),
       clientId && wasApproved
         ? notifyClientUsers(clientId, 'Estorno de empenho', msg, 'orcamento_reprovado', 'cliente-dashboard', { service_order_id: osId })

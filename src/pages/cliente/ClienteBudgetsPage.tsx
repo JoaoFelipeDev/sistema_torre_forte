@@ -6,8 +6,13 @@ import { ApproveBudgetResult, Budget, BudgetItem, Contract, Credenciado, Service
 import Modal from '../../components/Modal';
 import BudgetApprovalModal from '../../components/financial/BudgetApprovalModal';
 import { BUDGET_STATUS_COLORS, BUDGET_STATUS_LABELS, formatCurrency, formatDate } from '../../lib/utils';
-import { notifyCredenciadoUsers, resolveNotificationsForServiceOrder } from '../../lib/notifications';
-import { notifyClienteEscolheuProposta } from '../../lib/os-workflow';
+import { resolveNotificationsForServiceOrder } from '../../lib/notifications';
+import {
+  fetchOsNotifySource,
+  notifyClienteEscolheuProposta,
+  notifyPropostaNaoSelecionada,
+  notifyPropostaRecusadaCredenciado,
+} from '../../lib/os-workflow';
 import { printOsFormalDocumentById } from '../../lib/os-formal-document';
 import { toast } from '../../lib/toast';
 import { consumeOpenBudgetOsId, OPEN_TARGET_EVENT } from '../../contexts/NavigationContext';
@@ -137,8 +142,10 @@ export default function ClienteBudgetsPage() {
       (b) => b.service_order_id === selectedBudget.service_order_id && b.id !== selectedBudget.id && b.status === 'pendente'
     );
 
+    const osSource = await fetchOsNotifySource(selectedBudget.service_order_id);
+
     await notifyClienteEscolheuProposta(
-      {
+      osSource ?? {
         id: selectedBudget.service_order_id,
         os_number: osNum,
         title: selectedBudget.service_orders?.title ?? '',
@@ -146,19 +153,20 @@ export default function ClienteBudgetsPage() {
         credenciado_id: selectedBudget.credenciado_id,
       },
       formatCurrency(result.amount),
-      selectedBudget.credenciados?.razao_social
+      selectedBudget.credenciados?.razao_social,
     );
 
     await Promise.all([
       ...losers.map((l) =>
-        notifyCredenciadoUsers(
+        notifyPropostaNaoSelecionada(
+          osSource ?? {
+            id: selectedBudget.service_order_id,
+            os_number: osNum,
+            title: selectedBudget.service_orders?.title ?? '',
+            client_id: selectedBudget.service_orders?.client_id ?? profile!.client_id!,
+          },
           l.credenciado_id,
-          'Proposta não selecionada',
-          `Outra proposta foi escolhida para ${osNum}.`,
-          'orcamento_reprovado',
-          'service-orders',
-          { service_order_id: selectedBudget.service_order_id }
-        )
+        ),
       ),
       resolveNotificationsForServiceOrder(selectedBudget.service_order_id, ['orcamento_enviado']),
     ]);
@@ -176,13 +184,16 @@ export default function ClienteBudgetsPage() {
     if (error) throw new Error(error.message);
 
     const osNum = selectedBudget.service_orders?.os_number ?? 'OS';
-    await notifyCredenciadoUsers(
+    const osSource = await fetchOsNotifySource(selectedBudget.service_order_id);
+    await notifyPropostaRecusadaCredenciado(
+      osSource ?? {
+        id: selectedBudget.service_order_id,
+        os_number: osNum,
+        title: selectedBudget.service_orders?.title ?? '',
+        client_id: selectedBudget.service_orders?.client_id ?? profile!.client_id!,
+      },
       selectedBudget.credenciado_id,
-      'Proposta recusada',
-      `Proposta para ${osNum} recusada pelo cliente. Motivo: ${reason}`,
-      'orcamento_reprovado',
-      'service-orders',
-      { service_order_id: selectedBudget.service_order_id }
+      reason,
     );
 
     const remainingPending = budgets.filter(

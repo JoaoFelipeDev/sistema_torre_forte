@@ -296,16 +296,7 @@ export default function ServiceOrdersPage() {
         .eq('id', detail.id);
       if (!updError) {
         detail = { ...detail, status: 'em_analise' };
-        await notifyOsStatusChange(
-          {
-            id: detail.id,
-            os_number: detail.os_number,
-            title: detail.title,
-            client_id: detail.client_id,
-            credenciado_id: detail.credenciado_id,
-          },
-          'em_analise',
-        );
+        await notifyOsStatusChange(detail, 'em_analise');
         await resolveNotificationsForServiceOrder(detail.id, ['os_aberta']);
         setOrders((prev) =>
           prev.map((o) => (o.id === detail.id ? { ...o, status: 'em_analise' } : o)),
@@ -427,13 +418,13 @@ export default function ServiceOrdersPage() {
       const { error: e } = await supabase.from('service_orders').update(payload).eq('id', editing.id);
       if (e) { setError('Erro ao atualizar OS.'); setSaving(false); return; }
 
-      const ctx = { id: editing.id, os_number: editing.os_number, title: form.title, client_id: form.client_id, credenciado_id: payload.credenciado_id };
+      const notifyOs = { ...editing, ...payload, clients: editing.clients, vehicles: editing.vehicles, vessels: editing.vessels };
       if (payload.status !== prev.status) {
-        await notifyOsStatusChange(ctx, payload.status);
+        await notifyOsStatusChange(notifyOs, payload.status);
       }
       if (payload.credenciado_id && payload.credenciado_id !== prev.credenciado_id && payload.status === 'aguardando_orcamento') {
         const cred = credenciados.find((c) => c.id === payload.credenciado_id);
-        await notifyOsEncaminhada(ctx, cred?.razao_social);
+        await notifyOsEncaminhada({ ...notifyOs, credenciado_id: payload.credenciado_id }, cred?.razao_social);
       }
     } else {
       const { data: created, error: e } = await supabase
@@ -482,14 +473,8 @@ export default function ServiceOrdersPage() {
     for (const credId of forwardCredenciadoIds) {
       const cred = credenciados.find((c) => c.id === credId);
       await notifyOsEncaminhada(
-        {
-          id: selectedOS.id,
-          os_number: selectedOS.os_number,
-          title: selectedOS.title,
-          client_id: selectedOS.client_id,
-          credenciado_id: credId,
-        },
-        cred?.razao_social
+        { ...selectedOS, credenciado_id: credId },
+        cred?.razao_social,
       );
     }
 
@@ -528,16 +513,9 @@ export default function ServiceOrdersPage() {
       return;
     }
 
-    const ctx = {
-      id: selectedOS.id,
-      os_number: selectedOS.os_number,
-      title: selectedOS.title,
-      client_id: selectedOS.client_id,
-      credenciado_id: selectedOS.credenciado_id,
-    };
     await Promise.all([
-      notifyCredenciadoLiberacao(ctx, formatDatetime(deadlineIso), releaseNotes.trim() || undefined),
-      notifyOsStatusChange(ctx, 'aprovada', { extra: `Prazo de execução: ${formatDatetime(deadlineIso)}` }),
+      notifyCredenciadoLiberacao(selectedOS, formatDatetime(deadlineIso), releaseNotes.trim() || undefined),
+      notifyOsStatusChange(selectedOS, 'aprovada', { extra: `Prazo de execução: ${formatDatetime(deadlineIso)}` }),
       resolveNotificationsForServiceOrder(selectedOS.id, ['orcamento_enviado', 'os_aberta']),
     ]);
 
@@ -612,11 +590,11 @@ export default function ServiceOrdersPage() {
       return;
     }
 
-    const ctx = { id: os.id, os_number: os.os_number, title: os.title, client_id: os.client_id, credenciado_id: os.credenciado_id };
+    const ctx = os;
 
     if (status === 'aguardando_orcamento' && os.credenciado_id) {
       const cred = credenciados.find((c) => c.id === os.credenciado_id);
-      await notifyOsEncaminhada({ ...ctx, credenciado_id: os.credenciado_id }, cred?.razao_social);
+      await notifyOsEncaminhada(ctx, cred?.razao_social);
     } else {
       await notifyOsStatusChange(ctx, status);
     }

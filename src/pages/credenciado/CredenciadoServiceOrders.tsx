@@ -447,14 +447,8 @@ export default function CredenciadoServiceOrders() {
     }
 
     await notifyPropostaEnviada(
-      {
-        id: budgetModalOS.id,
-        os_number: budgetModalOS.os_number,
-        title: budgetModalOS.title,
-        client_id: budgetModalOS.client_id,
-        credenciado_id: profile!.credenciado_id!,
-      },
-      formatCurrency(netTotal)
+      budgetModalOS,
+      formatCurrency(netTotal),
     );
 
     await resolveNotificationsForServiceOrder(budgetModalOS.id, ['os_encaminhada', 'orcamento_reprovado']);
@@ -481,17 +475,7 @@ export default function CredenciadoServiceOrders() {
       return;
     }
 
-    await notifyOsStatusChange(
-      {
-        id: os.id,
-        os_number: os.os_number,
-        title: os.title,
-        client_id: os.client_id,
-        credenciado_id: os.credenciado_id,
-      },
-      newStatus as OsStatus,
-      { notifyGestor: true }
-    );
+    await notifyOsStatusChange(os, newStatus as OsStatus, { notifyGestor: true });
 
     if (['em_execucao', 'finalizada', 'faturada'].includes(newStatus)) {
       await resolveNotificationsForServiceOrder(os.id, ['os_encaminhada', 'orcamento_reprovado']);

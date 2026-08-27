@@ -1,5 +1,6 @@
 import { AlertTriangle, X } from 'lucide-react';
 import { AppNotification, getNotificationPriority, isAcknowledgeableNotification, navigateToNotification } from '../lib/notifications';
+import { formatDatetime } from '../lib/utils';
 
 interface UrgentAlertModalProps {
   open: boolean;
@@ -70,6 +71,7 @@ export default function UrgentAlertModal({
               >
                 <p className="text-sm font-semibold text-ink">{n.title}</p>
                 <p className="text-xs text-ink-muted mt-1">{n.message}</p>
+                <p className="text-[10px] text-steel-500 mt-1">{formatDatetime(n.created_at)}</p>
               </button>
               {isAcknowledgeableNotification(n) && onAcknowledge && (
                 <button
