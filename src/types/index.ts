@@ -98,8 +98,12 @@ export interface Contract {
   payment_term_days?: number;
   /** @deprecated Pagamento da oficina usa payment_days_after_close no credenciado */
   credenciado_payment_buffer_days?: number;
-  /** Desconto da licitação (%). Oficina não edita. */
+  /** Desconto da licitação (%). @deprecated Preferir parts/services_discount_percent */
   contractual_discount_percent?: number;
+  /** Desconto % em peças na cotação (contrato). Oficina não edita. */
+  parts_discount_percent?: number;
+  /** Desconto % em serviços e M.O. na cotação. Oficina não edita. */
+  services_discount_percent?: number;
   /** Destinatário retém impostos federais na NF */
   tax_withholding?: boolean;
   /** Alvo do contrato para relatórios (serviço, material, misto) */

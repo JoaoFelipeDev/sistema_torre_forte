@@ -2,7 +2,7 @@ import { supabase } from './supabase';
 import { ServiceOrder } from '../types';
 
 export const CREDENCIADO_OS_SELECT =
-  '*, clients(razao_social), vehicles(plate, brand, model), vessels(name), contracts(contract_number, contractual_discount_percent, tax_withholding)';
+  '*, clients(razao_social), vehicles(plate, brand, model), vessels(name), contracts(contract_number, contractual_discount_percent, parts_discount_percent, services_discount_percent, tax_withholding)';
 
 export type CredenciadoServiceOrder = Omit<ServiceOrder, 'clients' | 'vehicles' | 'vessels' | 'contracts'> & {
   clients?: { razao_social: string };
@@ -11,6 +11,8 @@ export type CredenciadoServiceOrder = Omit<ServiceOrder, 'clients' | 'vehicles' 
   contracts?: {
     contract_number?: string;
     contractual_discount_percent?: number;
+    parts_discount_percent?: number;
+    services_discount_percent?: number;
     tax_withholding?: boolean;
   };
 };

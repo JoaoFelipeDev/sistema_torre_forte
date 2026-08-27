@@ -12,6 +12,7 @@ import { notifyPropostaEnviada, notifyOsStatusChange } from '../../lib/os-workfl
 import { toast } from '../../lib/toast';
 import { submitBudgetProposal } from '../../lib/budget-submit';
 import { printBudgetProposal } from '../../lib/budget-proposal-document';
+import { resolveQuoteDiscounts } from '../../lib/finance';
 import { lineItemNet, osLineFinance, summarizeBudgetItems } from '../../lib/credenciado-finance';
 import { printOsFormalDocumentById } from '../../lib/os-formal-document';
 import { consumeOpenServiceOrderId, OPEN_TARGET_EVENT } from '../../contexts/NavigationContext';
@@ -110,6 +111,7 @@ export default function CredenciadoServiceOrders() {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [budgetModalOS, setBudgetModalOS] = useState<OSWithRelations | null>(null);
   const [credenciadoDiscounts, setCredenciadoDiscounts] = useState<CredenciadoDiscounts>({ parts: 0, services: 0 });
+  const [quoteDiscountSource, setQuoteDiscountSource] = useState<'contract' | 'credenciado'>('credenciado');
   const [torreFeePercent, setTorreFeePercent] = useState(0);
   const [invoiceModalOS, setInvoiceModalOS] = useState<OSWithRelations | null>(null);
   const [invoiceNumber, setInvoiceNumber] = useState('');
@@ -305,10 +307,10 @@ export default function CredenciadoServiceOrders() {
 
   async function openBudgetModal(os: OSWithRelations) {
     setBudgetModalOS(os);
-    setContractDiscount(Number(os.contracts?.contractual_discount_percent ?? 0));
+    setContractDiscount(0);
     setError('');
 
-    let discounts: CredenciadoDiscounts = { parts: 0, services: 0 };
+    let credDefaults: CredenciadoDiscounts = { parts: 0, services: 0 };
     const credId = profile?.credenciado_id;
     if (credId) {
       const { data } = await supabase
@@ -316,16 +318,19 @@ export default function CredenciadoServiceOrders() {
         .select('parts_discount_percent, services_discount_percent, torre_fee_percent')
         .eq('id', credId)
         .maybeSingle();
-      discounts = {
+      credDefaults = {
         parts: Number(data?.parts_discount_percent ?? 0),
         services: Number(data?.services_discount_percent ?? 0),
       };
       setTorreFeePercent(Number(data?.torre_fee_percent ?? 0));
     }
-    setCredenciadoDiscounts(discounts);
+
+    const resolved = resolveQuoteDiscounts(os.contracts ?? null, credDefaults);
+    setCredenciadoDiscounts({ parts: resolved.parts, services: resolved.services });
+    setQuoteDiscountSource(resolved.source);
     setBudgetForm({
       ...EMPTY_BUDGET,
-      items: [makeEmptyItem(discounts)],
+      items: [makeEmptyItem({ parts: resolved.parts, services: resolved.services })],
     });
   }
 
@@ -415,7 +420,7 @@ export default function CredenciadoServiceOrders() {
       return;
     }
     if (netTotal <= 0) {
-      setError('O valor líquido após o desconto contratual deve ser maior que zero.');
+      setError('O valor líquido da proposta deve ser maior que zero.');
       return;
     }
     setSaving(true);
@@ -811,9 +816,23 @@ export default function CredenciadoServiceOrders() {
           </div>
 
           <div className="rounded-lg border border-steel-600/25 bg-navy-800/30 px-3 py-2 text-xs text-steel-400">
-            Descontos do credenciado (cadastro): peças <strong className="text-fog-200">{credenciadoDiscounts.parts.toLocaleString('pt-BR')}%</strong>
-            {' · '}serviços/material <strong className="text-fog-200">{credenciadoDiscounts.services.toLocaleString('pt-BR')}%</strong>
-            {' — '}aplicados automaticamente; a oficina não altera na proposta.
+            {quoteDiscountSource === 'contract' ? (
+              <>
+                Descontos do <strong className="text-fog-200">contrato</strong>: peças{' '}
+                <strong className="text-fog-200">{credenciadoDiscounts.parts.toLocaleString('pt-BR')}%</strong>
+                {' · '}serviços/M.O.{' '}
+                <strong className="text-fog-200">{credenciadoDiscounts.services.toLocaleString('pt-BR')}%</strong>
+                {' — '}aplicados automaticamente nos itens; a oficina não altera.
+              </>
+            ) : (
+              <>
+                Descontos do credenciado (cadastro): peças{' '}
+                <strong className="text-fog-200">{credenciadoDiscounts.parts.toLocaleString('pt-BR')}%</strong>
+                {' · '}serviços/material{' '}
+                <strong className="text-fog-200">{credenciadoDiscounts.services.toLocaleString('pt-BR')}%</strong>
+                {' — '}aplicados automaticamente; a oficina não altera na proposta.
+              </>
+            )}
           </div>
 
           <div>
@@ -985,16 +1004,20 @@ export default function CredenciadoServiceOrders() {
             {budgetSummary.laborGross > 0 && <div className="flex justify-between"><span className="text-steel-400">Material</span><span>{formatCurrency(budgetSummary.laborGross)}</span></div>}
             {budgetSummary.laborDiscount > 0 && <div className="flex justify-between text-steel-500"><span>Desc. material</span><span>- {formatCurrency(budgetSummary.laborDiscount)}</span></div>}
             <div className="flex justify-between pt-1 border-t border-steel-600/25">
-              <span className="text-steel-400">Subtotal</span>
+              <span className="text-steel-400">Subtotal líquido</span>
               <span>{formatCurrency(grandTotal)}</span>
             </div>
-            <div className="flex justify-between">
-              <span className="text-steel-400">
-                Desconto contratual do órgão ({contractDiscount.toLocaleString('pt-BR')}%)
-              </span>
-              <span className="text-steel-400">- {formatCurrency(budgetSummary.contractualDiscount)}</span>
-            </div>
-            <p className="text-[11px] text-steel-500">Aplicado automaticamente pelo contrato. A oficina não altera este percentual.</p>
+            {contractDiscount > 0 && (
+              <>
+                <div className="flex justify-between">
+                  <span className="text-steel-400">
+                    Desconto contratual do órgão ({contractDiscount.toLocaleString('pt-BR')}%)
+                  </span>
+                  <span className="text-steel-400">- {formatCurrency(budgetSummary.contractualDiscount)}</span>
+                </div>
+                <p className="text-[11px] text-steel-500">Aplicado automaticamente pelo contrato. A oficina não altera este percentual.</p>
+              </>
+            )}
             <div className="flex justify-between font-bold text-base pt-2 border-t border-steel-600/25">
               <span>O cliente paga</span>
               <span className="text-emerald-700">{formatCurrency(netTotal)}</span>

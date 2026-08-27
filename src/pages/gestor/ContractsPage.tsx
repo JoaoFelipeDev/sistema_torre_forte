@@ -55,7 +55,8 @@ export default function ContractsPage() {
     notes: '',
     block_overdraft: true,
     payment_term_days: '30',
-    contractual_discount_percent: '0',
+    parts_discount_percent: '0',
+    services_discount_percent: '0',
     tax_withholding: false,
     contract_objective: 'servico' as ContractObjective,
     objective_description: '',
@@ -99,7 +100,7 @@ export default function ContractsPage() {
     setForm({
       contract_number: '', client_id: '', start_date: '', end_date: '', total_value: '',
       cost_center: '', status: 'ativo', notes: '', block_overdraft: true,
-      payment_term_days: '30', contractual_discount_percent: '0', tax_withholding: false,
+      payment_term_days: '30', parts_discount_percent: '0', services_discount_percent: '0', tax_withholding: false,
       contract_objective: 'servico', objective_description: '',
     });
     setError('');
@@ -125,7 +126,8 @@ export default function ContractsPage() {
       notes: c.notes ?? '',
       block_overdraft: c.block_overdraft !== false,
       payment_term_days: String(c.payment_term_days ?? 30),
-      contractual_discount_percent: String(c.contractual_discount_percent ?? 0),
+      parts_discount_percent: String(c.parts_discount_percent ?? c.contractual_discount_percent ?? 0),
+      services_discount_percent: String(c.services_discount_percent ?? c.contractual_discount_percent ?? 0),
       tax_withholding: c.tax_withholding === true,
       contract_objective: (c.contract_objective ?? 'servico') as ContractObjective,
       objective_description: c.objective_description ?? '',
@@ -142,9 +144,11 @@ export default function ContractsPage() {
     const value = parseFloat(form.total_value);
     if (isNaN(value) || value <= 0) { setError('Valor do contrato deve ser positivo.'); return; }
     const paymentTerm = parseInt(form.payment_term_days, 10);
-    const discountPct = parseFloat(form.contractual_discount_percent);
+    const partsDisc = parseFloat(form.parts_discount_percent);
+    const servicesDisc = parseFloat(form.services_discount_percent);
     if (isNaN(paymentTerm) || paymentTerm < 0) { setError('Prazo de recebimento (dias) inválido.'); return; }
-    if (isNaN(discountPct) || discountPct < 0 || discountPct > 100) { setError('Desconto contratual deve estar entre 0 e 100%.'); return; }
+    if (isNaN(partsDisc) || partsDisc < 0 || partsDisc > 100) { setError('Desconto de peças deve estar entre 0 e 100%.'); return; }
+    if (isNaN(servicesDisc) || servicesDisc < 0 || servicesDisc > 100) { setError('Desconto de serviços deve estar entre 0 e 100%.'); return; }
 
     setSaving(true);
     setError('');
@@ -160,7 +164,9 @@ export default function ContractsPage() {
       notes: form.notes,
       block_overdraft: form.block_overdraft,
       payment_term_days: paymentTerm,
-      contractual_discount_percent: discountPct,
+      parts_discount_percent: partsDisc,
+      services_discount_percent: servicesDisc,
+      contractual_discount_percent: 0,
       tax_withholding: form.tax_withholding,
       contract_objective: form.contract_objective,
       objective_description: form.objective_description.trim() || null,
@@ -382,7 +388,15 @@ export default function ContractsPage() {
                     <p className="text-steel-400 text-xs mt-0.5">
                       {formatDate(c.start_date)} — {formatDate(c.end_date)}
                       {c.cost_center && ` · CC: ${c.cost_center}`}
-                      {Number(c.contractual_discount_percent) > 0 && ` · Desc. ${Number(c.contractual_discount_percent).toLocaleString('pt-BR')}%`}
+                      {(Number(c.parts_discount_percent) > 0 || Number(c.services_discount_percent) > 0) && (
+                        <>
+                          {' · '}Desc. peças {Number(c.parts_discount_percent ?? c.contractual_discount_percent ?? 0).toLocaleString('pt-BR')}%
+                          {' / '}serv. {Number(c.services_discount_percent ?? c.contractual_discount_percent ?? 0).toLocaleString('pt-BR')}%
+                        </>
+                      )}
+                      {Number(c.parts_discount_percent ?? 0) === 0 && Number(c.services_discount_percent ?? 0) === 0 && Number(c.contractual_discount_percent) > 0 && (
+                        ` · Desc. ${Number(c.contractual_discount_percent).toLocaleString('pt-BR')}%`
+                      )}
                     </p>
                   </div>
                   <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
@@ -602,14 +616,24 @@ export default function ContractsPage() {
               <p className="text-[11px] text-steel-500 mt-1">Prazo do contrato para o cliente pagar (ex.: Marinha 20 dias).</p>
             </div>
             <div>
-              <label className="form-label">Desconto da licitação (%)</label>
+              <label className="form-label">Desconto peças (%)</label>
               <PercentInput
-                value={parseFloat(form.contractual_discount_percent) || 0}
-                onChange={(v) => setForm((prev) => ({ ...prev, contractual_discount_percent: String(v) }))}
+                value={parseFloat(form.parts_discount_percent) || 0}
+                onChange={(v) => setForm((prev) => ({ ...prev, parts_discount_percent: String(v) }))}
                 min={0}
                 max={100}
               />
-              <p className="text-[11px] text-steel-500 mt-1">Aplicado automaticamente na cotação; a oficina não edita.</p>
+              <p className="text-[11px] text-steel-500 mt-1">Aplicado automaticamente em peças na cotação; a oficina não edita.</p>
+            </div>
+            <div>
+              <label className="form-label">Desconto serviços / M.O. (%)</label>
+              <PercentInput
+                value={parseFloat(form.services_discount_percent) || 0}
+                onChange={(v) => setForm((prev) => ({ ...prev, services_discount_percent: String(v) }))}
+                min={0}
+                max={100}
+              />
+              <p className="text-[11px] text-steel-500 mt-1">Aplicado em serviços e mão de obra na cotação; a oficina não altera.</p>
             </div>
             <div className="sm:col-span-2">
               <label className="flex items-center gap-2 text-sm text-fog-200">

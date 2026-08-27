@@ -57,7 +57,8 @@ export default function ContractDetailModal({
     notes: '',
     block_overdraft: true,
     payment_term_days: '30',
-    contractual_discount_percent: '0',
+    parts_discount_percent: '0',
+    services_discount_percent: '0',
     tax_withholding: false,
     contract_objective: 'servico' as ContractObjective,
     objective_description: '',
@@ -83,7 +84,8 @@ export default function ContractDetailModal({
       notes: contract.notes ?? '',
       block_overdraft: contract.block_overdraft !== false,
       payment_term_days: String(contract.payment_term_days ?? 30),
-      contractual_discount_percent: String(contract.contractual_discount_percent ?? 0),
+      parts_discount_percent: String(contract.parts_discount_percent ?? contract.contractual_discount_percent ?? 0),
+      services_discount_percent: String(contract.services_discount_percent ?? contract.contractual_discount_percent ?? 0),
       tax_withholding: contract.tax_withholding === true,
       contract_objective: (contract.contract_objective ?? 'servico') as ContractObjective,
       objective_description: contract.objective_description ?? '',
@@ -105,9 +107,11 @@ export default function ContractDetailModal({
     const value = parseFloat(form.total_value);
     if (isNaN(value) || value <= 0) { setError('Valor do contrato deve ser positivo.'); return; }
     const paymentTerm = parseInt(form.payment_term_days, 10);
-    const discountPct = parseFloat(form.contractual_discount_percent);
+    const partsDisc = parseFloat(form.parts_discount_percent);
+    const servicesDisc = parseFloat(form.services_discount_percent);
     if (isNaN(paymentTerm) || paymentTerm < 0) { setError('Prazo de recebimento (dias) inválido.'); return; }
-    if (isNaN(discountPct) || discountPct < 0 || discountPct > 100) { setError('Desconto contratual deve estar entre 0 e 100%.'); return; }
+    if (isNaN(partsDisc) || partsDisc < 0 || partsDisc > 100) { setError('Desconto de peças deve estar entre 0 e 100%.'); return; }
+    if (isNaN(servicesDisc) || servicesDisc < 0 || servicesDisc > 100) { setError('Desconto de serviços deve estar entre 0 e 100%.'); return; }
 
     setSaving(true);
     setError('');
@@ -123,7 +127,9 @@ export default function ContractDetailModal({
       notes: form.notes,
       block_overdraft: form.block_overdraft,
       payment_term_days: paymentTerm,
-      contractual_discount_percent: discountPct,
+      parts_discount_percent: partsDisc,
+      services_discount_percent: servicesDisc,
+      contractual_discount_percent: 0,
       tax_withholding: form.tax_withholding,
       contract_objective: form.contract_objective,
       objective_description: form.objective_description.trim() || null,
@@ -370,15 +376,26 @@ export default function ContractDetailModal({
               <p className="text-[11px] text-steel-500 mt-1">Prazo do contrato (ex.: Marinha 20 dias).</p>
             </div>
             <div>
-              <label className="form-label">Desconto da licitação (%)</label>
+              <label className="form-label">Desconto peças (%)</label>
               <PercentInput
-                value={parseFloat(form.contractual_discount_percent) || 0}
-                onChange={(v) => setForm((prev) => ({ ...prev, contractual_discount_percent: String(v) }))}
+                value={parseFloat(form.parts_discount_percent) || 0}
+                onChange={(v) => setForm((prev) => ({ ...prev, parts_discount_percent: String(v) }))}
                 disabled={!canEdit}
                 min={0}
                 max={100}
               />
-              <p className="text-[11px] text-steel-500 mt-1">Aplicado na cotação; a oficina não altera.</p>
+              <p className="text-[11px] text-steel-500 mt-1">Aplicado em peças na cotação; a oficina não edita.</p>
+            </div>
+            <div>
+              <label className="form-label">Desconto serviços / M.O. (%)</label>
+              <PercentInput
+                value={parseFloat(form.services_discount_percent) || 0}
+                onChange={(v) => setForm((prev) => ({ ...prev, services_discount_percent: String(v) }))}
+                disabled={!canEdit}
+                min={0}
+                max={100}
+              />
+              <p className="text-[11px] text-steel-500 mt-1">Aplicado em serviços e mão de obra na cotação.</p>
             </div>
             <div className="col-span-2">
               <label className="flex items-center gap-2 text-sm text-fog-200">

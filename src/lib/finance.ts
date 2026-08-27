@@ -36,6 +36,35 @@ export function getApprovalBalance(
   return { executionPool, contractHeadroom, availableForApproval };
 }
 
+export function resolveQuoteDiscounts(
+  contract?: {
+    parts_discount_percent?: number | null;
+    services_discount_percent?: number | null;
+    contractual_discount_percent?: number | null;
+  } | null,
+  credenciado?: {
+    parts_discount_percent?: number | null;
+    services_discount_percent?: number | null;
+  } | null,
+): { parts: number; services: number; source: 'contract' | 'credenciado' } {
+  const contractParts = contract?.parts_discount_percent ?? 0;
+  const contractServices = contract?.services_discount_percent ?? 0;
+  if (contractParts > 0 || contractServices > 0) {
+    return { parts: contractParts, services: contractServices, source: 'contract' };
+  }
+
+  const legacy = contract?.contractual_discount_percent ?? 0;
+  if (legacy > 0) {
+    return { parts: legacy, services: legacy, source: 'contract' };
+  }
+
+  return {
+    parts: credenciado?.parts_discount_percent ?? 0,
+    services: credenciado?.services_discount_percent ?? 0,
+    source: 'credenciado',
+  };
+}
+
 /** Fonte única de verdade para cálculos financeiros contratuais */
 export function getContractFinancials(contract: Pick<
   Contract,

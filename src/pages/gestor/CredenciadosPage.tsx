@@ -323,7 +323,7 @@ export default function CredenciadosPage() {
                 min={0}
                 max={100}
               />
-              <p className="text-[11px] text-steel-500 mt-1">Aplicado automaticamente em itens do tipo peça na cotação.</p>
+              <p className="text-[11px] text-steel-500 mt-1">Usado na cotação quando o contrato não define desconto de peças/serviços.</p>
             </div>
             <div>
               <label className="form-label">Desconto serviços / M.O. (%)</label>
@@ -333,7 +333,7 @@ export default function CredenciadosPage() {
                 min={0}
                 max={100}
               />
-              <p className="text-[11px] text-steel-500 mt-1">Aplicado em serviços e mão de obra. A oficina não altera na proposta.</p>
+              <p className="text-[11px] text-steel-500 mt-1">Usado na cotação quando o contrato não define desconto de serviços/M.O.</p>
             </div>
             <div className="col-span-2 border-t border-steel-600/20 pt-4 mt-1">
               <p className="text-xs font-semibold text-steel-400 uppercase mb-3">Pagamento — documento formal da OS</p>
