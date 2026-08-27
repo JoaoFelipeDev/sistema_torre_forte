@@ -516,7 +516,7 @@ export default function ServiceOrdersPage() {
     await Promise.all([
       notifyCredenciadoLiberacao(selectedOS, formatDatetime(deadlineIso), releaseNotes.trim() || undefined),
       notifyOsStatusChange(selectedOS, 'aprovada', { extra: `Prazo de execução: ${formatDatetime(deadlineIso)}` }),
-      resolveNotificationsForServiceOrder(selectedOS.id, ['orcamento_enviado', 'os_aberta']),
+      resolveNotificationsForServiceOrder(selectedOS.id, ['orcamento_aprovado', 'orcamento_enviado', 'os_aberta']),
     ]);
 
     setReleasing(false);

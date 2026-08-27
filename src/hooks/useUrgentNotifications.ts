@@ -6,6 +6,7 @@ import {
   getNotificationPriority,
   isUrgentNotification,
   resolveStaleUrgentNotifications,
+  sortUrgentNotifications,
 } from '../lib/notifications';
 import { supabase } from '../lib/supabase';
 
@@ -20,7 +21,7 @@ export function useUrgentNotifications() {
     }
     const all = await fetchNotifications(50);
     const cleaned = await resolveStaleUrgentNotifications(all);
-    setItems(cleaned.filter(isUrgentNotification));
+    setItems(sortUrgentNotifications(cleaned.filter(isUrgentNotification)));
     setLoading(false);
   }, [profile?.role]);
 

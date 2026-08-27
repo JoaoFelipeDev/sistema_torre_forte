@@ -9,6 +9,20 @@ interface UrgentAlertsBannerProps {
   onAcknowledge?: (notification: AppNotification) => void;
 }
 
+function bannerSummary(items: AppNotification[]): string {
+  const counts = {
+    release: items.filter((n) => n.type === 'orcamento_aprovado').length,
+    newOs: items.filter((n) => n.type === 'os_aberta').length,
+    quotes: items.filter((n) => n.type === 'orcamento_enviado').length,
+  };
+  const parts: string[] = [];
+  if (counts.newOs) parts.push(`${counts.newOs} chamado${counts.newOs > 1 ? 's' : ''} novo${counts.newOs > 1 ? 's' : ''}`);
+  if (counts.release) parts.push(`${counts.release} para liberar`);
+  if (counts.quotes) parts.push(`${counts.quotes} cotação${counts.quotes > 1 ? 'ões' : ''} aguardando cliente`);
+  if (parts.length > 0) return parts.join(' · ');
+  return `${items.length} pendência${items.length > 1 ? 's' : ''}`;
+}
+
 export default function UrgentAlertsBanner({ items, onNavigate, onOpenModal, onAcknowledge }: UrgentAlertsBannerProps) {
   if (items.length === 0) return null;
 
@@ -18,6 +32,7 @@ export default function UrgentAlertsBanner({ items, onNavigate, onOpenModal, onA
   const tickerText = items
     .map((n) => `${n.title} — ${n.message}`)
     .join('   •   ');
+  const summary = bannerSummary(items);
 
   return (
     <div
@@ -34,6 +49,7 @@ export default function UrgentAlertsBanner({ items, onNavigate, onOpenModal, onA
         }`}>
           <AlertTriangle size={16} className="shrink-0 animate-pulse" />
           <span className="hidden sm:inline">Pendência{items.length > 1 ? 's' : ''}</span>
+          <span className="hidden md:inline text-[10px] font-normal normal-case opacity-90 ml-1">({summary})</span>
           <span className="sm:hidden">!</span>
         </div>
 

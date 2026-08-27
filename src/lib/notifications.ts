@@ -100,6 +100,8 @@ export function getNotificationPriority(n: AppNotification): NotificationPriorit
     return 'warning';
   }
   if (n.type === 'os_aberta') return 'critical';
+  // Gestor: cliente escolheu proposta — liberar execução com prazo
+  if (n.type === 'orcamento_aprovado') return 'critical';
   // Credenciado: exige ação imediata (diagnóstico/orçamento ou reenvio de proposta)
   if (n.type === 'os_encaminhada' || n.type === 'orcamento_reprovado') return 'critical';
   if (n.type === 'orcamento_enviado') return 'warning';
@@ -119,6 +121,7 @@ export function isUrgentNotification(n: AppNotification): boolean {
 export const ACTION_REQUIRED_NOTIFICATION_TYPES = new Set<string>([
   'os_encaminhada',
   'os_aberta',
+  'orcamento_aprovado',
   'orcamento_enviado',
   'orcamento_reprovado',
   'preventiva_vencendo',
@@ -245,9 +248,98 @@ const URGENT_STILL_RELEVANT: Record<string, string[]> = {
   os_aberta: ['aberta', 'em_analise'],
   os_encaminhada: ['aguardando_orcamento', 'aguardando_diagnostico', 'em_analise'],
   orcamento_enviado: ['aguardando_aprovacao'],
+  orcamento_aprovado: ['aguardando_liberacao'],
   orcamento_reprovado: ['aguardando_orcamento', 'aguardando_diagnostico', 'aguardando_aprovacao'],
   os_aguardando_confirmacao: ['aguardando_confirmacao_cliente'],
 };
+
+export type UrgentCategoryId =
+  | 'responder_hoje'
+  | 'liberar_execucao'
+  | 'aguardando_cliente'
+  | 'informativo';
+
+export const URGENT_CATEGORY_ORDER: readonly UrgentCategoryId[] = [
+  'responder_hoje',
+  'liberar_execucao',
+  'aguardando_cliente',
+  'informativo',
+];
+
+export const URGENT_CATEGORY_META: Record<
+  UrgentCategoryId,
+  { label: string; labelClass: string; cardClass: string }
+> = {
+  responder_hoje: {
+    label: 'Urgente · Responder hoje',
+    labelClass: 'text-signal-red-600',
+    cardClass: 'border-signal-red-600/25 bg-signal-red-600/[0.06]',
+  },
+  liberar_execucao: {
+    label: 'Liberar execução',
+    labelClass: 'text-accent-orange',
+    cardClass: 'border-accent-orange/35 bg-accent-orange/[0.08]',
+  },
+  aguardando_cliente: {
+    label: 'Aguardando escolha do cliente',
+    labelClass: 'text-amber-700',
+    cardClass: 'border-amber-500/35 bg-amber-500/[0.08]',
+  },
+  informativo: {
+    label: 'Informativo',
+    labelClass: 'text-steel-500',
+    cardClass: 'border-accent-gray bg-canvas',
+  },
+};
+
+/** Agrupa pendências urgentes por categoria operacional (gestor / credenciado). */
+export function getUrgentNotificationCategory(n: AppNotification): UrgentCategoryId {
+  if (n.type === 'orcamento_aprovado') return 'liberar_execucao';
+  if (
+    n.type === 'os_aberta'
+    || n.type === 'os_encaminhada'
+    || n.type === 'orcamento_reprovado'
+    || n.type === 'os_aguardando_confirmacao'
+  ) {
+    return 'responder_hoje';
+  }
+  if (getNotificationPriority(n) === 'critical') return 'responder_hoje';
+  if (n.type === 'orcamento_enviado') return 'aguardando_cliente';
+  return 'informativo';
+}
+
+export function sortUrgentNotifications(items: AppNotification[]): AppNotification[] {
+  return [...items].sort((a, b) => {
+    const catA = URGENT_CATEGORY_ORDER.indexOf(getUrgentNotificationCategory(a));
+    const catB = URGENT_CATEGORY_ORDER.indexOf(getUrgentNotificationCategory(b));
+    if (catA !== catB) return catA - catB;
+    return b.created_at.localeCompare(a.created_at);
+  });
+}
+
+export function groupUrgentNotifications(
+  items: AppNotification[],
+): { category: UrgentCategoryId; items: AppNotification[] }[] {
+  const buckets = new Map<UrgentCategoryId, AppNotification[]>(
+    URGENT_CATEGORY_ORDER.map((id) => [id, []]),
+  );
+  for (const n of sortUrgentNotifications(items)) {
+    buckets.get(getUrgentNotificationCategory(n))!.push(n);
+  }
+  return URGENT_CATEGORY_ORDER
+    .map((category) => ({ category, items: buckets.get(category)! }))
+    .filter((g) => g.items.length > 0);
+}
+
+export function getUrgentResolveLabel(n: AppNotification): string {
+  if (n.type === 'orcamento_aprovado') return 'Liberar execução';
+  if (n.type === 'os_aberta') return 'Ver chamado';
+  if (n.type === 'orcamento_enviado') return 'Ver cotações';
+  if (n.type === 'os_encaminhada' || n.type === 'orcamento_reprovado') return 'Enviar proposta';
+  if (n.type === 'contrato_alerta') return 'Ver contrato';
+  if (n.type === 'preventiva_vencendo') return 'Ver preventiva';
+  return 'Ir resolver';
+}
 
 /** Marca como lidas notificações de lembrete de um compromisso da agenda. */
 export async function resolveNotificationsForAppointment(appointmentId: string): Promise<void> {
