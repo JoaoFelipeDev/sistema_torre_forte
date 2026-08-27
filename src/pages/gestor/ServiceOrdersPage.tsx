@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Download, Edit2, Loader2, MapPin, Plus, Printer, Scale, Search, Send, CheckCircle } from 'lucide-react';
+import { Download, Edit2, Loader2, MapPin, Plus, Printer, Scale, Search, Send, CheckCircle, Wallet } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { AssetType, ClientSummary, Contract, Credenciado, MaintenanceType, OsAttachmentCategory, OsStatus, PreventivePlan, ServiceOrder, Vehicle, Vessel } from '../../types';
 import Modal from '../../components/Modal';
 import OsAttachmentsPanel from '../../components/service-orders/OsAttachmentsPanel';
+import ClientPaymentModal from '../../components/service-orders/ClientPaymentModal';
 import ExportModal from '../../components/ExportModal';
 import FleetMobileCard from '../../components/ui/FleetMobileCard';
 import DecimalInput from '../../components/ui/DecimalInput';
@@ -19,6 +20,7 @@ import { consumeOpenChamadoRequest, consumeOpenPreventiveOsDraft, consumeOpenSer
 import { useConfirm } from '../../components/ConfirmDialog';
 import { pickDefaultAssetId, pickDefaultAssetType } from '../../lib/os-attachments';
 import RegisterOsPaymentModal from '../../components/financial/RegisterOsPaymentModal';
+import ValidateOsPaymentModal from '../../components/financial/ValidateOsPaymentModal';
 import {
   ALL_OS_STATUSES,
   isOsOverdue,
@@ -77,6 +79,8 @@ export default function ServiceOrdersPage() {
   const [finalizeMeter, setFinalizeMeter] = useState(0);
   const [finalizeDate, setFinalizeDate] = useState('');
   const [paymentOs, setPaymentOs] = useState<OSWithRels | null>(null);
+  const [clientPaymentOs, setClientPaymentOs] = useState<OSWithRels | null>(null);
+  const [validatePaymentOs, setValidatePaymentOs] = useState<OSWithRels | null>(null);
   const [finalizeError, setFinalizeError] = useState('');
   const [finalizing, setFinalizing] = useState(false);
   const [pendingProposalCount, setPendingProposalCount] = useState(0);
@@ -546,8 +550,16 @@ export default function ServiceOrdersPage() {
     const os = orders.find((o) => o.id === id) ?? selectedOS;
     if (!os || os.status === status) return;
 
+    if (status === 'paga' && os.status === 'aguardando_validacao_pagamento' && !isCliente) {
+      setValidatePaymentOs(os);
+      return;
+    }
     if (status === 'paga' && os.status === 'faturada' && !isCliente) {
       setPaymentOs(os);
+      return;
+    }
+    if (status === 'aguardando_validacao_pagamento') {
+      toast.error('Este status só é atingido quando o cliente envia o comprovante de pagamento.');
       return;
     }
     if (status === 'finalizada' && os.preventive_plan_id && !completion) {
@@ -718,6 +730,16 @@ export default function ServiceOrdersPage() {
     [orders],
   );
 
+  const pendingPaymentCount = useMemo(
+    () => orders.filter((o) => o.status === 'faturada').length,
+    [orders],
+  );
+
+  const pendingValidatePaymentCount = useMemo(
+    () => orders.filter((o) => o.status === 'aguardando_validacao_pagamento').length,
+    [orders],
+  );
+
   function renderClientApproveAction(os: OSWithRels, compact = false) {
     if (!isCliente || os.status !== 'aguardando_confirmacao_cliente') return null;
     const loading = confirmingServiceId === os.id;
@@ -735,6 +757,44 @@ export default function ServiceOrdersPage() {
       >
         {loading ? <Loader2 size={compact ? 14 : 15} className="animate-spin" /> : <CheckCircle size={compact ? 14 : 15} />}
         Aprovar serviço
+      </button>
+    );
+  }
+
+  function renderClientPayAction(os: OSWithRels, compact = false) {
+    if (!isCliente || os.status !== 'faturada') return null;
+    return (
+      <button
+        type="button"
+        data-testid={compact ? 'client-pay-os-list' : 'client-pay-os'}
+        onClick={(e) => { e.stopPropagation(); setClientPaymentOs(os); }}
+        className={`inline-flex items-center gap-1.5 rounded-lg font-medium transition-colors ${
+          compact
+            ? 'text-xs px-3 py-1.5 bg-emerald-600 text-white hover:bg-emerald-700'
+            : 'btn-primary gap-2 bg-emerald-600 hover:bg-emerald-700'
+        }`}
+      >
+        <Wallet size={compact ? 14 : 15} />
+        Pagar
+      </button>
+    );
+  }
+
+  function renderGestorValidatePaymentAction(os: OSWithRels, compact = false) {
+    if (!isGestor || os.status !== 'aguardando_validacao_pagamento') return null;
+    return (
+      <button
+        type="button"
+        data-testid={compact ? 'gestor-validate-payment-list' : 'gestor-validate-payment'}
+        onClick={(e) => { e.stopPropagation(); setValidatePaymentOs(os); }}
+        className={`inline-flex items-center gap-1.5 rounded-lg font-medium transition-colors ${
+          compact
+            ? 'text-xs px-3 py-1.5 bg-amber-600 text-white hover:bg-amber-700'
+            : 'btn-primary gap-2 bg-amber-600 hover:bg-amber-700'
+        }`}
+      >
+        <CheckCircle size={compact ? 14 : 15} />
+        Validar pagamento
       </button>
     );
   }
@@ -854,6 +914,62 @@ export default function ServiceOrdersPage() {
         </div>
       )}
 
+      {isCliente && pendingPaymentCount > 0 && (
+        <div
+          data-testid="client-pending-payment-banner"
+          className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+        >
+          <div className="flex items-start gap-3">
+            <Wallet size={20} className="text-emerald-400 shrink-0 mt-0.5" />
+            <div>
+              <p className="font-semibold text-emerald-300">
+                {pendingPaymentCount === 1
+                  ? '1 nota fiscal aguardando pagamento'
+                  : `${pendingPaymentCount} notas fiscais aguardando pagamento`}
+              </p>
+              <p className="text-sm text-steel-400 mt-0.5">
+                Anexe o comprovante e clique em <strong>Pagar</strong> para enviar à validação do gestor.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setStatusFilter('faturada')}
+            className="btn-primary shrink-0 justify-center bg-emerald-600 hover:bg-emerald-700"
+          >
+            Ver pendentes ({pendingPaymentCount})
+          </button>
+        </div>
+      )}
+
+      {isGestor && pendingValidatePaymentCount > 0 && (
+        <div
+          data-testid="gestor-pending-validate-payment-banner"
+          className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+        >
+          <div className="flex items-start gap-3">
+            <CheckCircle size={20} className="text-amber-700 shrink-0 mt-0.5" />
+            <div>
+              <p className="font-semibold text-amber-800">
+                {pendingValidatePaymentCount === 1
+                  ? '1 comprovante aguardando validação'
+                  : `${pendingValidatePaymentCount} comprovantes aguardando validação`}
+              </p>
+              <p className="text-sm text-steel-500 mt-0.5">
+                O cliente enviou o comprovante. Revise e aprove ou rejeite o pagamento.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setStatusFilter('aguardando_validacao_pagamento')}
+            className="btn-primary shrink-0 justify-center bg-amber-600 hover:bg-amber-700"
+          >
+            Ver pendentes ({pendingValidatePaymentCount})
+          </button>
+        </div>
+      )}
+
       <div className="card p-4 flex flex-col sm:flex-row gap-3">
         <div className="relative flex-1">
           <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-steel-500" />
@@ -865,11 +981,14 @@ export default function ServiceOrdersPage() {
             <option value="aguardando_confirmacao_cliente">Aguardando a sua aprovação</option>
           )}
           <option value="finalizada_sem_nf">{isCliente ? 'Aguardando nota fiscal' : 'Finalizadas aguardando NF'}</option>
+          {isCliente && (
+            <option value="faturada">Pendente de pagamento</option>
+          )}
           {!isCliente && (
             <option value="faturada_atrasada">Faturadas atrasadas</option>
           )}
           {Object.entries(OS_STATUS_LABELS)
-            .filter(([k]) => !isCliente || k !== 'aguardando_confirmacao_cliente')
+            .filter(([k]) => !isCliente || (k !== 'aguardando_confirmacao_cliente' && k !== 'faturada'))
             .map(([k]) => (
               <option key={k} value={k}>{osStatusLabel(k)}</option>
             ))}
@@ -902,6 +1021,8 @@ export default function ServiceOrdersPage() {
             actions={(
               <>
                 {renderClientApproveAction(o, true)}
+                {renderClientPayAction(o, true)}
+                {renderGestorValidatePaymentAction(o, true)}
                 <button onClick={() => openDetail(o)} className="text-xs px-3 py-1.5 rounded border border-steel-600/25 text-steel-400 hover:border-brass-500/40 hover:text-brass-500 transition-colors">Ver</button>
                 {isGestor && (
                   <button onClick={() => openEdit(o)} className="p-2 rounded-lg hover:bg-navy-800 text-steel-400 hover:text-brass-500 transition-colors"><Edit2 size={16} /></button>
@@ -921,7 +1042,7 @@ export default function ServiceOrdersPage() {
                 <th className="text-left px-3 lg:px-4 py-3 text-xs font-semibold text-steel-400 uppercase w-[170px]">Status</th>
                 <th className="text-left px-3 lg:px-4 py-3 text-xs font-semibold text-steel-400 uppercase whitespace-nowrap w-[95px]">Abertura</th>
                 <th className="text-right px-3 lg:px-4 py-3 text-xs font-semibold text-steel-400 uppercase whitespace-nowrap w-[115px]">Valor</th>
-                <th className={`table-actions-th px-3 lg:px-4 py-3 ${isCliente ? 'w-[195px]' : 'w-[88px]'}`} />
+                <th className={`table-actions-th px-3 lg:px-4 py-3 ${isCliente || isGestor ? 'w-[220px]' : 'w-[88px]'}`} />
               </tr>
             </thead>
             <tbody>
@@ -949,6 +1070,8 @@ export default function ServiceOrdersPage() {
                   <td className="table-actions-td px-3 lg:px-4 py-3">
                     <div className="flex items-center justify-end gap-1 flex-wrap">
                       {renderClientApproveAction(o, true)}
+                      {renderClientPayAction(o, true)}
+                      {renderGestorValidatePaymentAction(o, true)}
                       <button onClick={() => openDetail(o)} className="p-1.5 rounded hover:bg-navy-800 text-steel-400 hover:text-brass-500 transition-colors text-xs font-medium px-2">Ver</button>
                       {isGestor && (
                         <button onClick={() => openEdit(o)} className="p-1.5 rounded hover:bg-navy-800 text-steel-400 hover:text-brass-500 transition-colors"><Edit2 size={15} /></button>
@@ -1314,6 +1437,41 @@ export default function ServiceOrdersPage() {
               </div>
             )}
 
+            {isCliente && selectedOS.status === 'faturada' && (
+              <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 space-y-3">
+                <p className="text-sm text-emerald-300">
+                  A nota fiscal / documento foi enviada. Pague o valor de{' '}
+                  <strong>{formatCurrency(selectedOS.approved_value)}</strong> e anexe o comprovante
+                  para validação do gestor.
+                </p>
+                {selectedOS.client_payment_rejected_reason && (
+                  <p className="text-sm text-signal-red-600 bg-signal-red-600/10 rounded-lg px-3 py-2">
+                    Comprovante anterior rejeitado: <strong>{selectedOS.client_payment_rejected_reason}</strong>
+                  </p>
+                )}
+                {renderClientPayAction(selectedOS)}
+              </div>
+            )}
+
+            {isCliente && selectedOS.status === 'aguardando_validacao_pagamento' && (
+              <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4">
+                <p className="text-sm text-amber-800">
+                  Seu comprovante foi enviado em{' '}
+                  <strong>{formatDate(selectedOS.client_payment_submitted_at)}</strong> e está
+                  aguardando validação do gestor.
+                </p>
+              </div>
+            )}
+
+            {isGestor && selectedOS.status === 'aguardando_validacao_pagamento' && (
+              <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 space-y-3">
+                <p className="text-sm text-amber-800">
+                  O cliente enviou o comprovante de pagamento. Revise o documento e aprove ou rejeite.
+                </p>
+                {renderGestorValidatePaymentAction(selectedOS)}
+              </div>
+            )}
+
             {isCliente && selectedOS.status === 'aberta' && (
               <p className="text-xs text-brass-500 bg-brass-500/10 border border-brass-500/20 rounded-lg px-3 py-2">
                 Você pode anexar fotos do problema abaixo para ajudar no diagnóstico.
@@ -1449,9 +1607,10 @@ export default function ServiceOrdersPage() {
                   <div className="flex flex-wrap gap-2">
                     {ALL_OS_STATUSES.map((s) => {
                       const needsBudget = s === 'em_execucao' && !selectedOS.approved_budget_id;
+                      const clientPaymentOnly = s === 'aguardando_validacao_pagamento';
                       const wrongTransition = (s === 'em_execucao' && selectedOS.status !== 'aprovada')
                         || (s === 'finalizada' && !['em_execucao', 'aguardando_confirmacao_cliente'].includes(selectedOS.status));
-                      const disabled = selectedOS.status === s || needsBudget || wrongTransition;
+                      const disabled = selectedOS.status === s || needsBudget || wrongTransition || clientPaymentOnly;
                       return (
                       <button
                         key={s}
@@ -1461,6 +1620,7 @@ export default function ServiceOrdersPage() {
                         disabled={disabled}
                         title={
                           needsBudget ? 'Requer orçamento aprovado (approve_budget)'
+                          : clientPaymentOnly ? 'Só quando o cliente envia o comprovante'
                           : wrongTransition ? 'Só após status Aprovada'
                           : undefined
                         }
@@ -1540,6 +1700,48 @@ export default function ServiceOrdersPage() {
             setSelectedOS((prev) => prev ? { ...prev, status: 'paga', paid_at: new Date().toISOString() } : null);
           }
           setPaymentOs(null);
+        }}
+      />
+
+      <ClientPaymentModal
+        open={!!clientPaymentOs}
+        onClose={() => setClientPaymentOs(null)}
+        os={clientPaymentOs}
+        onSuccess={() => {
+          if (clientPaymentOs) {
+            void resolveNotificationsForServiceOrder(clientPaymentOs.id, [
+              'os_aguardando_pagamento',
+              'os_pagamento_rejeitado',
+            ]);
+          }
+          loadData();
+          if (selectedOS?.id === clientPaymentOs?.id) {
+            setSelectedOS((prev) => prev ? {
+              ...prev,
+              status: 'aguardando_validacao_pagamento',
+              client_payment_submitted_at: new Date().toISOString(),
+              client_payment_rejected_at: null,
+              client_payment_rejected_reason: null,
+            } : null);
+          }
+          setClientPaymentOs(null);
+        }}
+      />
+
+      <ValidateOsPaymentModal
+        open={!!validatePaymentOs}
+        onClose={() => setValidatePaymentOs(null)}
+        os={validatePaymentOs}
+        onSuccess={() => {
+          if (validatePaymentOs) {
+            void resolveNotificationsForServiceOrder(validatePaymentOs.id, ['os_pagamento_enviado']);
+          }
+          loadData();
+          setValidatePaymentOs(null);
+          if (selectedOS?.id === validatePaymentOs?.id) {
+            setDetailOpen(false);
+            setSelectedOS(null);
+          }
         }}
       />
 

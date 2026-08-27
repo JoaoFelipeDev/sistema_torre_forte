@@ -17,6 +17,9 @@ export type NotificationType =
   | 'os_concluida'
   | 'os_aguardando_confirmacao'
   | 'os_faturada'
+  | 'os_aguardando_pagamento'
+  | 'os_pagamento_enviado'
+  | 'os_pagamento_rejeitado'
   | 'os_paga'
   | 'preventiva_vencendo'
   | 'abastecimento'
@@ -107,6 +110,13 @@ export function getNotificationPriority(n: AppNotification): NotificationPriorit
   if (n.type === 'orcamento_enviado') return 'warning';
   if (n.type === 'compromisso_lembrete') return 'warning';
   if (n.type === 'os_aguardando_confirmacao') return 'critical';
+  if (
+    n.type === 'os_aguardando_pagamento'
+    || n.type === 'os_pagamento_enviado'
+    || n.type === 'os_pagamento_rejeitado'
+  ) {
+    return 'critical';
+  }
   return 'normal';
 }
 
@@ -127,6 +137,9 @@ export const ACTION_REQUIRED_NOTIFICATION_TYPES = new Set<string>([
   'preventiva_vencendo',
   'contrato_alerta',
   'os_aguardando_confirmacao',
+  'os_aguardando_pagamento',
+  'os_pagamento_enviado',
+  'os_pagamento_rejeitado',
 ]);
 
 export function isActionRequiredNotification(n: Pick<AppNotification, 'type'>): boolean {
@@ -251,6 +264,9 @@ const URGENT_STILL_RELEVANT: Record<string, string[]> = {
   orcamento_aprovado: ['aguardando_liberacao'],
   orcamento_reprovado: ['aguardando_orcamento', 'aguardando_diagnostico', 'aguardando_aprovacao'],
   os_aguardando_confirmacao: ['aguardando_confirmacao_cliente'],
+  os_aguardando_pagamento: ['faturada'],
+  os_pagamento_enviado: ['aguardando_validacao_pagamento'],
+  os_pagamento_rejeitado: ['faturada'],
 };
 
 export type UrgentCategoryId =
@@ -300,6 +316,9 @@ export function getUrgentNotificationCategory(n: AppNotification): UrgentCategor
     || n.type === 'os_encaminhada'
     || n.type === 'orcamento_reprovado'
     || n.type === 'os_aguardando_confirmacao'
+    || n.type === 'os_aguardando_pagamento'
+    || n.type === 'os_pagamento_enviado'
+    || n.type === 'os_pagamento_rejeitado'
   ) {
     return 'responder_hoje';
   }
@@ -336,6 +355,9 @@ export function getUrgentResolveLabel(n: AppNotification): string {
   if (n.type === 'os_aberta') return 'Ver chamado';
   if (n.type === 'orcamento_enviado') return 'Ver cotações';
   if (n.type === 'os_encaminhada' || n.type === 'orcamento_reprovado') return 'Enviar proposta';
+  if (n.type === 'os_aguardando_pagamento') return 'Pagar nota fiscal';
+  if (n.type === 'os_pagamento_enviado') return 'Validar pagamento';
+  if (n.type === 'os_pagamento_rejeitado') return 'Reenviar comprovante';
   if (n.type === 'contrato_alerta') return 'Ver contrato';
   if (n.type === 'preventiva_vencendo') return 'Ver preventiva';
   return 'Ir resolver';

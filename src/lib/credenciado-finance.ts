@@ -84,7 +84,13 @@ export function cadastroForMonths(
 ): { months: string[]; total: number } {
   const months = new Set<string>();
   for (const o of orders) {
-    if (o.status !== 'faturada' && o.status !== 'paga') continue;
+    if (
+      o.status !== 'faturada'
+      && o.status !== 'aguardando_validacao_pagamento'
+      && o.status !== 'paga'
+    ) {
+      continue;
+    }
     const key = monthKeyFromDate(o.invoiced_at ?? o.invoice_submitted_at);
     if (key) months.add(key);
   }

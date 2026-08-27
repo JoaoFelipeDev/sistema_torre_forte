@@ -7,6 +7,7 @@ import { ClientSummary, Credenciado, ServiceOrder } from '../../types';
 import ExportModal from '../../components/ExportModal';
 import ResponsiveListTable from '../../components/ui/ResponsiveListTable';
 import RegisterOsPaymentModal from '../../components/financial/RegisterOsPaymentModal';
+import ValidateOsPaymentModal from '../../components/financial/ValidateOsPaymentModal';
 import { useConfirm } from '../../components/ConfirmDialog';
 import { toast } from '../../lib/toast';
 import type { ExportColumn, ExportSummaryItem } from '../../lib/export';
@@ -20,7 +21,7 @@ type OsPayable = ServiceOrder & {
   contracts?: { contract_number: string };
 };
 
-type PayFilter = 'all' | 'a_pagar' | 'atrasada' | 'paga';
+type PayFilter = 'all' | 'a_pagar' | 'atrasada' | 'aguardando_validacao' | 'paga';
 
 function currentYearMonth() {
   const d = new Date();
@@ -39,6 +40,7 @@ export default function GestorFinancialPage() {
   const [statusFilter, setStatusFilter] = useState<PayFilter>('all');
   const [search, setSearch] = useState('');
   const [paymentOs, setPaymentOs] = useState<OsPayable | null>(null);
+  const [validatePaymentOs, setValidatePaymentOs] = useState<OsPayable | null>(null);
   const { confirm } = useConfirm();
 
   const load = useCallback(async () => {
@@ -47,7 +49,7 @@ export default function GestorFinancialPage() {
       supabase
         .from('service_orders')
         .select('*, clients(razao_social), credenciados(id, razao_social, torre_fee_percent, payment_days_after_close), contracts(contract_number)')
-        .in('status', ['faturada', 'paga'])
+        .in('status', ['faturada', 'aguardando_validacao_pagamento', 'paga'])
         .order('invoiced_at', { ascending: false, nullsFirst: false }),
       supabase.from('credenciados').select('*').eq('status', 'ativo').order('razao_social'),
       supabase.from('clients').select('id, razao_social').order('razao_social'),
@@ -91,14 +93,22 @@ export default function GestorFinancialPage() {
     if (period && refDate && !refDate.startsWith(period)) return false;
 
     const overdue = isOsOverdue(o, paymentDaysFor(o));
-    if (statusFilter === 'a_pagar') return o.status === 'faturada' && !overdue;
-    if (statusFilter === 'atrasada') return o.status === 'faturada' && overdue;
+    if (statusFilter === 'a_pagar') {
+      return (o.status === 'faturada' || o.status === 'aguardando_validacao_pagamento') && !overdue;
+    }
+    if (statusFilter === 'atrasada') {
+      return (o.status === 'faturada' || o.status === 'aguardando_validacao_pagamento') && overdue;
+    }
+    if (statusFilter === 'aguardando_validacao') return o.status === 'aguardando_validacao_pagamento';
     if (statusFilter === 'paga') return o.status === 'paga';
     return true;
   }), [orders, search, credFilter, clientFilter, period, statusFilter, credMap]);
 
   const stats = useMemo(() => {
-    const faturadas = orders.filter((o) => o.status === 'faturada');
+    const abertas = orders.filter((o) =>
+      o.status === 'faturada' || o.status === 'aguardando_validacao_pagamento'
+    );
+    const aguardandoValidacao = orders.filter((o) => o.status === 'aguardando_validacao_pagamento');
     const pagasMes = orders.filter((o) => {
       if (o.status !== 'paga' || !o.paid_at) return false;
       return o.paid_at.startsWith(period || currentYearMonth());
@@ -106,7 +116,7 @@ export default function GestorFinancialPage() {
 
     let aPagar = 0;
     let vencido = 0;
-    for (const o of faturadas) {
+    for (const o of abertas) {
       const line = osLineFinance(o.approved_value ?? 0, feePctFor(o));
       if (isOsOverdue(o, paymentDaysFor(o))) vencido += line.net;
       else aPagar += line.net;
@@ -114,7 +124,14 @@ export default function GestorFinancialPage() {
 
     const pagoMes = pagasMes.reduce((s, o) => s + osLineFinance(o.approved_value ?? 0, feePctFor(o)).net, 0);
 
-    return { aPagar, vencido, pagoMes, faturadasCount: faturadas.length, pagasMesCount: pagasMes.length };
+    return {
+      aPagar,
+      vencido,
+      pagoMes,
+      faturadasCount: abertas.length,
+      aguardandoValidacaoCount: aguardandoValidacao.length,
+      pagasMesCount: pagasMes.length,
+    };
   }, [orders, period, credMap]);
 
   async function handleRevertPayment(os: OsPayable) {
@@ -132,6 +149,9 @@ export default function GestorFinancialPage() {
 
   function payLabel(os: OsPayable) {
     if (os.status === 'paga') return { label: 'Paga', className: 'bg-signal-green-600/10 text-signal-green-600' };
+    if (os.status === 'aguardando_validacao_pagamento') {
+      return { label: 'Validar comprovante', className: 'bg-amber-500/15 text-amber-800' };
+    }
     if (isOsOverdue(os, paymentDaysFor(os))) {
       return { label: 'Atrasada', className: 'bg-signal-red-600/10 text-signal-red-600' };
     }
@@ -234,6 +254,7 @@ export default function GestorFinancialPage() {
         <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as PayFilter)} className="form-input w-auto">
           <option value="all">Todos status</option>
           <option value="a_pagar">A pagar</option>
+          <option value="aguardando_validacao">Aguardando validação</option>
           <option value="atrasada">Atrasadas</option>
           <option value="paga">Pagas</option>
         </select>
@@ -262,6 +283,11 @@ export default function GestorFinancialPage() {
               </div>
               <div className="flex justify-between items-center text-xs text-steel-500">
                 <span>Venc.: {formatDate(osDueDate(o, paymentDaysFor(o)))}</span>
+                {o.status === 'aguardando_validacao_pagamento' && (
+                  <button type="button" className="text-amber-700 font-medium" onClick={() => setValidatePaymentOs(o)}>
+                    Validar comprovante
+                  </button>
+                )}
                 {o.status === 'faturada' && (
                   <button type="button" className="text-brass-500 font-medium" onClick={() => setPaymentOs(o)}>
                     Registrar pagamento
@@ -310,6 +336,15 @@ export default function GestorFinancialPage() {
                         <td className="px-4 py-3 text-steel-400 text-xs">{formatDate(osDueDate(o, paymentDaysFor(o)))}</td>
                         <td className="px-4 py-3 text-right font-medium text-fog-100">{formatCurrency(line.net)}</td>
                         <td className="px-4 py-3 text-right">
+                          {o.status === 'aguardando_validacao_pagamento' && (
+                            <button
+                              type="button"
+                              className="btn-secondary text-xs py-1.5"
+                              onClick={() => setValidatePaymentOs(o)}
+                            >
+                              Validar comprovante
+                            </button>
+                          )}
                           {o.status === 'faturada' && (
                             <button type="button" className="btn-secondary text-xs py-1.5" onClick={() => setPaymentOs(o)}>
                               Registrar pagamento
@@ -346,6 +381,13 @@ export default function GestorFinancialPage() {
         onClose={() => setPaymentOs(null)}
         os={paymentOs}
         onSuccess={() => { void load(); setPaymentOs(null); }}
+      />
+
+      <ValidateOsPaymentModal
+        open={!!validatePaymentOs}
+        onClose={() => setValidatePaymentOs(null)}
+        os={validatePaymentOs}
+        onSuccess={() => { void load(); setValidatePaymentOs(null); }}
       />
 
       <ExportModal

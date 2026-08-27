@@ -124,7 +124,7 @@ export function isOsOverdue(
   os: Pick<ServiceOrder, 'status' | 'payment_due_date' | 'invoiced_at' | 'invoice_submitted_at'>,
   paymentDays = 45,
 ): boolean {
-  if (os.status !== 'faturada') return false;
+  if (os.status !== 'faturada' && os.status !== 'aguardando_validacao_pagamento') return false;
   let due = os.payment_due_date ?? null;
   if (!due) {
     const from = os.invoiced_at ?? os.invoice_submitted_at;
@@ -158,6 +158,7 @@ export const ALL_OS_STATUSES: readonly OsStatus[] = [
   'aguardando_confirmacao_cliente',
   'finalizada',
   'faturada',
+  'aguardando_validacao_pagamento',
   'paga',
   'reprovada',
   'cancelada',
@@ -174,6 +175,7 @@ const CLIENT_NOTIFY_STATUSES: OsStatus[] = [
   'aguardando_confirmacao_cliente',
   'finalizada',
   'faturada',
+  'aguardando_validacao_pagamento',
   'paga',
   'cancelada',
   'reprovada',
@@ -187,7 +189,12 @@ const CREDENCIADO_NOTIFY_STATUSES: OsStatus[] = [
 ];
 
 /** Marcos tratados pelo trigger DB `notify_os_status_milestone` (migration 15). */
-const DB_MILESTONE_STATUSES: OsStatus[] = ['finalizada', 'faturada', 'paga'];
+const DB_MILESTONE_STATUSES: OsStatus[] = [
+  'finalizada',
+  'faturada',
+  'aguardando_validacao_pagamento',
+  'paga',
+];
 
 export async function notifyChamadoAberto(source: OsNotifySource, openedBy: 'cliente' | 'gestor') {
   const os = buildOsNotifyContext(source);

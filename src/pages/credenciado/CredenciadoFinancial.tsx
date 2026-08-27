@@ -49,7 +49,7 @@ export default function CredenciadoFinancial() {
         .from('service_orders')
         .select('*, clients(razao_social)')
         .eq('credenciado_id', credId)
-        .in('status', ['em_execucao', 'finalizada', 'faturada', 'paga'])
+        .in('status', ['em_execucao', 'finalizada', 'faturada', 'aguardando_validacao_pagamento', 'paga'])
         .order('updated_at', { ascending: false }),
       supabase.from('credenciados').select('*').eq('id', credId).maybeSingle(),
     ]);
@@ -94,7 +94,9 @@ export default function CredenciadoFinancial() {
   }, [orders, period]);
 
   const stats = useMemo(() => {
-    const aReceber = periodOrders.filter((o) => o.status === 'faturada');
+    const aReceber = periodOrders.filter((o) =>
+      o.status === 'faturada' || o.status === 'aguardando_validacao_pagamento'
+    );
     const pagos = periodOrders.filter((o) => o.status === 'paga');
     const aFaturar = periodOrders.filter((o) =>
       o.status === 'em_execucao'
@@ -135,7 +137,9 @@ export default function CredenciadoFinancial() {
 
   function financialLabel(os: OsFinancial): { label: string; className: string } {
     if (os.status === 'paga') return { label: 'Pago', className: 'bg-signal-green-600/10 text-signal-green-600' };
-    if (os.status === 'faturada') return { label: 'A receber', className: 'bg-amber-500/15 text-amber-800' };
+    if (os.status === 'faturada' || os.status === 'aguardando_validacao_pagamento') {
+      return { label: 'A receber', className: 'bg-amber-500/15 text-amber-800' };
+    }
     if (os.status === 'aguardando_confirmacao_cliente') {
       return { label: 'Aguard. cliente', className: 'bg-amber-500/15 text-amber-800' };
     }

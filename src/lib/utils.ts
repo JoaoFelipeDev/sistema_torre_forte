@@ -134,6 +134,7 @@ export const OS_STATUS_LABELS: Record<string, string> = {
   aguardando_confirmacao_cliente: 'Aguard. Confirmação Cliente',
   finalizada: 'Finalizada',
   faturada: 'Faturada',
+  aguardando_validacao_pagamento: 'Aguard. Validação Pagamento',
   paga: 'Paga',
   cancelada: 'Cancelada',
   reprovada: 'Reprovada',
@@ -148,6 +149,7 @@ export function getOsStatusLabel(status: string, role?: string | null): string {
       aguardando_liberacao: 'Aguardando liberação',
       finalizada: 'Aguardando nota fiscal',
       faturada: 'Pendente de pagamento',
+      aguardando_validacao_pagamento: 'Pagamento em validação',
       paga: 'Paga',
     };
     if (clientLabels[status]) return clientLabels[status];
@@ -167,6 +169,7 @@ export const OS_STATUS_COLORS: Record<string, string> = {
   aguardando_confirmacao_cliente: 'bg-amber-500/15 text-amber-800',
   finalizada: 'bg-brass-500/10 text-brass-500',
   faturada: 'bg-accent-purple/15 text-accent-purple',
+  aguardando_validacao_pagamento: 'bg-amber-500/15 text-amber-800',
   paga: 'bg-accent-gray/50 text-ink-muted',
   cancelada: 'bg-signal-red-600/10 text-signal-red-600',
   reprovada: 'bg-signal-red-600/10 text-signal-red-600',

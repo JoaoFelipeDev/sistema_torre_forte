@@ -5,6 +5,7 @@ export type ClientOsBucket =
   | 'aguardando_validacao'
   | 'aguardando_nf'
   | 'faturadas'
+  | 'pagamento_enviado'
   | 'pagas';
 
 const CLOSED_STATUSES: OsStatus[] = ['cancelada', 'reprovada'];
@@ -28,6 +29,7 @@ export function classifyClientOsBucket(order: ClientFinanceOrder): ClientOsBucke
   const { status } = order;
   if (CLOSED_STATUSES.includes(status)) return null;
   if (status === 'paga') return 'pagas';
+  if (status === 'aguardando_validacao_pagamento') return 'pagamento_enviado';
   if (status === 'faturada') return 'faturadas';
   if (status === 'aguardando_confirmacao_cliente') return 'aguardando_validacao';
   if (isAwaitingCredenciadoInvoice(order)) return 'aguardando_nf';
@@ -53,7 +55,13 @@ export const CLIENT_OS_BUCKETS: {
     subtitle: 'Credenciado envia NF',
     shortLabel: 'Aguard. nota fiscal',
   },
-  { key: 'faturadas', label: 'Faturadas', subtitle: 'Aguardando pgto', shortLabel: 'OS faturadas' },
+  { key: 'faturadas', label: 'Faturadas', subtitle: 'Pague agora', shortLabel: 'OS a pagar' },
+  {
+    key: 'pagamento_enviado',
+    label: 'Pagamento enviado',
+    subtitle: 'Aguardando gestor',
+    shortLabel: 'Pgto em validação',
+  },
   { key: 'pagas', label: 'Pagas', subtitle: 'Já quitadas', shortLabel: 'OS pagas' },
 ];
 

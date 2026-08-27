@@ -11,6 +11,7 @@ const CATEGORY_LABELS: Record<OsAttachmentCategory, string> = {
   execucao: 'Execução',
   finalizacao: 'Finalização',
   nota_fiscal: 'Nota fiscal ou documento compatível',
+  comprovante_pagamento: 'Comprovante de pagamento',
   outro: 'Outro',
 };
 

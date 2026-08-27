@@ -204,7 +204,11 @@ export default function CredenciadoServiceOrders() {
     };
   }, [loading, expandedId, orders]);
 
-  const filtered = filterStatus === 'all' ? orders : orders.filter((o) => o.status === filterStatus);
+  const filtered = filterStatus === 'all'
+    ? orders
+    : filterStatus === 'faturada'
+      ? orders.filter((o) => o.status === 'faturada' || o.status === 'aguardando_validacao_pagamento')
+      : orders.filter((o) => o.status === filterStatus);
 
   const statusGroups = [
     { key: 'all', label: 'Todas', count: orders.length },
@@ -214,7 +218,13 @@ export default function CredenciadoServiceOrders() {
     { key: 'aprovada', label: 'Aprovadas', count: orders.filter((o) => o.status === 'aprovada').length },
     { key: 'em_execucao', label: 'Em Execução', count: orders.filter((o) => o.status === 'em_execucao').length },
     { key: 'aguardando_confirmacao_cliente', label: 'Aguard. Cliente', count: orders.filter((o) => o.status === 'aguardando_confirmacao_cliente').length },
-    { key: 'faturada', label: 'Faturadas', count: orders.filter((o) => o.status === 'faturada').length },
+    {
+      key: 'faturada',
+      label: 'Faturadas',
+      count: orders.filter((o) =>
+        o.status === 'faturada' || o.status === 'aguardando_validacao_pagamento'
+      ).length,
+    },
     { key: 'paga', label: 'Pagas', count: orders.filter((o) => o.status === 'paga').length },
   ];
 
@@ -699,6 +709,12 @@ export default function CredenciadoServiceOrders() {
                         <div className="flex items-center gap-2 text-sm text-emerald-400 bg-emerald-500/15 rounded-lg px-3 py-2">
                           <CheckCircle size={14} />
                           Faturada{os.invoice_number ? ` · NF ${os.invoice_number}` : ''} — aguardando pagamento
+                        </div>
+                      )}
+                      {os.status === 'aguardando_validacao_pagamento' && (
+                        <div className="flex items-center gap-2 text-sm text-amber-800 bg-amber-500/15 rounded-lg px-3 py-2">
+                          <Clock size={14} />
+                          Comprovante do cliente em validação pelo gestor
                         </div>
                       )}
                       {os.status === 'paga' && (

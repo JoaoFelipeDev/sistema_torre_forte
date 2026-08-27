@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { CheckCircle, ClipboardCheck, Clock, DollarSign, FileText, Search, Wallet } from 'lucide-react';
+import { CheckCircle, ClipboardCheck, Clock, DollarSign, FileText, Hourglass, Search, Wallet } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../contexts/AuthContext';
@@ -24,6 +24,7 @@ const BUCKET_ICONS: Record<ClientOsBucket, LucideIcon> = {
   aguardando_validacao: ClipboardCheck,
   aguardando_nf: FileText,
   faturadas: Wallet,
+  pagamento_enviado: Hourglass,
   pagas: CheckCircle,
 };
 
@@ -32,6 +33,7 @@ const EMPTY_BUCKET_STATS: Record<ClientOsBucket, { count: number; total: number 
   aguardando_validacao: { count: 0, total: 0 },
   aguardando_nf: { count: 0, total: 0 },
   faturadas: { count: 0, total: 0 },
+  pagamento_enviado: { count: 0, total: 0 },
   pagas: { count: 0, total: 0 },
 };
 
@@ -101,6 +103,7 @@ export default function ClienteFinancialPage() {
     aguardando_validacao: 'Nenhuma OS aguardando sua confirmação de serviço.',
     aguardando_nf: 'Nenhuma OS aguardando nota fiscal do credenciado.',
     faturadas: 'Nenhuma OS faturada aguardando pagamento.',
+    pagamento_enviado: 'Nenhum comprovante aguardando validação do gestor.',
     pagas: 'Nenhuma OS quitada ainda.',
   };
 
@@ -128,6 +131,12 @@ export default function ClienteFinancialPage() {
       return [
         { label: 'NF', value: o.invoice_number ?? '—' },
         { label: 'Faturada em', value: formatDate(o.invoiced_at ?? o.invoice_submitted_at) },
+      ];
+    }
+    if (activeBucket === 'pagamento_enviado') {
+      return [
+        { label: 'Enviado em', value: formatDate(o.client_payment_submitted_at) },
+        { label: 'Forma', value: o.client_payment_method ?? '—' },
       ];
     }
     if (activeBucket === 'pagas') {
@@ -184,7 +193,7 @@ export default function ClienteFinancialPage() {
           Filtrar por status
         </p>
         <div
-          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5 gap-3"
+          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6 gap-3"
           role="tablist"
           aria-label="Filtrar OS por status financeiro"
         >
@@ -281,6 +290,12 @@ export default function ClienteFinancialPage() {
                     <th className="text-left px-4 py-3 text-xs font-semibold text-ink-muted uppercase">Faturada</th>
                   </>
                 )}
+                {activeBucket === 'pagamento_enviado' && (
+                  <>
+                    <th className="text-left px-4 py-3 text-xs font-semibold text-ink-muted uppercase">Enviado em</th>
+                    <th className="text-left px-4 py-3 text-xs font-semibold text-ink-muted uppercase">Forma</th>
+                  </>
+                )}
                 {activeBucket === 'pagas' && (
                   <>
                     <th className="text-left px-4 py-3 text-xs font-semibold text-ink-muted uppercase">Paga em</th>
@@ -319,6 +334,16 @@ export default function ClienteFinancialPage() {
                       </td>
                       <td className="px-4 py-3 text-ink-muted text-xs">
                         {formatDate(o.invoiced_at ?? o.invoice_submitted_at)}
+                      </td>
+                    </>
+                  )}
+                  {activeBucket === 'pagamento_enviado' && (
+                    <>
+                      <td className="px-4 py-3 text-ink-muted text-xs">
+                        {formatDate(o.client_payment_submitted_at)}
+                      </td>
+                      <td className="px-4 py-3 text-ink-muted text-xs">
+                        {o.client_payment_method ?? '—'}
                       </td>
                     </>
                   )}

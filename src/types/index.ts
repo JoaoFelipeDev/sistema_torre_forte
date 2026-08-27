@@ -15,6 +15,7 @@ export type OsStatus =
   | 'aguardando_confirmacao_cliente'
   | 'finalizada'
   | 'faturada'
+  | 'aguardando_validacao_pagamento'
   | 'paga'
   | 'cancelada'
   | 'reprovada';
@@ -369,7 +370,13 @@ export interface Aircraft {
   clients?: Client;
 }
 
-export type OsAttachmentCategory = 'diagnostico' | 'execucao' | 'finalizacao' | 'nota_fiscal' | 'outro';
+export type OsAttachmentCategory =
+  | 'diagnostico'
+  | 'execucao'
+  | 'finalizacao'
+  | 'nota_fiscal'
+  | 'comprovante_pagamento'
+  | 'outro';
 
 export type CredenciadoDocCategory =
   | 'contrato_social'
@@ -485,6 +492,14 @@ export interface ServiceOrder {
   invoice_submitted_by?: string | null;
   client_service_confirmed_at?: string | null;
   client_service_confirmed_by?: string | null;
+  client_payment_submitted_at?: string | null;
+  client_payment_submitted_by?: string | null;
+  client_paid_at?: string | null;
+  client_payment_method?: string | null;
+  client_payment_reference?: string | null;
+  client_payment_notes?: string | null;
+  client_payment_rejected_at?: string | null;
+  client_payment_rejected_reason?: string | null;
   /** Previsão de pagamento à oficina (fechamento do mês + prazo do credenciado) */
   payment_due_date?: string | null;
   notes?: string;
