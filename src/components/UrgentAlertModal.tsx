@@ -60,21 +60,27 @@ export default function UrgentAlertModal({
       }`}>
         <div className={`flex items-center gap-3 px-5 py-4 ${
           headerUrgent
-            ? 'bg-gradient-to-r from-signal-red-700 to-signal-red-600 text-white'
+            ? 'bg-signal-red-600 text-white'
             : 'bg-amber-500 text-amber-950'
         }`}>
-          <AlertTriangle size={22} className="shrink-0 animate-pulse" />
-          <div className="flex-1 min-w-0">
-            <p className="font-display font-bold text-base">
+          <AlertTriangle size={22} className="shrink-0 animate-pulse text-inherit" />
+          <div className="flex-1 min-w-0 text-inherit">
+            <p className="font-display font-bold text-base text-inherit">
               {headerUrgent ? 'Pendências importantes' : 'Acompanhar pendências'}
             </p>
-            <p className="text-xs opacity-90 mt-0.5">
+            <p className="text-xs mt-0.5 text-inherit opacity-90">
               {items.length === 1
                 ? '1 item aguardando sua atenção.'
                 : `${items.length} pendências aguardando sua atenção.`}
             </p>
           </div>
-          <button type="button" onClick={onClose} className="p-1 rounded-lg hover:bg-black/10 transition-colors">
+          <button
+            type="button"
+            onClick={onClose}
+            className={`p-1 rounded-lg transition-colors ${
+              headerUrgent ? 'text-white hover:bg-white/15' : 'text-amber-950 hover:bg-black/10'
+            }`}
+          >
             <X size={18} />
           </button>
         </div>
