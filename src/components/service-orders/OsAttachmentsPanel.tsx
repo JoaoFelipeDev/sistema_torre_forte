@@ -10,7 +10,7 @@ const CATEGORY_LABELS: Record<OsAttachmentCategory, string> = {
   diagnostico: 'Diagnóstico',
   execucao: 'Execução',
   finalizacao: 'Finalização',
-  nota_fiscal: 'Nota fiscal',
+  nota_fiscal: 'Nota fiscal ou documento compatível',
   outro: 'Outro',
 };
 

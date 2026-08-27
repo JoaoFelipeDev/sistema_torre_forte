@@ -282,7 +282,7 @@ export default function CredenciadoServiceOrders() {
   async function handleSubmitInvoice() {
     if (!invoiceModalOS) return;
     if (!invoiceChecklist.hasPhoto || !invoiceChecklist.hasNf) {
-      setInvoiceError('Anexe ao menos uma foto de execução/finalização e a nota fiscal.');
+      setInvoiceError('Anexe ao menos uma foto de execução/finalização e a nota fiscal ou documento compatível.');
       return;
     }
     setSubmittingInvoice(true);
@@ -686,7 +686,7 @@ export default function CredenciadoServiceOrders() {
                           onClick={() => void openInvoiceModal(os)}
                           className="btn-primary gap-2 text-sm bg-emerald-600 hover:bg-emerald-700"
                         >
-                          <FileText size={15} /> Enviar NF e faturar
+                          <FileText size={15} /> Enviar documento e faturar
                         </button>
                       )}
                       {awaitingClientConfirm && (
@@ -1122,7 +1122,7 @@ export default function CredenciadoServiceOrders() {
       <Modal
         open={!!invoiceModalOS}
         onClose={() => setInvoiceModalOS(null)}
-        title={`Enviar NF — ${invoiceModalOS?.os_number ?? ''}`}
+        title={`Enviar NF ou documento — ${invoiceModalOS?.os_number ?? ''}`}
         size="xl"
       >
         {invoiceModalOS && (
@@ -1130,7 +1130,7 @@ export default function CredenciadoServiceOrders() {
             <div className="bg-chart-5/10 rounded-xl p-4 text-sm text-cyan-800">
               <p className="font-semibold">{invoiceModalOS.title}</p>
               <p className="text-xs text-brass-500 mt-1">
-                O cliente já confirmou a execução. Anexe a nota fiscal e confirme para faturar —
+                O cliente já confirmou a execução. Anexe a nota fiscal ou documento compatível e confirme para faturar —
                 o valor entra em <strong>Financeiro → A receber</strong> e o prazo de pagamento passa a contar.
               </p>
               {invoiceModalOS.approved_value > 0 && (
@@ -1145,7 +1145,7 @@ export default function CredenciadoServiceOrders() {
                 <AlertCircle size={16} className="flex-shrink-0 mt-0.5" />
                 <p>
                   O destinatário deste contrato retém impostos federais (IR, PIS, COFINS, CSLL etc.).
-                  Destaque as retenções na nota fiscal conforme a legislação aplicável.
+                  Destaque as retenções na nota fiscal ou documento compatível conforme a legislação aplicável.
                 </p>
               </div>
             )}
@@ -1161,12 +1161,12 @@ export default function CredenciadoServiceOrders() {
                 invoiceChecklist.hasNf ? 'bg-signal-green-600/10 text-signal-green-600' : 'bg-amber-500/15 text-amber-800'
               }`}>
                 <FileText size={15} />
-                {invoiceChecklist.hasNf ? 'Nota fiscal OK' : 'Falta nota fiscal (PDF/imagem)'}
+                {invoiceChecklist.hasNf ? 'Documento OK' : 'Falta nota fiscal ou documento (PDF/imagem)'}
               </div>
             </div>
 
             <div>
-              <label className="form-label">Número da NF (opcional)</label>
+              <label className="form-label">Número da NF ou documento (opcional)</label>
               <input
                 className="form-input"
                 value={invoiceNumber}
@@ -1177,7 +1177,7 @@ export default function CredenciadoServiceOrders() {
 
             <div>
               <p className="text-xs font-semibold text-steel-400 uppercase mb-2">
-                Anexos — use a categoria “Nota fiscal” para o PDF/imagem da NF
+                Anexos — use a categoria “Nota fiscal ou documento compatível” para o PDF/imagem
               </p>
               <OsAttachmentsPanel
                 serviceOrderId={invoiceModalOS.id}
