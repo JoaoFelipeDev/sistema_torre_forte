@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { CheckCircle, Clock, DollarSign, FileText, Search, Wallet } from 'lucide-react';
+import { CheckCircle, ClipboardCheck, Clock, DollarSign, FileText, Search, Wallet } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../contexts/AuthContext';
@@ -21,9 +21,18 @@ type OsRow = ServiceOrder & {
 
 const BUCKET_ICONS: Record<ClientOsBucket, LucideIcon> = {
   em_aberto: Clock,
-  finalizadas: FileText,
+  aguardando_validacao: ClipboardCheck,
+  aguardando_nf: FileText,
   faturadas: Wallet,
   pagas: CheckCircle,
+};
+
+const EMPTY_BUCKET_STATS: Record<ClientOsBucket, { count: number; total: number }> = {
+  em_aberto: { count: 0, total: 0 },
+  aguardando_validacao: { count: 0, total: 0 },
+  aguardando_nf: { count: 0, total: 0 },
+  faturadas: { count: 0, total: 0 },
+  pagas: { count: 0, total: 0 },
 };
 
 export default function ClienteFinancialPage() {
@@ -66,12 +75,7 @@ export default function ClienteFinancialPage() {
   }
 
   const bucketStats = useMemo(() => {
-    const stats: Record<ClientOsBucket, { count: number; total: number }> = {
-      em_aberto: { count: 0, total: 0 },
-      finalizadas: { count: 0, total: 0 },
-      faturadas: { count: 0, total: 0 },
-      pagas: { count: 0, total: 0 },
-    };
+    const stats = { ...EMPTY_BUCKET_STATS };
     for (const bucket of CLIENT_OS_BUCKETS) {
       const list = filterOrdersByClientBucket(orders, bucket.key);
       stats[bucket.key] = { count: list.length, total: sumApprovedValue(list) };
@@ -94,7 +98,8 @@ export default function ClienteFinancialPage() {
 
   const emptyMessages: Record<ClientOsBucket, string> = {
     em_aberto: 'Nenhuma OS em aberto no momento.',
-    finalizadas: 'Nenhuma OS finalizada aguardando nota fiscal.',
+    aguardando_validacao: 'Nenhuma OS aguardando sua confirmação de serviço.',
+    aguardando_nf: 'Nenhuma OS aguardando nota fiscal do credenciado.',
     faturadas: 'Nenhuma OS faturada aguardando pagamento.',
     pagas: 'Nenhuma OS quitada ainda.',
   };
@@ -108,9 +113,15 @@ export default function ClienteFinancialPage() {
   }
 
   function extraFields(o: OsRow): { label: string; value: string }[] {
-    if (activeBucket === 'finalizadas') {
+    if (activeBucket === 'aguardando_validacao') {
       return [
-        { label: 'Finalizada em', value: o.finished_at ? formatDate(o.finished_at) : '—' },
+        { label: 'Concluída em', value: o.finished_at ? formatDate(o.finished_at) : '—' },
+      ];
+    }
+    if (activeBucket === 'aguardando_nf') {
+      return [
+        { label: 'Validada em', value: formatDate(o.client_service_confirmed_at) },
+        { label: 'Credenciado', value: o.credenciados?.razao_social ?? '—' },
       ];
     }
     if (activeBucket === 'faturadas') {
@@ -173,7 +184,7 @@ export default function ClienteFinancialPage() {
           Filtrar por status
         </p>
         <div
-          className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3"
+          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5 gap-3"
           role="tablist"
           aria-label="Filtrar OS por status financeiro"
         >
@@ -258,8 +269,11 @@ export default function ClienteFinancialPage() {
                 <th className="text-left px-4 py-3 text-xs font-semibold text-ink-muted uppercase">Serviço</th>
                 <th className="text-left px-4 py-3 text-xs font-semibold text-ink-muted uppercase">Credenciado</th>
                 <th className="text-left px-4 py-3 text-xs font-semibold text-ink-muted uppercase">Status</th>
-                {activeBucket === 'finalizadas' && (
-                  <th className="text-left px-4 py-3 text-xs font-semibold text-ink-muted uppercase">Finalizada</th>
+                {activeBucket === 'aguardando_validacao' && (
+                  <th className="text-left px-4 py-3 text-xs font-semibold text-ink-muted uppercase">Concluída</th>
+                )}
+                {activeBucket === 'aguardando_nf' && (
+                  <th className="text-left px-4 py-3 text-xs font-semibold text-ink-muted uppercase">Validada em</th>
                 )}
                 {activeBucket === 'faturadas' && (
                   <>
@@ -286,8 +300,13 @@ export default function ClienteFinancialPage() {
                   <td className="px-4 py-3 text-ink max-w-xs truncate">{o.title}</td>
                   <td className="px-4 py-3 text-ink-muted">{o.credenciados?.razao_social ?? '—'}</td>
                   <td className="px-4 py-3">{renderStatusBadge(o)}</td>
-                  {activeBucket === 'finalizadas' && (
+                  {activeBucket === 'aguardando_validacao' && (
                     <td className="px-4 py-3 text-ink-muted text-xs">{formatDate(o.finished_at)}</td>
+                  )}
+                  {activeBucket === 'aguardando_nf' && (
+                    <td className="px-4 py-3 text-ink-muted text-xs">
+                      {formatDate(o.client_service_confirmed_at)}
+                    </td>
                   )}
                   {activeBucket === 'faturadas' && (
                     <>
