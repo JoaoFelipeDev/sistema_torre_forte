@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { CheckCircle, Clock, DollarSign, FileText, Search } from 'lucide-react';
+import { CheckCircle, Clock, DollarSign, FileText, Search, Wallet } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../contexts/AuthContext';
 import { Contract, ServiceOrder } from '../../types';
@@ -16,6 +17,13 @@ import { formatCurrency, formatDate, getOsStatusLabel, OS_STATUS_COLORS } from '
 
 type OsRow = ServiceOrder & {
   credenciados?: { razao_social: string };
+};
+
+const BUCKET_ICONS: Record<ClientOsBucket, LucideIcon> = {
+  em_aberto: Clock,
+  finalizadas: FileText,
+  faturadas: Wallet,
+  pagas: CheckCircle,
 };
 
 export default function ClienteFinancialPage() {
@@ -82,6 +90,8 @@ export default function ClienteFinancialPage() {
     );
   }, [orders, activeBucket, search]);
 
+  const activeBucketMeta = CLIENT_OS_BUCKETS.find((b) => b.key === activeBucket)!;
+
   const emptyMessages: Record<ClientOsBucket, string> = {
     em_aberto: 'Nenhuma OS em aberto no momento.',
     finalizadas: 'Nenhuma OS finalizada aguardando nota fiscal.',
@@ -134,12 +144,12 @@ export default function ClienteFinancialPage() {
   return (
     <div className="p-6 space-y-6" data-testid="cliente-financeiro">
       <div className="flex items-center gap-3">
-        <div className="w-10 h-10 bg-emerald-500/15 rounded-xl flex items-center justify-center">
-          <DollarSign size={20} className="text-emerald-400" />
+        <div className="w-10 h-10 bg-signal-green-600/10 rounded-xl flex items-center justify-center">
+          <DollarSign size={20} className="text-signal-green-600" />
         </div>
         <div>
-          <h1 className="text-2xl font-bold text-fog-100">Financeiro</h1>
-          <p className="text-steel-400 text-sm mt-0.5">
+          <h1 className="text-2xl font-bold text-ink">Financeiro</h1>
+          <p className="text-ink-muted text-sm mt-0.5">
             Acompanhe suas ordens de serviço por etapa financeira
           </p>
         </div>
@@ -158,41 +168,69 @@ export default function ClienteFinancialPage() {
         />
       )}
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        {CLIENT_OS_BUCKETS.map((bucket) => {
-          const stat = bucketStats[bucket.key];
-          const active = activeBucket === bucket.key;
-          return (
-            <button
-              key={bucket.key}
-              type="button"
-              onClick={() => setActiveBucket(bucket.key)}
-              data-testid={`cliente-fin-bucket-${bucket.key}`}
-              className={`card p-4 text-left transition-colors ${
-                active ? 'ring-2 ring-brass-500/60 bg-brass-500/5' : 'hover:bg-navy-800/40'
-              }`}
-            >
-              <p className="text-xs font-semibold uppercase tracking-wide text-steel-400">
-                OS {bucket.label}
-              </p>
-              <p className="text-[11px] text-steel-500 mt-0.5">({bucket.subtitle})</p>
-              <p className="text-2xl font-bold text-fog-100 mt-2">{stat.count}</p>
-              <p className="text-xs text-steel-400 mt-1 font-mono">
-                {stat.total > 0 ? formatCurrency(stat.total) : '—'}
-              </p>
-            </button>
-          );
-        })}
+      <div className="space-y-3">
+        <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
+          Filtrar por status
+        </p>
+        <div
+          className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3"
+          role="tablist"
+          aria-label="Filtrar OS por status financeiro"
+        >
+          {CLIENT_OS_BUCKETS.map((bucket) => {
+            const stat = bucketStats[bucket.key];
+            const active = activeBucket === bucket.key;
+            const Icon = BUCKET_ICONS[bucket.key];
+            return (
+              <button
+                key={bucket.key}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setActiveBucket(bucket.key)}
+                data-testid={`cliente-fin-bucket-${bucket.key}`}
+                className={`rounded-xl border-2 px-4 py-3 text-left transition-all ${
+                  active
+                    ? 'border-brass-500 bg-brass-500/10 shadow-sm ring-1 ring-brass-500/30'
+                    : 'border-accent-gray bg-paper hover:border-brass-500/40 hover:bg-canvas'
+                }`}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className={`text-xs font-bold uppercase tracking-wide ${active ? 'text-brass-500' : 'text-ink'}`}>
+                      {bucket.shortLabel}
+                    </p>
+                    <p className="text-[11px] text-ink-muted mt-0.5">({bucket.subtitle})</p>
+                  </div>
+                  <div className={`shrink-0 w-8 h-8 rounded-lg flex items-center justify-center ${
+                    active ? 'bg-brass-500/15 text-brass-500' : 'bg-canvas text-steel-500'
+                  }`}>
+                    <Icon size={16} />
+                  </div>
+                </div>
+                <p className="text-2xl font-bold text-ink mt-2">{stat.count}</p>
+                <p className="text-xs text-ink-muted mt-1 font-mono">
+                  {stat.total > 0 ? formatCurrency(stat.total) : '—'}
+                </p>
+              </button>
+            );
+          })}
+        </div>
       </div>
 
-      <div className="relative">
-        <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-steel-500" />
-        <input
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="form-input pl-9"
-          placeholder="Buscar por OS, serviço ou credenciado..."
-        />
+      <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+        <div className="relative flex-1">
+          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-steel-500" />
+          <input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="form-input pl-9"
+            placeholder={`Buscar em ${activeBucketMeta.shortLabel.toLowerCase()}...`}
+          />
+        </div>
+        <p className="text-xs text-ink-muted shrink-0">
+          {filtered.length} de {bucketStats[activeBucket].count} OS
+        </p>
       </div>
 
       <ResponsiveListTable
@@ -215,74 +253,74 @@ export default function ClienteFinancialPage() {
         desktop={(
           <table className="w-full min-w-[720px] text-sm table-divider">
             <thead>
-              <tr className="bg-navy-800/50 border-b border-steel-600/20">
-                <th className="text-left px-4 py-3 text-xs font-semibold text-steel-400 uppercase">OS</th>
-                <th className="text-left px-4 py-3 text-xs font-semibold text-steel-400 uppercase">Serviço</th>
-                <th className="text-left px-4 py-3 text-xs font-semibold text-steel-400 uppercase">Credenciado</th>
-                <th className="text-left px-4 py-3 text-xs font-semibold text-steel-400 uppercase">Status</th>
+              <tr className="bg-canvas border-b border-accent-gray">
+                <th className="text-left px-4 py-3 text-xs font-semibold text-ink-muted uppercase">OS</th>
+                <th className="text-left px-4 py-3 text-xs font-semibold text-ink-muted uppercase">Serviço</th>
+                <th className="text-left px-4 py-3 text-xs font-semibold text-ink-muted uppercase">Credenciado</th>
+                <th className="text-left px-4 py-3 text-xs font-semibold text-ink-muted uppercase">Status</th>
                 {activeBucket === 'finalizadas' && (
-                  <th className="text-left px-4 py-3 text-xs font-semibold text-steel-400 uppercase">Finalizada</th>
+                  <th className="text-left px-4 py-3 text-xs font-semibold text-ink-muted uppercase">Finalizada</th>
                 )}
                 {activeBucket === 'faturadas' && (
                   <>
-                    <th className="text-left px-4 py-3 text-xs font-semibold text-steel-400 uppercase">NF</th>
-                    <th className="text-left px-4 py-3 text-xs font-semibold text-steel-400 uppercase">Faturada</th>
+                    <th className="text-left px-4 py-3 text-xs font-semibold text-ink-muted uppercase">NF</th>
+                    <th className="text-left px-4 py-3 text-xs font-semibold text-ink-muted uppercase">Faturada</th>
                   </>
                 )}
                 {activeBucket === 'pagas' && (
                   <>
-                    <th className="text-left px-4 py-3 text-xs font-semibold text-steel-400 uppercase">Paga em</th>
-                    <th className="text-left px-4 py-3 text-xs font-semibold text-steel-400 uppercase">NF</th>
+                    <th className="text-left px-4 py-3 text-xs font-semibold text-ink-muted uppercase">Paga em</th>
+                    <th className="text-left px-4 py-3 text-xs font-semibold text-ink-muted uppercase">NF</th>
                   </>
                 )}
                 {activeBucket === 'em_aberto' && (
-                  <th className="text-left px-4 py-3 text-xs font-semibold text-steel-400 uppercase">Abertura</th>
+                  <th className="text-left px-4 py-3 text-xs font-semibold text-ink-muted uppercase">Abertura</th>
                 )}
-                <th className="text-right px-4 py-3 text-xs font-semibold text-steel-400 uppercase">Valor</th>
+                <th className="text-right px-4 py-3 text-xs font-semibold text-ink-muted uppercase">Valor</th>
               </tr>
             </thead>
             <tbody>
               {filtered.map((o) => (
                 <tr key={o.id} className="table-row-hover">
-                  <td className="px-4 py-3 font-mono text-xs text-cyan-300 font-semibold">{o.os_number}</td>
-                  <td className="px-4 py-3 text-fog-200 max-w-xs truncate">{o.title}</td>
-                  <td className="px-4 py-3 text-steel-400">{o.credenciados?.razao_social ?? '—'}</td>
+                  <td className="px-4 py-3 font-mono text-xs text-brass-500 font-semibold">{o.os_number}</td>
+                  <td className="px-4 py-3 text-ink max-w-xs truncate">{o.title}</td>
+                  <td className="px-4 py-3 text-ink-muted">{o.credenciados?.razao_social ?? '—'}</td>
                   <td className="px-4 py-3">{renderStatusBadge(o)}</td>
                   {activeBucket === 'finalizadas' && (
-                    <td className="px-4 py-3 text-steel-400 text-xs">{formatDate(o.finished_at)}</td>
+                    <td className="px-4 py-3 text-ink-muted text-xs">{formatDate(o.finished_at)}</td>
                   )}
                   {activeBucket === 'faturadas' && (
                     <>
-                      <td className="px-4 py-3 text-steel-400 text-xs">
+                      <td className="px-4 py-3 text-ink-muted text-xs">
                         {o.invoice_number ? (
                           <span className="inline-flex items-center gap-1">
                             <FileText size={12} /> {o.invoice_number}
                           </span>
                         ) : '—'}
                       </td>
-                      <td className="px-4 py-3 text-steel-400 text-xs">
+                      <td className="px-4 py-3 text-ink-muted text-xs">
                         {formatDate(o.invoiced_at ?? o.invoice_submitted_at)}
                       </td>
                     </>
                   )}
                   {activeBucket === 'pagas' && (
                     <>
-                      <td className="px-4 py-3 text-steel-400 text-xs">
+                      <td className="px-4 py-3 text-ink-muted text-xs">
                         <span className="inline-flex items-center gap-1 text-signal-green-600">
                           <CheckCircle size={12} /> {formatDate(o.paid_at)}
                         </span>
                       </td>
-                      <td className="px-4 py-3 text-steel-400 text-xs">{o.invoice_number ?? '—'}</td>
+                      <td className="px-4 py-3 text-ink-muted text-xs">{o.invoice_number ?? '—'}</td>
                     </>
                   )}
                   {activeBucket === 'em_aberto' && (
-                    <td className="px-4 py-3 text-steel-400 text-xs">
+                    <td className="px-4 py-3 text-ink-muted text-xs">
                       <span className="inline-flex items-center gap-1">
                         <Clock size={12} /> {formatDate(o.opened_at ?? o.created_at)}
                       </span>
                     </td>
                   )}
-                  <td className="px-4 py-3 text-right font-mono text-fog-100">
+                  <td className="px-4 py-3 text-right font-mono text-ink">
                     {o.approved_value ? formatCurrency(o.approved_value) : '—'}
                   </td>
                 </tr>

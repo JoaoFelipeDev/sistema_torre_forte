@@ -16,11 +16,12 @@ export const CLIENT_OS_BUCKETS: {
   key: ClientOsBucket;
   label: string;
   subtitle: string;
+  shortLabel: string;
 }[] = [
-  { key: 'em_aberto', label: 'Em aberto', subtitle: 'Pendentes' },
-  { key: 'finalizadas', label: 'Finalizadas', subtitle: 'Aguardando NF' },
-  { key: 'faturadas', label: 'Faturadas', subtitle: 'Aguardando pgto' },
-  { key: 'pagas', label: 'Pagas', subtitle: 'Já quitadas' },
+  { key: 'em_aberto', label: 'Em aberto', subtitle: 'Pendentes', shortLabel: 'OS em aberto' },
+  { key: 'finalizadas', label: 'Finalizadas', subtitle: 'Aguardando NF', shortLabel: 'OS finalizadas' },
+  { key: 'faturadas', label: 'Faturadas', subtitle: 'Aguardando pgto', shortLabel: 'OS faturadas' },
+  { key: 'pagas', label: 'Pagas', subtitle: 'Já quitadas', shortLabel: 'OS pagas' },
 ];
 
 export function filterOrdersByClientBucket<T extends { status: OsStatus }>(
