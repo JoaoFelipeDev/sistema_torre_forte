@@ -408,6 +408,28 @@ export async function notifyClienteEscolheuProposta(
   );
 }
 
+/** Cliente confirmou execução → credenciado deve enviar NF e faturar */
+export async function notifyCredenciadoProntaFaturar(source: OsNotifySource) {
+  const os = buildOsNotifyContext(source);
+  if (!os.credenciado_id) return;
+
+  const when = whenLabel();
+  const contextLine = osContextLine(os);
+
+  let message = `Cliente confirmou a execução em ${when}. Envie a nota fiscal ou documento e fatura a OS`;
+  if (contextLine) message += ` — ${contextLine}`;
+  message += `: ${truncate(os.title, 80)}.`;
+
+  await notifyCredenciadoUsers(
+    os.credenciado_id,
+    `Enviar NF e faturar — ${os.os_number}`,
+    message,
+    'os_pronta_faturar',
+    'service-orders',
+    { ...osMetadata(os), level: 'critical' },
+  );
+}
+
 /** Fluxo 3: gestor libera execução com prazo → alerta credenciado */
 export async function notifyCredenciadoLiberacao(
   source: OsNotifySource,

@@ -8,6 +8,7 @@ import {
   resolveStaleUrgentNotifications,
   sortUrgentNotifications,
   syncMissingOsLiberadaNotifications,
+  syncMissingOsProntaFaturarNotifications,
 } from '../lib/notifications';
 import { supabase } from '../lib/supabase';
 
@@ -22,6 +23,7 @@ export function useUrgentNotifications() {
     }
     if (profile?.role === 'credenciado' && profile.credenciado_id) {
       await syncMissingOsLiberadaNotifications(profile.credenciado_id);
+      await syncMissingOsProntaFaturarNotifications(profile.credenciado_id);
     }
     const all = await fetchNotifications(50);
     const cleaned = await resolveStaleUrgentNotifications(all);

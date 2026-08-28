@@ -3,6 +3,7 @@ import { ALERT_THRESHOLD } from './finance';
 import {
   requestOpenBudgetOs,
   requestOpenContract,
+  requestOpenInvoiceOs,
   requestOpenPreventivePlan,
   requestOpenServiceOrder,
 } from '../contexts/NavigationContext';
@@ -16,6 +17,8 @@ export type NotificationType =
   | 'os_encaminhada'
   | 'os_liberada_execucao'
   | 'os_concluida'
+  /** Credenciado: cliente confirmou execução — enviar NF e faturar */
+  | 'os_pronta_faturar'
   | 'os_aguardando_confirmacao'
   | 'os_faturada'
   | 'os_aguardando_pagamento'
@@ -76,6 +79,8 @@ export function navigateToNotification(
 
   if (module === 'budgets' && serviceOrderId) {
     requestOpenBudgetOs(serviceOrderId);
+  } else if (serviceOrderId && isOsProntaFaturarNotification(n)) {
+    requestOpenInvoiceOs(serviceOrderId);
   } else if (serviceOrderId && (module === 'service-orders' || !module)) {
     requestOpenServiceOrder(serviceOrderId);
   } else if (contractId && (module === 'contracts' || n.type === 'contrato_alerta')) {
@@ -108,6 +113,10 @@ export function getNotificationPriority(n: AppNotification): NotificationPriorit
   if (n.type === 'orcamento_aprovado') return 'critical';
   // Credenciado: gestor liberou — iniciar serviço
   if (n.type === 'os_liberada_execucao') return 'critical';
+  // Credenciado: cliente confirmou — enviar NF e faturar
+  if (n.type === 'os_pronta_faturar') return 'critical';
+  // Legado: trigger antigo usava os_concluida para o mesmo aviso
+  if (n.type === 'os_concluida' && /envie a nf|faturar/i.test(n.message)) return 'critical';
   // Credenciado: exige ação imediata (diagnóstico/orçamento ou reenvio de proposta)
   if (n.type === 'os_encaminhada' || n.type === 'orcamento_reprovado') return 'critical';
   if (n.type === 'orcamento_enviado') return 'warning';
@@ -135,6 +144,7 @@ export const ACTION_REQUIRED_NOTIFICATION_TYPES = new Set<string>([
   'os_encaminhada',
   'os_aberta',
   'os_liberada_execucao',
+  'os_pronta_faturar',
   'orcamento_aprovado',
   'orcamento_enviado',
   'orcamento_reprovado',
@@ -146,8 +156,14 @@ export const ACTION_REQUIRED_NOTIFICATION_TYPES = new Set<string>([
   'os_pagamento_rejeitado',
 ]);
 
-export function isActionRequiredNotification(n: Pick<AppNotification, 'type'>): boolean {
-  return ACTION_REQUIRED_NOTIFICATION_TYPES.has(n.type);
+/** Credenciado precisa enviar NF (tipo novo ou legado os_concluida). */
+export function isOsProntaFaturarNotification(n: Pick<AppNotification, 'type' | 'message'>): boolean {
+  return n.type === 'os_pronta_faturar'
+    || (n.type === 'os_concluida' && /envie a nf|faturar/i.test(n.message));
+}
+
+export function isActionRequiredNotification(n: Pick<AppNotification, 'type' | 'message'>): boolean {
+  return ACTION_REQUIRED_NOTIFICATION_TYPES.has(n.type) || isOsProntaFaturarNotification(n);
 }
 
 /** Proposta recusada: credenciado pode ignorar sem reenviar. */
@@ -244,11 +260,11 @@ export async function markNotificationRead(id: string) {
 export async function markAllNotificationsRead() {
   const { data } = await supabase
     .from('notifications')
-    .select('id, type')
+    .select('id, type, message')
     .is('read_at', null);
 
   const ids = (data ?? [])
-    .filter((n) => !ACTION_REQUIRED_NOTIFICATION_TYPES.has(n.type))
+    .filter((n) => !isActionRequiredNotification(n))
     .map((n) => n.id as string);
 
   if (ids.length === 0) return;
@@ -268,6 +284,8 @@ const URGENT_STILL_RELEVANT: Record<string, string[]> = {
   orcamento_aprovado: ['aguardando_liberacao'],
   /** Credenciado: permanece até iniciar a execução */
   os_liberada_execucao: ['aprovada'],
+  /** Credenciado: permanece até enviar NF (status vira faturada) */
+  os_pronta_faturar: ['finalizada'],
   orcamento_reprovado: ['aguardando_orcamento', 'aguardando_diagnostico', 'aguardando_aprovacao'],
   os_aguardando_confirmacao: ['aguardando_confirmacao_cliente'],
   os_aguardando_pagamento: ['faturada'],
@@ -329,6 +347,8 @@ export function getUrgentNotificationCategory(n: AppNotification): UrgentCategor
     n.type === 'os_aberta'
     || n.type === 'os_encaminhada'
     || n.type === 'orcamento_reprovado'
+    || n.type === 'os_pronta_faturar'
+    || (n.type === 'os_concluida' && /envie a nf|faturar/i.test(n.message))
     || n.type === 'os_aguardando_confirmacao'
     || n.type === 'os_aguardando_pagamento'
     || n.type === 'os_pagamento_enviado'
@@ -367,6 +387,9 @@ export function groupUrgentNotifications(
 export function getUrgentResolveLabel(n: AppNotification): string {
   if (n.type === 'orcamento_aprovado') return 'Liberar execução';
   if (n.type === 'os_liberada_execucao') return 'Iniciar execução';
+  if (n.type === 'os_pronta_faturar' || (n.type === 'os_concluida' && /envie a nf|faturar/i.test(n.message))) {
+    return 'Enviar NF e faturar';
+  }
   if (n.type === 'os_aberta') return 'Ver chamado';
   if (n.type === 'orcamento_enviado') return 'Ver cotações';
   if (n.type === 'os_encaminhada' || n.type === 'orcamento_reprovado') return 'Enviar proposta';
@@ -440,7 +463,9 @@ export async function resolveStaleOsAbertaNotifications(
   notifications: AppNotification[],
 ): Promise<AppNotification[]> {
   const tracked = notifications.filter(
-    (n) => n.type in URGENT_STILL_RELEVANT && typeof n.metadata?.service_order_id === 'string',
+    (n) =>
+      typeof n.metadata?.service_order_id === 'string'
+      && (n.type in URGENT_STILL_RELEVANT || isOsProntaFaturarNotification(n)),
   );
   if (tracked.length === 0) return notifications;
 
@@ -455,7 +480,8 @@ export async function resolveStaleOsAbertaNotifications(
   const stillRelevant = (n: AppNotification) => {
     const status = statusById.get(String(n.metadata!.service_order_id));
     if (!status) return false;
-    return URGENT_STILL_RELEVANT[n.type].includes(status);
+    if (isOsProntaFaturarNotification(n)) return status === 'finalizada';
+    return URGENT_STILL_RELEVANT[n.type]?.includes(status) ?? false;
   };
 
   const staleIds = tracked.filter((n) => !n.read_at && !stillRelevant(n)).map((n) => n.id);
@@ -612,6 +638,54 @@ export async function resolveStaleAppointmentReminderNotifications(
   const staleSet = new Set(staleIds);
   const readAt = new Date().toISOString();
   return notifications.map((n) => (staleSet.has(n.id) ? { ...n, read_at: readAt } : n));
+}
+
+/**
+ * Credenciado: cria alerta urgente para OS confirmadas pelo cliente que ainda
+ * não têm notificação `os_pronta_faturar` (enviar NF / faturar).
+ */
+export async function syncMissingOsProntaFaturarNotifications(credenciadoId: string): Promise<boolean> {
+  const { data: orders } = await supabase
+    .from('service_orders')
+    .select('id, os_number, title')
+    .eq('credenciado_id', credenciadoId)
+    .eq('status', 'finalizada')
+    .not('client_service_confirmed_at', 'is', null)
+    .is('invoice_submitted_at', null);
+
+  if (!orders?.length) return false;
+
+  const { data: existing } = await supabase
+    .from('notifications')
+    .select('id, type, message, metadata')
+    .is('read_at', null)
+    .in('type', ['os_pronta_faturar', 'os_concluida']);
+
+  const covered = new Set<string>();
+  for (const n of existing ?? []) {
+    const meta = n.metadata as Record<string, unknown> | null;
+    const osId = typeof meta?.service_order_id === 'string' ? meta.service_order_id : null;
+    if (!osId) continue;
+    if (isOsProntaFaturarNotification(n as AppNotification)) {
+      covered.add(osId);
+    }
+  }
+
+  let created = false;
+  for (const os of orders) {
+    if (covered.has(os.id)) continue;
+    await notifyCredenciadoUsers(
+      credenciadoId,
+      `Enviar NF e faturar — ${os.os_number}`,
+      `O cliente confirmou a execução. Envie a nota fiscal ou documento e fatura a OS: ${os.title}.`,
+      'os_pronta_faturar',
+      'service-orders',
+      { service_order_id: os.id, os_number: os.os_number, level: 'critical' },
+    );
+    created = true;
+  }
+
+  return created;
 }
 
 /**

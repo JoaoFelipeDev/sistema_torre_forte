@@ -71,10 +71,11 @@ export const OPEN_SERVICE_ORDER_KEY = 'torre_forte_open_service_order';
 export const OPEN_CONTRACT_KEY = 'torre_forte_open_contract';
 export const OPEN_PREVENTIVE_PLAN_KEY = 'torre_forte_open_preventive_plan';
 export const OPEN_BUDGET_OS_KEY = 'torre_forte_open_budget_os';
+export const OPEN_INVOICE_OS_KEY = 'torre_forte_open_invoice_os';
 export const SUPPRESS_URGENT_MODAL_KEY = 'torre_forte_suppress_urgent_modal';
 export const OPEN_TARGET_EVENT = 'torre-forte-open-target';
 
-export type OpenTargetKind = 'service_order' | 'contract' | 'preventive_plan' | 'budget_os';
+export type OpenTargetKind = 'service_order' | 'contract' | 'preventive_plan' | 'budget_os' | 'invoice_os';
 
 function setOpenTarget(key: string, id: string, kind: OpenTargetKind) {
   sessionStorage.setItem(key, id);
@@ -123,6 +124,17 @@ export function consumeOpenBudgetOsId(): string | null {
   const id = sessionStorage.getItem(OPEN_BUDGET_OS_KEY);
   if (!id) return null;
   sessionStorage.removeItem(OPEN_BUDGET_OS_KEY);
+  return id;
+}
+
+export function requestOpenInvoiceOs(osId: string) {
+  setOpenTarget(OPEN_INVOICE_OS_KEY, osId, 'invoice_os');
+}
+
+export function consumeOpenInvoiceOsId(): string | null {
+  const id = sessionStorage.getItem(OPEN_INVOICE_OS_KEY);
+  if (!id) return null;
+  sessionStorage.removeItem(OPEN_INVOICE_OS_KEY);
   return id;
 }
 

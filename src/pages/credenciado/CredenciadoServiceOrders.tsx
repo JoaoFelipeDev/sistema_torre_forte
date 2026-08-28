@@ -15,7 +15,11 @@ import { printBudgetProposal } from '../../lib/budget-proposal-document';
 import { resolveQuoteDiscounts } from '../../lib/finance';
 import { lineItemNet, osLineFinance, summarizeBudgetItems } from '../../lib/credenciado-finance';
 import { printOsFormalDocumentById } from '../../lib/os-formal-document';
-import { consumeOpenServiceOrderId, OPEN_TARGET_EVENT } from '../../contexts/NavigationContext';
+import {
+  consumeOpenInvoiceOsId,
+  consumeOpenServiceOrderId,
+  OPEN_TARGET_EVENT,
+} from '../../contexts/NavigationContext';
 import { resolveNotificationsForServiceOrder } from '../../lib/notifications';
 import {
   fetchCredenciadoServiceOrderById,
@@ -157,6 +161,20 @@ export default function CredenciadoServiceOrders() {
     void loadData();
   }, [profile, loadData]);
 
+  const openInvoiceForOsId = useCallback(async (osId: string) => {
+    setFilterStatus('all');
+    setExpandedId(osId);
+    const local = orders.find((o) => o.id === osId);
+    if (local) {
+      await openInvoiceModal(local);
+      return;
+    }
+    const { order } = await fetchCredenciadoServiceOrderById(osId);
+    if (order) {
+      await openInvoiceModal(order);
+    }
+  }, [orders]);
+
   useEffect(() => {
     if (loading) return;
     const openOsId = consumeOpenServiceOrderId();
@@ -164,12 +182,22 @@ export default function CredenciadoServiceOrders() {
       setFilterStatus('all');
       setExpandedId(openOsId);
     }
-  }, [loading]);
+    const invoiceOsId = consumeOpenInvoiceOsId();
+    if (invoiceOsId) {
+      void openInvoiceForOsId(invoiceOsId);
+    }
+  }, [loading, openInvoiceForOsId]);
 
   useEffect(() => {
     function onOpenTarget(e: Event) {
       const detail = (e as CustomEvent<{ kind?: string; id?: string }>).detail;
-      if (detail?.kind !== 'service_order' || !detail.id) return;
+      if (!detail?.id) return;
+      if (detail.kind === 'invoice_os') {
+        sessionStorage.removeItem('torre_forte_open_invoice_os');
+        void openInvoiceForOsId(detail.id);
+        return;
+      }
+      if (detail.kind !== 'service_order') return;
       sessionStorage.removeItem('torre_forte_open_service_order');
       setFilterStatus('all');
       setExpandedId(detail.id);
@@ -177,7 +205,7 @@ export default function CredenciadoServiceOrders() {
     }
     window.addEventListener(OPEN_TARGET_EVENT, onOpenTarget);
     return () => window.removeEventListener(OPEN_TARGET_EVENT, onOpenTarget);
-  }, [loadData]);
+  }, [loadData, openInvoiceForOsId]);
 
   useEffect(() => {
     if (loading || !expandedId) return;
@@ -310,6 +338,7 @@ export default function CredenciadoServiceOrders() {
       setInvoiceError('Não foi possível faturar a OS.');
       return;
     }
+    await resolveNotificationsForServiceOrder(invoiceModalOS.id, ['os_pronta_faturar', 'os_concluida']);
     toast.success('OS finalizada e faturada. Valor disponível em Financeiro → A receber.');
     setInvoiceModalOS(null);
     void loadData();

@@ -1,5 +1,11 @@
 import { AlertTriangle } from 'lucide-react';
-import { AppNotification, getNotificationPriority, isAcknowledgeableNotification, navigateToNotification } from '../lib/notifications';
+import {
+  AppNotification,
+  getNotificationPriority,
+  isAcknowledgeableNotification,
+  isOsProntaFaturarNotification,
+  navigateToNotification,
+} from '../lib/notifications';
 
 interface UrgentAlertsBannerProps {
   items: AppNotification[];
@@ -13,6 +19,7 @@ function bannerSummary(items: AppNotification[]): string {
   const counts = {
     liberarGestor: items.filter((n) => n.type === 'orcamento_aprovado').length,
     iniciarCred: items.filter((n) => n.type === 'os_liberada_execucao').length,
+    faturar: items.filter((n) => isOsProntaFaturarNotification(n)).length,
     newOs: items.filter((n) => n.type === 'os_aberta' || n.type === 'os_encaminhada').length,
     quotes: items.filter((n) => n.type === 'orcamento_enviado').length,
   };
@@ -24,6 +31,13 @@ function bannerSummary(items: AppNotification[]): string {
       counts.iniciarCred === 1
         ? '1 liberada para execução'
         : `${counts.iniciarCred} liberadas para execução`,
+    );
+  }
+  if (counts.faturar) {
+    parts.push(
+      counts.faturar === 1
+        ? '1 para enviar NF e faturar'
+        : `${counts.faturar} para enviar NF e faturar`,
     );
   }
   if (counts.quotes) parts.push(`${counts.quotes} cotação${counts.quotes > 1 ? 'ões' : ''} aguardando cliente`);
