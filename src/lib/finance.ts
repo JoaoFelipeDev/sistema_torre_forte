@@ -1,11 +1,15 @@
 import { Contract, ContractFinancialSnapshot } from '../types';
 import type { OsStatus } from '../types';
 
-/** OS com proposta já escolhida, aguardando liberação ou em execução — reservam saldo do pool. */
+/**
+ * OS com proposta já escolhida que ainda não viraram gasto (finalizada+).
+ * Reservam saldo do pool de aprovação até a confirmação/finalização.
+ */
 export const PENDING_EXECUTION_STATUSES: OsStatus[] = [
   'aguardando_liberacao',
   'aprovada',
   'em_execucao',
+  'aguardando_confirmacao_cliente',
 ];
 
 export function sumPendingApprovedValue(

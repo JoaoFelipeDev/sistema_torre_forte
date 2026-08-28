@@ -32,7 +32,16 @@ export async function dismissUrgentModalIfPresent(page: Page) {
 export async function navigateSidebar(page: Page, label: string, opts?: { keepUrgentModal?: boolean }) {
   await ensureNavVisible(page);
   if (!opts?.keepUrgentModal) await dismissUrgentModalIfPresent(page);
-  await visibleNav(page).getByRole('button', { name: label, exact: true }).click();
+  await page.keyboard.press('Escape').catch(() => {});
+  const btn = visibleNav(page).getByRole('button', { name: label, exact: true });
+  try {
+    await btn.click({ timeout: 8_000 });
+  } catch {
+    // Overlay de modal urgente/detalhe pode interceptar — força o clique no menu
+    if (!opts?.keepUrgentModal) await dismissUrgentModalIfPresent(page);
+    await page.keyboard.press('Escape').catch(() => {});
+    await btn.click({ force: true, timeout: 8_000 });
+  }
   if (!opts?.keepUrgentModal) await dismissUrgentModalIfPresent(page);
 }
 

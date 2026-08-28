@@ -24,7 +24,7 @@ function proposalModal(page: Page) {
 
 function invoiceModal(page: Page) {
   return page.locator('.fixed.inset-0').filter({
-    has: page.getByRole('heading', { name: /^Finalizar e enviar NF/ }),
+    has: page.getByRole('heading', { name: /Enviar NF|Finalizar e enviar NF|documento/i }),
   });
 }
 
@@ -37,15 +37,42 @@ export async function readOsNumberFromDetail(page: Page): Promise<string> {
 export async function clientOpenChamado(page: Page, title: string, description: string): Promise<string> {
   await navigateSidebar(page, 'Chamados');
   await expectPageHeading(page, 'Meus Chamados');
+  await dismissUrgentModalIfPresent(page);
   await page.getByRole('button', { name: 'Abrir Chamado' }).click();
-  await expect(page.getByRole('heading', { name: 'Abrir Chamado' })).toBeVisible();
 
-  const contractSelect = page.locator('select').filter({ has: page.locator('option') }).first();
-  await expect(contractSelect).not.toHaveValue('', { timeout: 15_000 });
+  const modal = page.locator('.fixed.inset-0').filter({
+    has: page.getByRole('heading', { name: 'Abrir Chamado' }),
+  });
+  await expect(modal).toBeVisible();
 
-  await page.getByPlaceholder(/Revisão motor|Revisão geral/).fill(title);
-  await page.getByPlaceholder('Descreva o problema ou serviço solicitado...').fill(description);
-  await page.getByRole('button', { name: 'Confirmar chamado' }).click();
+  // Contrato / frota podem pré-preencher; garante contrato selecionado dentro do modal
+  const contractSelect = modal.locator('select.form-select').first();
+  await expect(contractSelect).toBeVisible({ timeout: 10_000 });
+  const hasContract = await contractSelect
+    .locator('option:not([value=""])')
+    .first()
+    .getAttribute('value', { timeout: 10_000 })
+    .catch(() => null);
+  if (!hasContract) {
+    throw new Error('Cliente sem contrato ativo para Abrir Chamado.');
+  }
+  if (!(await contractSelect.inputValue())) {
+    await contractSelect.selectOption(hasContract);
+  }
+
+  const fleetSelect = modal.locator('select.form-select').filter({
+    has: page.locator('option'),
+  }).nth(2);
+  if (await fleetSelect.count()) {
+    const fleetVal = await fleetSelect.locator('option:not([value=""])').first().getAttribute('value').catch(() => null);
+    if (fleetVal && !(await fleetSelect.inputValue())) {
+      await fleetSelect.selectOption(fleetVal);
+    }
+  }
+
+  await modal.getByPlaceholder(/Revisão motor|Revisão geral/).fill(title);
+  await modal.getByPlaceholder('Descreva o problema ou serviço solicitado...').fill(description);
+  await modal.getByRole('button', { name: 'Confirmar chamado' }).click();
 
   await expect(page.getByRole('heading', { name: /^OS / })).toBeVisible({ timeout: 15_000 });
   const osNumber = await readOsNumberFromDetail(page);
@@ -299,49 +326,79 @@ export async function forwardFirstOsToCredenciados(page: Page, count = 1): Promi
 }
 
 export async function credenciadoSubmitProposal(page: Page, osNumber?: string) {
+  await dismissUrgentModalIfPresent(page);
   await navigateSidebar(page, 'Solicitações');
   await expectPageHeading(page, 'Minhas Solicitações');
+  await dismissUrgentModalIfPresent(page);
 
-  await page.getByRole('button', { name: 'Aguardando Orçamento' }).click();
+  // Lista pode demorar (invites + RLS); tenta Atualizar e espera o spinner sumir.
+  for (let attempt = 0; attempt < 8; attempt++) {
+    await page.getByRole('button', { name: 'Atualizar' }).click().catch(() => {});
+    await expect(page.locator('.animate-spin')).toHaveCount(0, { timeout: 20_000 }).catch(() => {});
+    await page.getByRole('button', { name: 'Todas' }).click().catch(() => {});
+    await page.waitForTimeout(800);
 
-  const card = osNumber
-    ? page.locator('.card').filter({ hasText: osNumber }).first()
-    : page.locator('.card').filter({ hasText: /^OS-/ }).first();
+    let card = osNumber
+      ? page.locator('.card').filter({ hasText: osNumber }).first()
+      : page.locator('.card').filter({ hasText: /^OS-/ }).first();
 
-  if (await card.count() === 0) {
-    return false;
+    if ((await card.count()) === 0) {
+      await page.getByRole('button', { name: 'Aguardando Orçamento' }).click().catch(() => {});
+      await page.waitForTimeout(500);
+      card = osNumber
+        ? page.locator('.card').filter({ hasText: osNumber }).first()
+        : page.locator('.card').filter({ hasText: /^OS-/ }).first();
+    }
+
+    if ((await card.count()) === 0) {
+      // Banner de pendências às vezes abre a OS antes da lista hidratar
+      const resolve = page.getByRole('button', { name: 'Resolver agora' });
+      if (osNumber && (await resolve.isVisible().catch(() => false))) {
+        await resolve.click().catch(() => {});
+        await page.waitForTimeout(1_000);
+        card = page.locator('.card').filter({ hasText: osNumber }).first();
+      }
+    }
+
+    if ((await card.count()) === 0) {
+      await page.waitForTimeout(1_500);
+      continue;
+    }
+
+    await card.click();
+    const sendBtn = card.getByRole('button', { name: 'Enviar Proposta' });
+    if ((await sendBtn.count()) === 0) {
+      await page.waitForTimeout(1_000);
+      continue;
+    }
+
+    await sendBtn.click();
+    const modal = proposalModal(page);
+    await expect(modal).toBeVisible();
+
+    const itemDescription = `Item E2E ${Date.now()}`;
+
+    const descInput = modal.getByPlaceholder('Ex: Filtro de óleo').first();
+    await descInput.scrollIntoViewIfNeeded();
+    await descInput.click();
+    await descInput.fill(itemDescription);
+    await expect(descInput).toHaveValue(itemDescription);
+
+    // Linha do item (a tabela tem linhas de seção entre os itens)
+    const unitInput = modal.getByTestId('proposal-unit-price').first();
+    await unitInput.scrollIntoViewIfNeeded();
+    await unitInput.click();
+    // Máscara de moeda: dígitos = centavos (180000 → R$ 1.800,00)
+    await unitInput.fill(String(PROPOSAL_UNIT_PRICE * 100));
+    await expect(unitInput).toHaveValue(formatCurrencyBRL(PROPOSAL_UNIT_PRICE));
+    await expect(modal.getByText(formatCurrencyBRL(PROPOSAL_UNIT_PRICE)).first()).toBeVisible({ timeout: 10_000 });
+
+    await modal.getByRole('button', { name: 'Enviar Proposta' }).last().click();
+    await expect(modal).not.toBeVisible({ timeout: 15_000 });
+    return true;
   }
 
-  await card.click();
-  const sendBtn = card.getByRole('button', { name: 'Enviar Proposta' });
-  if (await sendBtn.count() === 0) {
-    return false;
-  }
-
-  await sendBtn.click();
-  const modal = proposalModal(page);
-  await expect(modal).toBeVisible();
-
-  const itemDescription = `Item E2E ${Date.now()}`;
-
-  const descInput = modal.getByPlaceholder('Ex: Filtro de óleo').first();
-  await descInput.scrollIntoViewIfNeeded();
-  await descInput.click();
-  await descInput.fill(itemDescription);
-  await expect(descInput).toHaveValue(itemDescription);
-
-  // Linha do item (a tabela tem linhas de seção entre os itens)
-  const unitInput = modal.getByTestId('proposal-unit-price').first();
-  await unitInput.scrollIntoViewIfNeeded();
-  await unitInput.click();
-  // Máscara de moeda: dígitos = centavos (180000 → R$ 1.800,00)
-  await unitInput.fill(String(PROPOSAL_UNIT_PRICE * 100));
-  await expect(unitInput).toHaveValue(formatCurrencyBRL(PROPOSAL_UNIT_PRICE));
-  await expect(modal.getByText(formatCurrencyBRL(PROPOSAL_UNIT_PRICE)).first()).toBeVisible({ timeout: 10_000 });
-
-  await modal.getByRole('button', { name: 'Enviar Proposta' }).last().click();
-  await expect(modal).not.toBeVisible({ timeout: 15_000 });
-  return true;
+  return false;
 }
 
 export async function credenciadoStartExecution(page: Page, osNumber: string): Promise<void> {
@@ -409,15 +466,32 @@ export async function credenciadoFinalizeService(page: Page, osNumber: string): 
 export async function clientConfirmService(page: Page, osNumber: string): Promise<void> {
   await navigateSidebar(page, 'Chamados');
   await expectPageHeading(page, 'Meus Chamados');
+  await dismissUrgentModalIfPresent(page);
 
-  const row = page.locator('tr, .card').filter({ hasText: osNumber }).first();
+  const pendingFilter = page.locator('select.form-select').filter({
+    has: page.locator('option', { hasText: 'Aguardando a sua aprovação' }),
+  }).first();
+  if (await pendingFilter.isVisible().catch(() => false)) {
+    await pendingFilter.selectOption({ label: 'Aguardando a sua aprovação' }).catch(() => {});
+  }
+
+  await page.getByPlaceholder('Buscar por OS, título ou cliente...').fill(osNumber);
+  const row = page.locator('tbody tr, .card').filter({ hasText: osNumber }).first();
   await expect(row).toBeVisible({ timeout: 15_000 });
-  await row.click();
 
-  const confirmBtn = page.getByTestId('client-confirm-service');
-  await expect(confirmBtn).toBeVisible({ timeout: 15_000 });
-  await confirmBtn.click();
+  const listConfirm = row.getByTestId('client-confirm-service-list');
+  if (await listConfirm.isVisible().catch(() => false)) {
+    await listConfirm.click();
+  } else {
+    await row.getByRole('button', { name: 'Ver' }).click();
+    const confirmBtn = page.getByTestId('client-confirm-service');
+    await expect(confirmBtn).toBeVisible({ timeout: 15_000 });
+    await confirmBtn.click();
+  }
+
   await expect(page.getByText(/Serviço confirmado/i)).toBeVisible({ timeout: 15_000 });
+  await page.keyboard.press('Escape').catch(() => {});
+  await dismissUrgentModalIfPresent(page);
 }
 
 export async function credenciadoSubmitInvoice(
@@ -430,7 +504,7 @@ export async function credenciadoSubmitInvoice(
   await expect(card).toBeVisible({ timeout: 15_000 });
   await card.click();
 
-  const invoiceBtn = card.getByRole('button', { name: 'Enviar NF e faturar' });
+  const invoiceBtn = card.getByRole('button', { name: /Enviar (NF|documento) e faturar/i });
   if (!(await invoiceBtn.isVisible().catch(() => false))) {
     await credenciadoFinalizeService(page, osNumber);
     await page.reload();
@@ -438,7 +512,7 @@ export async function credenciadoSubmitInvoice(
     await card.click();
   }
 
-  await card.getByRole('button', { name: 'Enviar NF e faturar' }).click();
+  await card.getByRole('button', { name: /Enviar (NF|documento) e faturar/i }).click();
   const modal = invoiceModal(page);
   await expect(modal).toBeVisible();
 
@@ -449,10 +523,11 @@ export async function credenciadoSubmitInvoice(
   }
   await expect(modal.getByText('Foto de execução OK')).toBeVisible({ timeout: 30_000 });
 
-  if (!(await modal.getByText('Nota fiscal OK').isVisible().catch(() => false))) {
+  const nfOk = modal.getByText(/Nota fiscal OK|Documento OK/i);
+  if (!(await nfOk.isVisible().catch(() => false))) {
     await uploadAttachmentInPanel(panel, 'nota_fiscal', FIXTURE_NF);
   }
-  await expect(modal.getByText('Nota fiscal OK')).toBeVisible({ timeout: 30_000 });
+  await expect(modal.getByText(/Nota fiscal OK|Documento OK/i)).toBeVisible({ timeout: 30_000 });
 
   await modal.getByPlaceholder('Ex: 12345 ou série/número').fill(invoiceNumber);
   await expect(modal.getByRole('button', { name: 'Confirmar e faturar' })).toBeEnabled({ timeout: 10_000 });

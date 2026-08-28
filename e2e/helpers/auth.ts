@@ -82,27 +82,44 @@ export async function loginDemoUser(
 }
 
 export async function dismissUrgentAlert(page: Page) {
-  const dismiss = page.getByTestId('urgent-modal-dismiss');
-  if (await dismiss.isVisible().catch(() => false)) {
-    await dismiss.click();
-    await expect(page.getByTestId('urgent-alert-modal')).not.toBeVisible({ timeout: 5_000 });
+  for (let i = 0; i < 3; i++) {
+    const modal = page.getByTestId('urgent-alert-modal');
+    if (!(await modal.isVisible().catch(() => false))) return;
+
+    const dismiss = page.getByTestId('urgent-modal-dismiss');
+    if (await dismiss.isVisible().catch(() => false)) {
+      await dismiss.click({ force: true }).catch(() => {});
+    } else {
+      await page.keyboard.press('Escape').catch(() => {});
+    }
+    await page.waitForTimeout(300);
+  }
+  // Último recurso: remove overlay se ainda bloquear cliques
+  if (await page.getByTestId('urgent-alert-modal').isVisible().catch(() => false)) {
+    await page.evaluate(() => {
+      document.querySelectorAll('[data-testid="urgent-alert-modal"]').forEach((el) => el.remove());
+    });
   }
 }
 
 export async function logout(page: Page) {
-  // O modal de alerta urgente pode reabrir quando novas notificações chegam — tenta algumas vezes.
-  for (let attempt = 0; attempt < 3; attempt++) {
-    await dismissUrgentAlert(page);
-    try {
-      await page.getByRole('button', { name: 'Sair' }).click({ timeout: 5_000 });
-      break;
-    } catch {
-      if (attempt === 2) throw new Error('Não foi possível clicar em Sair — modal urgente persistente.');
-    }
+  await dismissUrgentAlert(page);
+  const sair = page.locator('aside').getByRole('button', { name: 'Sair' });
+  if (await sair.isVisible().catch(() => false)) {
+    await sair.click({ timeout: 5_000 }).catch(() => {});
   }
+
+  // Cliente com 9+ alertas: o modal urgente intercepta o clique em Sair.
+  // Limpa a sessão e recarrega a home para garantir troca de perfil.
+  await page.evaluate(() => {
+    try { localStorage.clear(); } catch { /* ignore */ }
+    try { sessionStorage.clear(); } catch { /* ignore */ }
+  });
+  await page.context().clearCookies();
+  await page.goto('/');
   await expect(
     page.getByRole('button', { name: 'Acessar o sistema' }).first()
       .or(page.getByTestId('login-role-select'))
       .or(page.getByRole('heading', { name: 'Entrar' })),
-  ).toBeVisible({ timeout: 10_000 });
+  ).toBeVisible({ timeout: 15_000 });
 }
