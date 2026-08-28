@@ -63,6 +63,8 @@ const MONTH_LABELS = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'S
 
 type ViewMode = 'global' | 'individual';
 
+const RECENT_OS_PAGE_SIZE = 10;
+
 export default function GestorDashboard() {
   const [allOrders, setAllOrders] = useState<OsRow[]>([]);
   const [contracts, setContracts] = useState<ContractWithClient[]>([]);
@@ -78,6 +80,7 @@ export default function GestorDashboard() {
   const [filterStatus, setFilterStatus] = useState('all');
   const [filterClient, setFilterClient] = useState('all');
   const [selectedContract, setSelectedContract] = useState<ContractWithClient | null>(null);
+  const [recentOsPage, setRecentOsPage] = useState(0);
   const kpiRef = useRef<HTMLDivElement>(null);
   const reduced = useReducedMotion();
 
@@ -85,6 +88,7 @@ export default function GestorDashboard() {
 
   useEffect(() => {
     setSelectedContract(null);
+    setRecentOsPage(0);
   }, [filterStatus, filterClient]);
 
   useEffect(() => {
@@ -246,7 +250,12 @@ export default function GestorDashboard() {
       .sort((a, b) => b.total - a.total || a.name.localeCompare(b.name))
   ), [fleetByClient, clientNames, clientOptions, filterClient]);
 
-  const recentOS = useMemo(() => filteredOrders.slice(0, 8), [filteredOrders]);
+  const recentOsTotalPages = Math.max(1, Math.ceil(filteredOrders.length / RECENT_OS_PAGE_SIZE));
+  const recentOsPageSafe = Math.min(recentOsPage, recentOsTotalPages - 1);
+  const recentOS = useMemo(
+    () => filteredOrders.slice(recentOsPageSafe * RECENT_OS_PAGE_SIZE, (recentOsPageSafe + 1) * RECENT_OS_PAGE_SIZE),
+    [filteredOrders, recentOsPageSafe],
+  );
 
   const completionPct = useMemo(() => (
     filteredOrders.length > 0
@@ -636,10 +645,13 @@ export default function GestorDashboard() {
       </div>
 
       {/* OS Recentes */}
-      <motion.div {...panelMotion} transition={{ delay: 0.2 }} className="dashboard-panel overflow-hidden p-0">
-        <div className="px-5 py-4 border-b border-steel-600/20 flex items-center gap-2">
-          <ClipboardList size={16} className="text-brass-500" />
-          <h3 className="text-xs font-display font-semibold text-fog-100 uppercase tracking-wider">Ordens de Serviço Recentes</h3>
+      <motion.div {...panelMotion} transition={{ delay: 0.2 }} className="dashboard-panel overflow-hidden p-0" data-testid="gestor-recent-os">
+        <div className="px-5 py-4 border-b border-steel-600/20 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <ClipboardList size={16} className="text-brass-500" />
+            <h3 className="text-xs font-display font-semibold text-fog-100 uppercase tracking-wider">Ordens de Serviço Recentes</h3>
+          </div>
+          <span className="text-xs text-steel-400">{filteredOrders.length} total</span>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-sm table-divider">
@@ -673,6 +685,33 @@ export default function GestorDashboard() {
             </tbody>
           </table>
         </div>
+        {filteredOrders.length > RECENT_OS_PAGE_SIZE && (
+          <div className="px-5 py-3 border-t border-steel-600/20 flex items-center justify-between gap-3">
+            <span className="text-xs text-steel-400">
+              Página {recentOsPageSafe + 1} de {recentOsTotalPages}
+            </span>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                disabled={recentOsPageSafe === 0}
+                onClick={() => setRecentOsPage((p) => Math.max(0, p - 1))}
+                className="btn-secondary text-xs px-3 py-1.5 disabled:opacity-40"
+                data-testid="gestor-recent-os-prev"
+              >
+                Anterior
+              </button>
+              <button
+                type="button"
+                disabled={recentOsPageSafe >= recentOsTotalPages - 1}
+                onClick={() => setRecentOsPage((p) => Math.min(recentOsTotalPages - 1, p + 1))}
+                className="btn-secondary text-xs px-3 py-1.5 disabled:opacity-40"
+                data-testid="gestor-recent-os-next"
+              >
+                Próxima
+              </button>
+            </div>
+          </div>
+        )}
       </motion.div>
     </div>
   );

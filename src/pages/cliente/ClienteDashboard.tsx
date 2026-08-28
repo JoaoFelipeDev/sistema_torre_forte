@@ -23,6 +23,8 @@ import {
   buildOsTrendData, buildStatusDonut, buildFleetDonut, completionPercent, computeLeadOrCompletion,
 } from '../../lib/dashboard-charts';
 
+const RECENT_OS_PAGE_SIZE = 10;
+
 export default function ClienteDashboard() {
   const { profile } = useAuth();
   const navigate = useNavigation();
@@ -34,6 +36,7 @@ export default function ClienteDashboard() {
   const [orders, setOrders] = useState<ServiceOrder[]>([]);
   const [preventivePlans, setPreventivePlans] = useState<PreventivePlan[]>([]);
   const [loading, setLoading] = useState(true);
+  const [recentOsPage, setRecentOsPage] = useState(0);
   const kpiRef = useRef<HTMLDivElement>(null);
   const reduced = useReducedMotion();
 
@@ -123,6 +126,13 @@ export default function ClienteDashboard() {
   const osStatusDonut = useMemo(() => buildStatusDonut(orders), [orders]);
   const fleetDonut = useMemo(() => buildFleetDonut(fleet), [fleet]);
   const completionPct = useMemo(() => completionPercent(orders), [orders]);
+
+  const recentOsTotalPages = Math.max(1, Math.ceil(orders.length / RECENT_OS_PAGE_SIZE));
+  const recentOsPageSafe = Math.min(recentOsPage, recentOsTotalPages - 1);
+  const recentOsPageItems = useMemo(
+    () => orders.slice(recentOsPageSafe * RECENT_OS_PAGE_SIZE, (recentOsPageSafe + 1) * RECENT_OS_PAGE_SIZE),
+    [orders, recentOsPageSafe],
+  );
 
   const panelMotion = reduced
     ? {}
@@ -244,7 +254,7 @@ export default function ClienteDashboard() {
         </div>
       )}
 
-      <div className="dashboard-panel overflow-hidden !p-0">
+      <div className="dashboard-panel overflow-hidden !p-0" data-testid="cliente-recent-os">
         <div className="px-5 py-4 border-b border-steel-600/10 flex items-center justify-between">
           <h3 className="text-xs font-display font-semibold text-fog-100 uppercase tracking-wider">Ordens de Serviço Recentes</h3>
           <span className="text-xs text-steel-600">{orders.length} total</span>
@@ -264,7 +274,7 @@ export default function ClienteDashboard() {
               {orders.length === 0 ? (
                 <tr><td colSpan={5} className="px-5 py-10 text-center text-steel-600">Nenhuma ordem de serviço. Abra a primeira solicitação.</td></tr>
               ) : (
-                orders.slice(0, 10).map((o) => (
+                recentOsPageItems.map((o) => (
                   <tr key={o.id} className="table-row-hover">
                     <td className="px-5 py-3 font-mono text-xs text-brass-500 font-semibold">{o.os_number}</td>
                     <td className="px-5 py-3 font-medium text-fog-100 max-w-xs truncate">{o.title}</td>
@@ -281,6 +291,33 @@ export default function ClienteDashboard() {
             </tbody>
           </table>
         </div>
+        {orders.length > RECENT_OS_PAGE_SIZE && (
+          <div className="px-5 py-3 border-t border-steel-600/10 flex items-center justify-between gap-3">
+            <span className="text-xs text-steel-600">
+              Página {recentOsPageSafe + 1} de {recentOsTotalPages}
+            </span>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                disabled={recentOsPageSafe === 0}
+                onClick={() => setRecentOsPage((p) => Math.max(0, p - 1))}
+                className="btn-secondary text-xs px-3 py-1.5 disabled:opacity-40"
+                data-testid="cliente-recent-os-prev"
+              >
+                Anterior
+              </button>
+              <button
+                type="button"
+                disabled={recentOsPageSafe >= recentOsTotalPages - 1}
+                onClick={() => setRecentOsPage((p) => Math.min(recentOsTotalPages - 1, p + 1))}
+                className="btn-secondary text-xs px-3 py-1.5 disabled:opacity-40"
+                data-testid="cliente-recent-os-next"
+              >
+                Próxima
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 min-w-0">
