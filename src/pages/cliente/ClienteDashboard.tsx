@@ -276,7 +276,7 @@ export default function ClienteDashboard() {
               ) : (
                 recentOsPageItems.map((o) => (
                   <tr key={o.id} className="table-row-hover">
-                    <td className="px-5 py-3 font-mono text-xs text-brass-500 font-semibold">{o.os_number}</td>
+                    <td className="px-5 py-3 os-ref text-xs">{o.os_number}</td>
                     <td className="px-5 py-3 font-medium text-fog-100 max-w-xs truncate">{o.title}</td>
                     <td className="px-5 py-3">
                       <span className={`badge ${OS_STATUS_COLORS[o.status]}`}>{getOsStatusLabel(o.status, 'cliente')}</span>

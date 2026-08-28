@@ -328,7 +328,7 @@ export default function CredenciadoFinancial() {
                     const line = osLineFinance(o.approved_value ?? 0, feePct);
                     return (
                       <tr key={o.id} className="table-row-hover">
-                        <td className="px-5 py-3 font-mono text-xs text-brass-500 font-semibold">{o.os_number}</td>
+                        <td className="px-5 py-3 os-ref text-xs">{o.os_number}</td>
                         <td className="px-5 py-3 text-fog-200">{o.clients?.razao_social ?? '—'}</td>
                         <td className="px-5 py-3 text-fog-200 max-w-xs truncate">{o.title}</td>
                         <td className="px-5 py-3">

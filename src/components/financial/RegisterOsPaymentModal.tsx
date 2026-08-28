@@ -69,7 +69,7 @@ export default function RegisterOsPaymentModal({ open, onClose, os, onSuccess }:
       {os && (
         <div className="space-y-4">
           <div className="rounded-lg border border-steel-600/20 bg-navy-800/40 px-4 py-3">
-            <p className="font-mono text-sm text-brass-500 font-semibold">{os.os_number}</p>
+            <p className="os-ref text-sm">{os.os_number}</p>
             <p className="text-fog-100 font-medium mt-1">{os.title}</p>
             <p className="text-steel-400 text-sm mt-1">Valor: {formatCurrency(os.approved_value ?? 0)}</p>
           </div>

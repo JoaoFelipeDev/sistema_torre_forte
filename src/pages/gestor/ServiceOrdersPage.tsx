@@ -16,7 +16,15 @@ import { toast } from '../../lib/toast';
 import { resolveNotificationsForServiceOrder } from '../../lib/notifications';
 import { formatDistanceKm, sortCredenciadosByProximity, type GeoPoint } from '../../lib/geo';
 import { useAuth } from '../../contexts/AuthContext';
-import { consumeOpenChamadoRequest, consumeOpenPreventiveOsDraft, consumeOpenServiceOrderId, OPEN_TARGET_EVENT, useNavigation, type PreventiveOsDraft } from '../../contexts/NavigationContext';
+import {
+  consumeOpenChamadoRequest,
+  consumeOpenPreventiveOsDraft,
+  consumeOpenServiceOrderId,
+  OPEN_TARGET_EVENT,
+  requestOpenBudgetOs,
+  useNavigation,
+  type PreventiveOsDraft,
+} from '../../contexts/NavigationContext';
 import { useConfirm } from '../../components/ConfirmDialog';
 import { pickDefaultAssetId, pickDefaultAssetType } from '../../lib/os-attachments';
 import RegisterOsPaymentModal from '../../components/financial/RegisterOsPaymentModal';
@@ -517,10 +525,11 @@ export default function ServiceOrdersPage() {
       return;
     }
 
+    // Resolve pendências do gestor ANTES de notificar o credenciado (tipo distinto).
+    await resolveNotificationsForServiceOrder(selectedOS.id, ['orcamento_aprovado', 'orcamento_enviado', 'os_aberta']);
     await Promise.all([
       notifyCredenciadoLiberacao(selectedOS, formatDatetime(deadlineIso), releaseNotes.trim() || undefined),
       notifyOsStatusChange(selectedOS, 'aprovada', { extra: `Prazo de execução: ${formatDatetime(deadlineIso)}` }),
-      resolveNotificationsForServiceOrder(selectedOS.id, ['orcamento_aprovado', 'orcamento_enviado', 'os_aberta']),
     ]);
 
     setReleasing(false);
@@ -760,8 +769,8 @@ export default function ServiceOrdersPage() {
         disabled={loading}
         className={`inline-flex items-center gap-1.5 rounded-lg font-medium transition-colors ${
           compact
-            ? 'text-xs px-3 py-1.5 bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-60'
-            : 'btn-primary gap-2 bg-emerald-600 hover:bg-emerald-700'
+            ? 'text-xs px-3 py-1.5 bg-brass-500 text-white hover:bg-brass-400 disabled:opacity-60'
+            : 'btn-primary gap-2'
         }`}
       >
         {loading ? <Loader2 size={compact ? 14 : 15} className="animate-spin" /> : <CheckCircle size={compact ? 14 : 15} />}
@@ -779,12 +788,35 @@ export default function ServiceOrdersPage() {
         onClick={(e) => { e.stopPropagation(); setClientPaymentOs(os); }}
         className={`inline-flex items-center gap-1.5 rounded-lg font-medium transition-colors ${
           compact
-            ? 'text-xs px-3 py-1.5 bg-emerald-600 text-white hover:bg-emerald-700'
-            : 'btn-primary gap-2 bg-emerald-600 hover:bg-emerald-700'
+            ? 'text-xs px-3 py-1.5 bg-brass-500 text-white hover:bg-brass-400'
+            : 'btn-primary gap-2'
         }`}
       >
         <Wallet size={compact ? 14 : 15} />
         Pagar
+      </button>
+    );
+  }
+
+  function renderClientChooseProposalAction(os: OSWithRels, compact = false) {
+    if (!isCliente || os.status !== 'aguardando_aprovacao') return null;
+    return (
+      <button
+        type="button"
+        data-testid={compact ? 'client-choose-proposal-list' : 'client-choose-proposal'}
+        onClick={(e) => {
+          e.stopPropagation();
+          requestOpenBudgetOs(os.id);
+          navigate('budgets');
+        }}
+        className={`inline-flex items-center gap-1.5 rounded-lg font-medium transition-colors ${
+          compact
+            ? 'text-xs px-3 py-1.5 bg-brass-500 text-white hover:bg-brass-400'
+            : 'btn-primary gap-2'
+        }`}
+      >
+        <Scale size={compact ? 14 : 15} />
+        Escolher
       </button>
     );
   }
@@ -906,18 +938,18 @@ export default function ServiceOrdersPage() {
       {isCliente && pendingProposalCount > 0 && (
         <div
           data-testid="client-pending-proposals-banner"
-          className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+          className="rounded-xl border border-accent-orange/40 bg-accent-orange/10 px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
         >
           <div className="flex items-start gap-3">
-            <Scale size={20} className="text-emerald-400 shrink-0 mt-0.5" />
+            <Scale size={20} className="text-accent-orange shrink-0 mt-0.5" />
             <div>
-              <p className="font-semibold text-brass-500">Proposta(s) aguardando sua escolha</p>
-              <p className="text-sm text-steel-500 mt-0.5">
-                Um credenciado respondeu à cotação. Abra <strong>Cotações</strong> no menu para comparar valores e aprovar.
+              <p className="font-semibold text-ink">Proposta(s) aguardando sua escolha</p>
+              <p className="text-sm text-ink-muted mt-0.5">
+                Um credenciado respondeu à cotação. Use <strong>Escolher</strong> na linha do chamado ou abra Cotações.
               </p>
             </div>
           </div>
-          <button type="button" onClick={() => navigate('budgets')} className="btn-primary shrink-0 justify-center">
+          <button type="button" onClick={() => navigate('budgets')} className="btn-primary shrink-0 justify-center bg-accent-orange hover:bg-accent-orange/90">
             Ir para Cotações ({pendingProposalCount})
           </button>
         </div>
@@ -926,17 +958,17 @@ export default function ServiceOrdersPage() {
       {isCliente && pendingPaymentCount > 0 && (
         <div
           data-testid="client-pending-payment-banner"
-          className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+          className="rounded-xl border border-accent-orange/40 bg-accent-orange/10 px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
         >
           <div className="flex items-start gap-3">
-            <Wallet size={20} className="text-emerald-400 shrink-0 mt-0.5" />
+            <Wallet size={20} className="text-accent-orange shrink-0 mt-0.5" />
             <div>
-              <p className="font-semibold text-brass-500">
+              <p className="font-semibold text-ink">
                 {pendingPaymentCount === 1
                   ? '1 nota fiscal aguardando pagamento'
                   : `${pendingPaymentCount} notas fiscais aguardando pagamento`}
               </p>
-              <p className="text-sm text-steel-500 mt-0.5">
+              <p className="text-sm text-ink-muted mt-0.5">
                 Anexe o comprovante e clique em <strong>Pagar</strong> para enviar à validação do gestor.
               </p>
             </div>
@@ -944,7 +976,7 @@ export default function ServiceOrdersPage() {
           <button
             type="button"
             onClick={() => setStatusFilter('faturada')}
-            className="btn-primary shrink-0 justify-center bg-emerald-600 hover:bg-emerald-700"
+            className="btn-primary shrink-0 justify-center bg-accent-orange hover:bg-accent-orange/90"
           >
             Ver pendentes ({pendingPaymentCount})
           </button>
@@ -1018,7 +1050,7 @@ export default function ServiceOrdersPage() {
         mobile={filtered.map((o) => (
           <FleetMobileCard
             key={o.id}
-            icon={<span className="font-mono text-xs text-brass-500 font-semibold">{o.os_number}</span>}
+            icon={<span className="os-ref text-xs">{o.os_number}</span>}
             title={o.title}
             subtitle={o.clients?.razao_social ?? undefined}
             badge={renderOsStatusBadge(o)}
@@ -1036,6 +1068,7 @@ export default function ServiceOrdersPage() {
             ]}
             actions={(
               <>
+                {renderClientChooseProposalAction(o, true)}
                 {renderClientApproveAction(o, true)}
                 {renderClientPayAction(o, true)}
                 {renderGestorValidatePaymentAction(o, true)}
@@ -1058,13 +1091,13 @@ export default function ServiceOrdersPage() {
                 <th className="text-left px-3 lg:px-4 py-3 text-xs font-semibold text-steel-400 uppercase w-[170px]">Status</th>
                 <th className="text-left px-3 lg:px-4 py-3 text-xs font-semibold text-steel-400 uppercase whitespace-nowrap w-[95px]">Abertura</th>
                 <th className="text-right px-3 lg:px-4 py-3 text-xs font-semibold text-steel-400 uppercase whitespace-nowrap w-[115px]">Valor</th>
-                <th className={`table-actions-th px-3 lg:px-4 py-3 ${isCliente || isGestor ? 'w-[220px]' : 'w-[88px]'}`} />
+                <th className={`table-actions-th px-3 lg:px-4 py-3 ${isCliente || isGestor ? 'w-[260px]' : 'w-[88px]'}`} />
               </tr>
             </thead>
             <tbody>
               {filtered.map((o) => (
                 <tr key={o.id} className="table-row-hover">
-                  <td className="px-3 lg:px-4 py-3 font-mono text-xs text-brass-500 font-semibold whitespace-nowrap">{o.os_number}</td>
+                  <td className="px-3 lg:px-4 py-3 os-ref text-xs whitespace-nowrap">{o.os_number}</td>
                   <td className="px-3 lg:px-4 py-3 font-medium text-ink min-w-0">
                     <span className="block truncate" title={o.title}>{o.title}</span>
                   </td>
@@ -1085,6 +1118,7 @@ export default function ServiceOrdersPage() {
                   </td>
                   <td className="table-actions-td px-3 lg:px-4 py-3">
                     <div className="flex items-center justify-end gap-1 flex-wrap">
+                      {renderClientChooseProposalAction(o, true)}
                       {renderClientApproveAction(o, true)}
                       {renderClientPayAction(o, true)}
                       {renderGestorValidatePaymentAction(o, true)}
@@ -1452,9 +1486,18 @@ export default function ServiceOrdersPage() {
               </div>
             )}
 
+            {isCliente && selectedOS.status === 'aguardando_aprovacao' && (
+              <div className="rounded-xl border border-accent-orange/30 bg-accent-orange/10 p-4 space-y-3">
+                <p className="text-sm text-ink">
+                  Há proposta(s) de cotação para este chamado. Compare os valores e escolha a melhor opção.
+                </p>
+                {renderClientChooseProposalAction(selectedOS)}
+              </div>
+            )}
+
             {isCliente && selectedOS.status === 'aguardando_confirmacao_cliente' && (
               <div className="rounded-xl border border-accent-orange/30 bg-accent-orange/10 p-4 space-y-3">
-                <p className="text-sm text-accent-orange">
+                <p className="text-sm text-ink">
                   A oficina informou que concluiu o serviço. Revise os anexos abaixo e, se estiver tudo certo,
                   aprove para liberar nota ou documento compatível.
                 </p>
@@ -1463,8 +1506,8 @@ export default function ServiceOrdersPage() {
             )}
 
             {isCliente && selectedOS.status === 'faturada' && (
-              <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 space-y-3">
-                <p className="text-sm text-emerald-300">
+              <div className="rounded-xl border border-accent-orange/30 bg-accent-orange/10 p-4 space-y-3">
+                <p className="text-sm text-ink">
                   A nota fiscal / documento foi enviada. Pague o valor de{' '}
                   <strong>{formatCurrency(selectedOS.approved_value)}</strong> e anexe o comprovante
                   para validação do gestor.

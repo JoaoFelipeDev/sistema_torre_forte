@@ -263,7 +263,7 @@ export default function CredenciadoDashboard() {
               ) : (
                 orders.slice(0, 8).map((o) => (
                   <tr key={o.id} className="table-row-hover">
-                    <td className="px-5 py-3 font-mono text-xs text-brass-500 font-semibold">{o.os_number}</td>
+                    <td className="px-5 py-3 os-ref text-xs">{o.os_number}</td>
                     <td className="px-5 py-3 font-medium text-fog-100 max-w-xs truncate">{o.title}</td>
                     <td className="px-5 py-3"><span className={`badge ${OS_STATUS_COLORS[o.status]}`}>{OS_STATUS_LABELS[o.status]}</span></td>
                     <td className="px-5 py-3 text-steel-500 text-xs">{formatDate(o.opened_at)}</td>
@@ -299,7 +299,7 @@ export default function CredenciadoDashboard() {
               ) : (
                 budgets.slice(0, 8).map((b) => (
                   <tr key={b.id} className="table-row-hover">
-                    <td className="px-5 py-3 font-mono text-xs text-brass-500 font-semibold">{b.service_orders?.os_number ?? '-'}</td>
+                    <td className="px-5 py-3 os-ref text-xs">{b.service_orders?.os_number ?? '-'}</td>
                     <td className="px-5 py-3"><span className={`badge ${BUDGET_STATUS_COLORS[b.status]}`}>{BUDGET_STATUS_LABELS[b.status]}</span></td>
                     <td className="px-5 py-3 text-steel-500 text-xs">{formatDate(b.submitted_at ?? b.created_at)}</td>
                     <td className="px-5 py-3 text-right font-mono font-bold text-fog-100">{formatCurrency(b.total_value ?? 0)}</td>

@@ -669,7 +669,7 @@ export default function GestorDashboard() {
                 <tr><td colSpan={5} className="px-5 py-8 text-center text-steel-500 text-sm">Nenhuma ordem cadastrada</td></tr>
               ) : recentOS.map((os) => (
                 <tr key={os.os_number} className="table-row-hover">
-                  <td className="px-5 py-3 font-mono text-xs text-brass-500">{os.os_number}</td>
+                  <td className="px-5 py-3 os-ref text-xs">{os.os_number}</td>
                   <td className="px-5 py-3 font-medium text-fog-100 max-w-xs truncate">{os.title}</td>
                   <td className="px-5 py-3 text-steel-400 max-w-xs truncate">{os.clients?.razao_social ?? '—'}</td>
                   <td className="px-5 py-3">

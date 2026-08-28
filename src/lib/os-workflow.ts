@@ -427,9 +427,9 @@ export async function notifyCredenciadoLiberacao(
 
   await notifyCredenciadoUsers(
     os.credenciado_id,
-    `Execução liberada — ${os.os_number}`,
+    `Liberada para execução — ${os.os_number}`,
     message,
-    'orcamento_aprovado',
+    'os_liberada_execucao',
     'service-orders',
     osMetadata(os),
   );

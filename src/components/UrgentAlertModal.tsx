@@ -36,7 +36,9 @@ export default function UrgentAlertModal({
 
   const groups = groupUrgentNotifications(items);
   const hasCritical = items.some((n) => getNotificationPriority(n) === 'critical');
-  const hasRelease = items.some((n) => n.type === 'orcamento_aprovado');
+  const hasRelease = items.some(
+    (n) => n.type === 'orcamento_aprovado' || n.type === 'os_liberada_execucao',
+  );
   const headerUrgent = hasCritical || hasRelease;
 
   const resolveTarget = (selectedId ? items.find((n) => n.id === selectedId) : null) ?? items[0];

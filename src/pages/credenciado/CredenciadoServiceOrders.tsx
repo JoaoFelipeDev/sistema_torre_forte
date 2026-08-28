@@ -488,7 +488,11 @@ export default function CredenciadoServiceOrders() {
     await notifyOsStatusChange(os, newStatus as OsStatus, { notifyGestor: true });
 
     if (['em_execucao', 'finalizada', 'faturada'].includes(newStatus)) {
-      await resolveNotificationsForServiceOrder(os.id, ['os_encaminhada', 'orcamento_reprovado']);
+      await resolveNotificationsForServiceOrder(os.id, [
+        'os_encaminhada',
+        'orcamento_reprovado',
+        'os_liberada_execucao',
+      ]);
     }
 
     loadData();
@@ -576,7 +580,7 @@ export default function CredenciadoServiceOrders() {
                   <div className="flex items-center gap-4 min-w-0">
                     <div className="min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-mono text-sm font-bold text-brass-500">{os.os_number}</span>
+                        <span className="os-ref text-sm">{os.os_number}</span>
                         <span className={`badge ${OS_STATUS_COLORS[os.status]}`}>{OS_STATUS_LABELS[os.status]}</span>
                         {os.priority === 'alta' && (
                           <span className="badge bg-signal-red-600/10 text-red-600">Alta Prioridade</span>
@@ -594,7 +598,7 @@ export default function CredenciadoServiceOrders() {
                   </div>
                   <div className="flex items-center gap-3 flex-shrink-0 ml-4">
                     {os.approved_value > 0 && (
-                      <span className="text-sm font-bold text-emerald-400">{formatCurrency(os.approved_value)}</span>
+                      <span className="text-sm font-bold text-ink">{formatCurrency(os.approved_value)}</span>
                     )}
                     {isExpanded ? <ChevronUp size={16} className="text-steel-500" /> : <ChevronDown size={16} className="text-steel-500" />}
                   </div>
@@ -620,7 +624,7 @@ export default function CredenciadoServiceOrders() {
                       {os.approved_value > 0 && (
                         <div>
                           <p className="text-xs text-steel-500 uppercase font-semibold mb-1">Valor Aprovado</p>
-                          <p className="text-emerald-400 font-bold">{formatCurrency(os.approved_value)}</p>
+                          <p className="text-ink font-bold">{formatCurrency(os.approved_value)}</p>
                         </div>
                       )}
                       {os.execution_deadline && (
@@ -632,7 +636,7 @@ export default function CredenciadoServiceOrders() {
                       {os.payment_due_date ? (
                         <div>
                           <p className="text-xs text-steel-500 uppercase font-semibold mb-1">Vencimento do Pagamento</p>
-                          <p className="text-emerald-400 font-semibold">{formatDate(os.payment_due_date)}</p>
+                          <p className="text-ink font-semibold">{formatDate(os.payment_due_date)}</p>
                         </div>
                       ) : (
                         ['em_execucao', 'finalizada'].includes(os.status) && (
@@ -706,8 +710,8 @@ export default function CredenciadoServiceOrders() {
                         </div>
                       )}
                       {os.status === 'faturada' && (
-                        <div className="flex items-center gap-2 text-sm text-emerald-400 bg-emerald-500/15 rounded-lg px-3 py-2">
-                          <CheckCircle size={14} />
+                        <div className="flex items-center gap-2 text-sm text-ink bg-canvas border border-accent-gray rounded-lg px-3 py-2">
+                          <CheckCircle size={14} className="text-brass-500" />
                           Faturada{os.invoice_number ? ` · NF ${os.invoice_number}` : ''} — aguardando pagamento
                         </div>
                       )}
@@ -724,8 +728,8 @@ export default function CredenciadoServiceOrders() {
                         </div>
                       )}
                       {alreadySubmitted && (os.status === 'aguardando_orcamento' || os.status === 'aguardando_aprovacao') && (
-                        <div className="flex items-center gap-2 text-sm text-emerald-400 bg-emerald-500/15 rounded-lg px-3 py-2">
-                          <CheckCircle size={14} />
+                        <div className="flex items-center gap-2 text-sm text-ink-muted bg-canvas border border-accent-gray rounded-lg px-3 py-2">
+                          <CheckCircle size={14} className="text-brass-500" />
                           Proposta enviada — aguardando escolha do cliente
                         </div>
                       )}
@@ -1081,23 +1085,25 @@ export default function CredenciadoServiceOrders() {
       >
         {finalizeModalOS && (
           <div className="space-y-5">
-            <div className="bg-brass-500/10 rounded-xl p-4 text-sm text-brass-500">
-              <p className="font-semibold">{finalizeModalOS.title}</p>
-              <p className="text-xs text-brass-500 mt-1">
-                Ao confirmar, a OS ficará <strong>aguardando confirmação do cliente</strong>.
+            <div className="rounded-xl border border-accent-gray bg-canvas px-4 py-3">
+              <p className="text-sm font-semibold text-ink">{finalizeModalOS.title}</p>
+              <p className="text-sm text-ink-muted mt-1 leading-relaxed">
+                Ao confirmar, a OS ficará <strong className="text-ink">aguardando confirmação do cliente</strong>.
                 O cliente precisa validar que o serviço foi realizado corretamente antes de você enviar a NF.
               </p>
             </div>
 
-            <div className={`rounded-lg px-3 py-2 text-sm flex items-center gap-2 ${
-              finalizeHasPhoto ? 'bg-signal-green-600/10 text-signal-green-600' : 'bg-accent-orange/15 text-accent-orange'
+            <div className={`rounded-lg px-3 py-2 text-sm flex items-center gap-2 border ${
+              finalizeHasPhoto
+                ? 'border-accent-gray bg-paper text-ink'
+                : 'border-accent-gray bg-canvas text-ink-muted'
             }`}>
-              <CheckCircle size={15} />
+              <CheckCircle size={15} className={finalizeHasPhoto ? 'text-brass-500' : 'text-steel-500'} />
               {finalizeHasPhoto ? 'Foto de execução/finalização OK' : 'Falta foto de execução/finalização'}
             </div>
 
             <div>
-              <p className="text-xs font-semibold text-steel-400 uppercase mb-2">
+              <p className="text-xs font-semibold text-steel-500 uppercase mb-2">
                 Anexos — fotos do serviço executado
               </p>
               <OsAttachmentsPanel
@@ -1110,7 +1116,7 @@ export default function CredenciadoServiceOrders() {
             </div>
 
             {finalizeError && (
-              <div className="flex items-center gap-2 fin-tile fin-tile-danger rounded-lg px-4 py-3 text-red-400 text-sm">
+              <div className="flex items-center gap-2 rounded-lg border border-signal-red-600/25 bg-signal-red-600/5 px-4 py-3 text-signal-red-600 text-sm">
                 <AlertCircle size={16} className="flex-shrink-0" />
                 {finalizeError}
               </div>
@@ -1125,7 +1131,7 @@ export default function CredenciadoServiceOrders() {
                 data-testid="confirm-finalize-service"
                 onClick={() => void handleFinalizeService()}
                 disabled={finalizing || !finalizeHasPhoto}
-                className="btn-primary gap-2 bg-brass-500 hover:bg-brass-400"
+                className="btn-success gap-2"
               >
                 {finalizing ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle size={16} />}
                 Confirmar finalização
@@ -1143,22 +1149,22 @@ export default function CredenciadoServiceOrders() {
       >
         {invoiceModalOS && (
           <div className="space-y-5">
-            <div className="bg-brass-500/10 rounded-xl p-4 text-sm text-brass-500">
-              <p className="font-semibold">{invoiceModalOS.title}</p>
-              <p className="text-xs text-brass-500 mt-1">
+            <div className="rounded-xl border border-accent-gray bg-canvas px-4 py-3">
+              <p className="text-sm font-semibold text-ink">{invoiceModalOS.title}</p>
+              <p className="text-sm text-ink-muted mt-1 leading-relaxed">
                 O cliente já confirmou a execução. Anexe a nota fiscal ou documento compatível e confirme para faturar —
-                o valor entra em <strong>Financeiro → A receber</strong> e o prazo de pagamento passa a contar.
+                o valor entra em <strong className="text-ink">Financeiro → A receber</strong> e o prazo de pagamento passa a contar.
               </p>
               {invoiceModalOS.approved_value > 0 && (
-                <p className="text-sm font-bold text-emerald-400 mt-2">
+                <p className="text-sm font-semibold text-ink mt-2">
                   Valor aprovado: {formatCurrency(invoiceModalOS.approved_value)}
                 </p>
               )}
             </div>
 
             {invoiceModalOS.contracts?.tax_withholding && (
-              <div className="flex items-start gap-2 rounded-lg px-4 py-3 bg-accent-orange/15 text-accent-orange text-sm">
-                <AlertCircle size={16} className="flex-shrink-0 mt-0.5" />
+              <div className="flex items-start gap-2 rounded-lg px-4 py-3 border border-accent-gray bg-canvas text-ink-muted text-sm">
+                <AlertCircle size={16} className="flex-shrink-0 mt-0.5 text-steel-500" />
                 <p>
                   O destinatário deste contrato retém impostos federais (IR, PIS, COFINS, CSLL etc.).
                   Destaque as retenções na nota fiscal ou documento compatível conforme a legislação aplicável.
@@ -1167,16 +1173,12 @@ export default function CredenciadoServiceOrders() {
             )}
 
             <div className="grid grid-cols-2 gap-3">
-              <div className={`rounded-lg px-3 py-2 text-sm flex items-center gap-2 ${
-                invoiceChecklist.hasPhoto ? 'bg-signal-green-600/10 text-signal-green-600' : 'bg-accent-orange/15 text-accent-orange'
-              }`}>
-                <CheckCircle size={15} />
+              <div className="rounded-lg px-3 py-2 text-sm flex items-center gap-2 border border-accent-gray bg-paper text-ink">
+                <CheckCircle size={15} className={invoiceChecklist.hasPhoto ? 'text-brass-500' : 'text-steel-500'} />
                 {invoiceChecklist.hasPhoto ? 'Foto de execução OK' : 'Falta foto (execução/finalização)'}
               </div>
-              <div className={`rounded-lg px-3 py-2 text-sm flex items-center gap-2 ${
-                invoiceChecklist.hasNf ? 'bg-signal-green-600/10 text-signal-green-600' : 'bg-accent-orange/15 text-accent-orange'
-              }`}>
-                <FileText size={15} />
+              <div className="rounded-lg px-3 py-2 text-sm flex items-center gap-2 border border-accent-gray bg-paper text-ink">
+                <FileText size={15} className={invoiceChecklist.hasNf ? 'text-brass-500' : 'text-steel-500'} />
                 {invoiceChecklist.hasNf ? 'Documento OK' : 'Falta nota fiscal ou documento (PDF/imagem)'}
               </div>
             </div>
@@ -1219,7 +1221,7 @@ export default function CredenciadoServiceOrders() {
                 type="button"
                 onClick={() => void handleSubmitInvoice()}
                 disabled={submittingInvoice || !invoiceChecklist.hasPhoto || !invoiceChecklist.hasNf}
-                className="btn-primary gap-2 bg-emerald-600 hover:bg-emerald-700"
+                className="btn-success gap-2"
               >
                 {submittingInvoice ? <Loader2 size={16} className="animate-spin" /> : <FileText size={16} />}
                 Confirmar e faturar

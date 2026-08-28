@@ -271,7 +271,7 @@ export default function GestorFinancialPage() {
             <div key={o.id} className="card p-4 space-y-2">
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <p className="font-mono text-xs text-brass-500 font-semibold">{o.os_number}</p>
+                  <p className="os-ref text-xs">{o.os_number}</p>
                   <p className="font-medium text-fog-100">{o.title}</p>
                 </div>
                 <span className={`badge ${badge.className}`}>{badge.label}</span>
@@ -328,7 +328,7 @@ export default function GestorFinancialPage() {
                     const line = osLineFinance(o.approved_value ?? 0, feePctFor(o));
                     return (
                       <tr key={o.id} className="table-row-hover">
-                        <td className="px-4 py-3 font-mono text-xs text-brass-500 font-semibold">{o.os_number}</td>
+                        <td className="px-4 py-3 os-ref text-xs">{o.os_number}</td>
                         <td className="px-4 py-3 text-fog-100 max-w-[140px] truncate">{o.credenciados?.razao_social ?? '—'}</td>
                         <td className="px-4 py-3 text-steel-400 max-w-[140px] truncate">{o.clients?.razao_social ?? '—'}</td>
                         <td className="px-4 py-3"><span className={`badge ${badge.className}`}>{badge.label}</span></td>

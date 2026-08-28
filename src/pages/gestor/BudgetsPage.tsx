@@ -395,7 +395,7 @@ export default function BudgetsPage() {
         mobile={filtered.map((b) => (
           <FleetMobileCard
             key={b.id}
-            icon={<span className="font-mono text-xs text-brass-500 font-semibold">{b.service_orders?.os_number ?? '—'}</span>}
+            icon={<span className="os-ref text-xs">{b.service_orders?.os_number ?? '—'}</span>}
             title={isCredenciado ? (b.service_orders?.clients?.razao_social ?? '—') : (b.credenciados?.razao_social ?? '—')}
             subtitle={formatDate(b.submitted_at)}
             badge={<span className={`badge ${BUDGET_STATUS_COLORS[b.status]}`}>{BUDGET_STATUS_LABELS[b.status]}</span>}
@@ -429,7 +429,7 @@ export default function BudgetsPage() {
             <tbody>
               {filtered.map((b) => (
                 <tr key={b.id} className="table-row-hover">
-                  <td className="px-5 py-3 font-mono text-xs text-brass-500 font-semibold">{b.service_orders?.os_number ?? '-'}</td>
+                  <td className="px-5 py-3 os-ref text-xs">{b.service_orders?.os_number ?? '-'}</td>
                   <td className="px-5 py-3 text-fog-200">{isCredenciado ? (b.service_orders?.clients?.razao_social ?? '-') : (b.credenciados?.razao_social ?? '-')}</td>
                   <td className="px-5 py-3">
                     <span className={`badge ${BUDGET_STATUS_COLORS[b.status]}`}>{BUDGET_STATUS_LABELS[b.status]}</span>
@@ -587,7 +587,7 @@ export default function BudgetsPage() {
           <div className="space-y-4">
             <div className="flex items-center gap-2">
               <span className={`badge ${BUDGET_STATUS_COLORS[selectedBudget.status]}`}>{BUDGET_STATUS_LABELS[selectedBudget.status]}</span>
-              <span className="text-sm text-steel-400">OS: <span className="font-mono font-semibold text-brass-500">{selectedBudget.service_orders?.os_number}</span></span>
+              <span className="text-sm text-steel-400">OS: <span className="os-ref text-sm">{selectedBudget.service_orders?.os_number}</span></span>
             </div>
 
             <div className="grid grid-cols-2 gap-3 text-sm">

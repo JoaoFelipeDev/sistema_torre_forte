@@ -14,6 +14,7 @@ export type NotificationType =
   | 'os_atualizada'
   | 'os_aberta'
   | 'os_encaminhada'
+  | 'os_liberada_execucao'
   | 'os_concluida'
   | 'os_aguardando_confirmacao'
   | 'os_faturada'
@@ -105,6 +106,8 @@ export function getNotificationPriority(n: AppNotification): NotificationPriorit
   if (n.type === 'os_aberta') return 'critical';
   // Gestor: cliente escolheu proposta — liberar execução com prazo
   if (n.type === 'orcamento_aprovado') return 'critical';
+  // Credenciado: gestor liberou — iniciar serviço
+  if (n.type === 'os_liberada_execucao') return 'critical';
   // Credenciado: exige ação imediata (diagnóstico/orçamento ou reenvio de proposta)
   if (n.type === 'os_encaminhada' || n.type === 'orcamento_reprovado') return 'critical';
   if (n.type === 'orcamento_enviado') return 'warning';
@@ -131,6 +134,7 @@ export function isUrgentNotification(n: AppNotification): boolean {
 export const ACTION_REQUIRED_NOTIFICATION_TYPES = new Set<string>([
   'os_encaminhada',
   'os_aberta',
+  'os_liberada_execucao',
   'orcamento_aprovado',
   'orcamento_enviado',
   'orcamento_reprovado',
@@ -262,6 +266,8 @@ const URGENT_STILL_RELEVANT: Record<string, string[]> = {
   os_encaminhada: ['aguardando_orcamento', 'aguardando_diagnostico', 'em_analise'],
   orcamento_enviado: ['aguardando_aprovacao'],
   orcamento_aprovado: ['aguardando_liberacao'],
+  /** Credenciado: permanece até iniciar a execução */
+  os_liberada_execucao: ['aprovada'],
   orcamento_reprovado: ['aguardando_orcamento', 'aguardando_diagnostico', 'aguardando_aprovacao'],
   os_aguardando_confirmacao: ['aguardando_confirmacao_cliente'],
   os_aguardando_pagamento: ['faturada'],
@@ -271,12 +277,14 @@ const URGENT_STILL_RELEVANT: Record<string, string[]> = {
 
 export type UrgentCategoryId =
   | 'responder_hoje'
+  | 'iniciar_execucao'
   | 'liberar_execucao'
   | 'aguardando_cliente'
   | 'informativo';
 
 export const URGENT_CATEGORY_ORDER: readonly UrgentCategoryId[] = [
   'responder_hoje',
+  'iniciar_execucao',
   'liberar_execucao',
   'aguardando_cliente',
   'informativo',
@@ -290,6 +298,11 @@ export const URGENT_CATEGORY_META: Record<
     label: 'Urgente · Responder hoje',
     labelClass: 'text-signal-red-600',
     cardClass: 'border border-accent-gray border-l-4 border-l-signal-red-600 bg-paper',
+  },
+  iniciar_execucao: {
+    label: 'Liberada · Iniciar execução',
+    labelClass: 'text-accent-orange',
+    cardClass: 'border border-accent-gray border-l-4 border-l-accent-orange bg-paper',
   },
   liberar_execucao: {
     label: 'Liberar execução',
@@ -310,6 +323,7 @@ export const URGENT_CATEGORY_META: Record<
 
 /** Agrupa pendências urgentes por categoria operacional (gestor / credenciado). */
 export function getUrgentNotificationCategory(n: AppNotification): UrgentCategoryId {
+  if (n.type === 'os_liberada_execucao') return 'iniciar_execucao';
   if (n.type === 'orcamento_aprovado') return 'liberar_execucao';
   if (
     n.type === 'os_aberta'
@@ -352,6 +366,7 @@ export function groupUrgentNotifications(
 
 export function getUrgentResolveLabel(n: AppNotification): string {
   if (n.type === 'orcamento_aprovado') return 'Liberar execução';
+  if (n.type === 'os_liberada_execucao') return 'Iniciar execução';
   if (n.type === 'os_aberta') return 'Ver chamado';
   if (n.type === 'orcamento_enviado') return 'Ver cotações';
   if (n.type === 'os_encaminhada' || n.type === 'orcamento_reprovado') return 'Enviar proposta';
@@ -597,6 +612,53 @@ export async function resolveStaleAppointmentReminderNotifications(
   const staleSet = new Set(staleIds);
   const readAt = new Date().toISOString();
   return notifications.map((n) => (staleSet.has(n.id) ? { ...n, read_at: readAt } : n));
+}
+
+/**
+ * Credenciado: cria alerta urgente para OS já liberadas (aprovada) que ainda
+ * não têm notificação `os_liberada_execucao` pendente (ex.: liberadas antes do fix).
+ */
+export async function syncMissingOsLiberadaNotifications(credenciadoId: string): Promise<boolean> {
+  const { data: orders } = await supabase
+    .from('service_orders')
+    .select('id, os_number, title, execution_deadline')
+    .eq('credenciado_id', credenciadoId)
+    .eq('status', 'aprovada');
+
+  if (!orders?.length) return false;
+
+  const { data: existing } = await supabase
+    .from('notifications')
+    .select('metadata')
+    .eq('type', 'os_liberada_execucao')
+    .is('read_at', null);
+
+  const covered = new Set(
+    (existing ?? [])
+      .map((n) => {
+        const meta = n.metadata as Record<string, unknown> | null;
+        return typeof meta?.service_order_id === 'string' ? meta.service_order_id : null;
+      })
+      .filter((id): id is string => !!id),
+  );
+
+  let created = false;
+  for (const os of orders) {
+    if (covered.has(os.id)) continue;
+    const prazo = os.execution_deadline
+      ? ` Prazo: ${new Date(os.execution_deadline).toLocaleString('pt-BR')}.`
+      : '';
+    await notifyCredenciadoUsers(
+      credenciadoId,
+      `Liberada para execução — ${os.os_number}`,
+      `O gestor liberou a execução.${prazo} Inicie o serviço: ${os.title}.`,
+      'os_liberada_execucao',
+      'service-orders',
+      { service_order_id: os.id, os_number: os.os_number },
+    );
+    created = true;
+  }
+  return created;
 }
 
 /** Sincroniza pendências urgentes com o estado atual de OS, contratos e compromissos. */

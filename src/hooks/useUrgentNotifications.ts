@@ -7,6 +7,7 @@ import {
   isUrgentNotification,
   resolveStaleUrgentNotifications,
   sortUrgentNotifications,
+  syncMissingOsLiberadaNotifications,
 } from '../lib/notifications';
 import { supabase } from '../lib/supabase';
 
@@ -19,11 +20,14 @@ export function useUrgentNotifications() {
     if (profile?.role === 'gestor') {
       await supabase.rpc('generate_appointment_reminders');
     }
+    if (profile?.role === 'credenciado' && profile.credenciado_id) {
+      await syncMissingOsLiberadaNotifications(profile.credenciado_id);
+    }
     const all = await fetchNotifications(50);
     const cleaned = await resolveStaleUrgentNotifications(all);
     setItems(sortUrgentNotifications(cleaned.filter(isUrgentNotification)));
     setLoading(false);
-  }, [profile?.role]);
+  }, [profile?.role, profile?.credenciado_id]);
 
   useEffect(() => {
     void refresh();

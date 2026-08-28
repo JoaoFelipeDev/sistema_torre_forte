@@ -148,7 +148,7 @@ export default function OsAttachmentsPanel({
   return (
     <div className="space-y-3" data-testid="os-attachments-panel">
       <div className="flex items-center justify-between gap-2 flex-wrap">
-        <p className="text-xs font-semibold text-steel-400 uppercase tracking-wide">Fotos e anexos</p>
+        <p className="text-xs font-semibold text-steel-500 uppercase tracking-wide">Fotos e anexos</p>
         {canUpload && (
           <div className="flex items-center gap-2 flex-wrap">
             <select
@@ -189,7 +189,7 @@ export default function OsAttachmentsPanel({
           <Loader2 size={20} className="animate-spin text-brass-500" />
         </div>
       ) : attachments.length === 0 ? (
-        <p className="text-xs text-steel-500 bg-navy-800/40 rounded-lg px-3 py-4 text-center">
+        <p className="text-xs text-ink-muted bg-canvas border border-accent-gray rounded-lg px-3 py-4 text-center">
           Nenhum anexo ainda.
           {canUpload && (emptyHint ?? ' Envie fotos do diagnóstico, execução ou finalização.')}
         </p>

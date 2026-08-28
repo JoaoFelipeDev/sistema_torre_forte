@@ -11,6 +11,12 @@ import {
 } from '../../lib/utils';
 import { toast } from '../../lib/toast';
 import LedgerReportModal from '../../components/financial/LedgerReportModal';
+import {
+  auditActionLabel,
+  auditRecordLabel,
+  auditRoleLabel,
+  auditTableLabel,
+} from '../../lib/audit';
 
 interface ReportConfig {
   id: string;
@@ -318,14 +324,16 @@ export default function ReportsPage() {
           columns: [
             { key: 'date', label: 'Data' },
             { key: 'action', label: 'Ação' },
-            { key: 'table', label: 'Tabela' },
+            { key: 'area', label: 'Área' },
             { key: 'role', label: 'Perfil' },
+            { key: 'ref', label: 'Referência' },
           ],
           rows: (data ?? []).map((l) => ({
             date: formatDate(l.created_at),
-            action: l.action,
-            table: l.table_name ?? '-',
-            role: l.user_role ?? '-',
+            action: auditActionLabel(l.action),
+            area: auditTableLabel(l.table_name ?? ''),
+            role: auditRoleLabel(l.user_role),
+            ref: auditRecordLabel(l.table_name ?? '', l.record_id, l.old_data, l.new_data),
           })),
         };
       },

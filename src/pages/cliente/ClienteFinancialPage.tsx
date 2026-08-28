@@ -260,7 +260,7 @@ export default function ClienteFinancialPage() {
         mobile={filtered.map((o) => (
           <FleetMobileCard
             key={o.id}
-            icon={<span className="font-mono text-xs text-brass-500 font-semibold">{o.os_number}</span>}
+            icon={<span className="os-ref text-xs">{o.os_number}</span>}
             title={o.title}
             subtitle={o.credenciados?.razao_social ?? undefined}
             badge={renderStatusBadge(o)}
@@ -311,7 +311,7 @@ export default function ClienteFinancialPage() {
             <tbody>
               {filtered.map((o) => (
                 <tr key={o.id} className="table-row-hover">
-                  <td className="px-4 py-3 font-mono text-xs text-brass-500 font-semibold">{o.os_number}</td>
+                  <td className="px-4 py-3 os-ref text-xs">{o.os_number}</td>
                   <td className="px-4 py-3 text-ink max-w-xs truncate">{o.title}</td>
                   <td className="px-4 py-3 text-ink-muted">{o.credenciados?.razao_social ?? '—'}</td>
                   <td className="px-4 py-3">{renderStatusBadge(o)}</td>

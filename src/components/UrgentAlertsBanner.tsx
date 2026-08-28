@@ -11,13 +11,21 @@ interface UrgentAlertsBannerProps {
 
 function bannerSummary(items: AppNotification[]): string {
   const counts = {
-    release: items.filter((n) => n.type === 'orcamento_aprovado').length,
-    newOs: items.filter((n) => n.type === 'os_aberta').length,
+    liberarGestor: items.filter((n) => n.type === 'orcamento_aprovado').length,
+    iniciarCred: items.filter((n) => n.type === 'os_liberada_execucao').length,
+    newOs: items.filter((n) => n.type === 'os_aberta' || n.type === 'os_encaminhada').length,
     quotes: items.filter((n) => n.type === 'orcamento_enviado').length,
   };
   const parts: string[] = [];
   if (counts.newOs) parts.push(`${counts.newOs} chamado${counts.newOs > 1 ? 's' : ''} novo${counts.newOs > 1 ? 's' : ''}`);
-  if (counts.release) parts.push(`${counts.release} para liberar`);
+  if (counts.liberarGestor) parts.push(`${counts.liberarGestor} para liberar`);
+  if (counts.iniciarCred) {
+    parts.push(
+      counts.iniciarCred === 1
+        ? '1 liberada para execução'
+        : `${counts.iniciarCred} liberadas para execução`,
+    );
+  }
   if (counts.quotes) parts.push(`${counts.quotes} cotação${counts.quotes > 1 ? 'ões' : ''} aguardando cliente`);
   if (parts.length > 0) return parts.join(' · ');
   return `${items.length} pendência${items.length > 1 ? 's' : ''}`;

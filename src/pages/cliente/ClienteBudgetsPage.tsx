@@ -262,7 +262,7 @@ export default function ClienteBudgetsPage() {
                     >
                       <div>
                         <div className="flex items-center gap-2">
-                          <span className="font-mono text-sm font-bold text-brass-500">{group.osNumber}</span>
+                          <span className="os-ref text-sm">{group.osNumber}</span>
                           <span className="badge bg-accent-orange/15 text-accent-orange">{group.budgets.length} proposta(s)</span>
                         </div>
                         <p className="font-medium text-fog-100 mt-0.5">{group.title}</p>
@@ -314,7 +314,7 @@ export default function ClienteBudgetsPage() {
                   <tbody className="divide-y">
                     {otherBudgets.map((b) => (
                       <tr key={b.id}>
-                        <td className="px-5 py-3 font-mono text-brass-500">{b.service_orders?.os_number}</td>
+                        <td className="px-5 py-3 os-ref text-sm">{b.service_orders?.os_number}</td>
                         <td className="px-5 py-3">{b.credenciados?.razao_social}</td>
                         <td className="px-5 py-3"><span className={`badge ${BUDGET_STATUS_COLORS[b.status]}`}>{BUDGET_STATUS_LABELS[b.status]}</span></td>
                         <td className="px-5 py-3 text-right font-semibold">{formatCurrency(budgetNetTotal(b))}</td>
