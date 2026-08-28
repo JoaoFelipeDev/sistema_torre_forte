@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
+﻿import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import {
   AlertCircle, CheckCircle, ChevronDown, ChevronUp, ClipboardList, Clock, FileText, Loader2, Plus, Printer, RefreshCw, Wrench,
 } from 'lucide-react';
@@ -511,8 +511,8 @@ export default function CredenciadoServiceOrders() {
     <div className="p-6 space-y-5">
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 bg-amber-500/15 rounded-xl flex items-center justify-center">
-            <ClipboardList size={20} className="text-amber-400" />
+          <div className="w-10 h-10 bg-accent-orange/15 rounded-xl flex items-center justify-center">
+            <ClipboardList size={20} className="text-accent-orange" />
           </div>
           <div>
             <h1 className="text-2xl font-bold text-fog-100">Minhas Solicitações</h1>
@@ -626,7 +626,7 @@ export default function CredenciadoServiceOrders() {
                       {os.execution_deadline && (
                         <div>
                           <p className="text-xs text-steel-500 uppercase font-semibold mb-1">Prazo de Execução</p>
-                          <p className="text-amber-700 font-semibold">{formatDatetime(os.execution_deadline)}</p>
+                          <p className="text-accent-orange font-semibold">{formatDatetime(os.execution_deadline)}</p>
                         </div>
                       )}
                       {os.payment_due_date ? (
@@ -653,7 +653,7 @@ export default function CredenciadoServiceOrders() {
                     {os.diagnosis && (
                       <div>
                         <p className="text-xs text-steel-500 uppercase font-semibold mb-1">Diagnóstico</p>
-                        <p className="text-sm text-fog-200 bg-amber-500/10 rounded-lg p-3">{os.diagnosis}</p>
+                        <p className="text-sm text-fog-200 bg-accent-orange/10 rounded-lg p-3">{os.diagnosis}</p>
                       </div>
                     )}
 
@@ -667,7 +667,7 @@ export default function CredenciadoServiceOrders() {
                         </button>
                       )}
                       {awaitingRelease && (
-                        <div className="flex items-center gap-2 text-sm text-amber-800 bg-amber-500/10 rounded-lg px-3 py-2">
+                        <div className="flex items-center gap-2 text-sm text-accent-orange bg-accent-orange/10 rounded-lg px-3 py-2">
                           <Clock size={14} />
                           Proposta escolhida — aguardando o gestor definir prazo e liberar execução
                         </div>
@@ -675,7 +675,7 @@ export default function CredenciadoServiceOrders() {
                       {canStartExecution && os.execution_deadline && (
                         <button
                           onClick={() => handleUpdateStatus(os.id, 'em_execucao')}
-                          className="btn-primary gap-2 text-sm bg-amber-600 hover:bg-amber-700"
+                          className="btn-primary gap-2 text-sm bg-accent-orange hover:bg-accent-orange/90"
                         >
                           <Wrench size={15} /> Iniciar Execução
                         </button>
@@ -685,7 +685,7 @@ export default function CredenciadoServiceOrders() {
                           type="button"
                           data-testid="finalize-service"
                           onClick={() => void openFinalizeModal(os)}
-                          className="btn-primary gap-2 text-sm bg-cyan-600 hover:bg-cyan-700"
+                          className="btn-primary gap-2 text-sm bg-brass-500 hover:bg-brass-400"
                         >
                           <CheckCircle size={15} /> Finalizar serviço
                         </button>
@@ -700,7 +700,7 @@ export default function CredenciadoServiceOrders() {
                         </button>
                       )}
                       {awaitingClientConfirm && (
-                        <div className="flex items-center gap-2 text-sm text-amber-800 bg-amber-500/10 rounded-lg px-3 py-2">
+                        <div className="flex items-center gap-2 text-sm text-accent-orange bg-accent-orange/10 rounded-lg px-3 py-2">
                           <Clock size={14} />
                           Aguardando o cliente confirmar que o serviço foi realizado corretamente
                         </div>
@@ -712,7 +712,7 @@ export default function CredenciadoServiceOrders() {
                         </div>
                       )}
                       {os.status === 'aguardando_validacao_pagamento' && (
-                        <div className="flex items-center gap-2 text-sm text-amber-800 bg-amber-500/15 rounded-lg px-3 py-2">
+                        <div className="flex items-center gap-2 text-sm text-accent-orange bg-accent-orange/15 rounded-lg px-3 py-2">
                           <Clock size={14} />
                           Comprovante do cliente em validação pelo gestor
                         </div>
@@ -1028,7 +1028,7 @@ export default function CredenciadoServiceOrders() {
             </div>
             <div className="flex justify-between font-bold text-base">
               <span>Você recebe</span>
-              <span className="text-cyan-800">{formatCurrency(osLineFinance(netTotal, torreFeePercent).net)}</span>
+              <span className="text-brass-500">{formatCurrency(osLineFinance(netTotal, torreFeePercent).net)}</span>
             </div>
           </div>
 
@@ -1081,7 +1081,7 @@ export default function CredenciadoServiceOrders() {
       >
         {finalizeModalOS && (
           <div className="space-y-5">
-            <div className="bg-chart-5/10 rounded-xl p-4 text-sm text-cyan-800">
+            <div className="bg-brass-500/10 rounded-xl p-4 text-sm text-brass-500">
               <p className="font-semibold">{finalizeModalOS.title}</p>
               <p className="text-xs text-brass-500 mt-1">
                 Ao confirmar, a OS ficará <strong>aguardando confirmação do cliente</strong>.
@@ -1090,7 +1090,7 @@ export default function CredenciadoServiceOrders() {
             </div>
 
             <div className={`rounded-lg px-3 py-2 text-sm flex items-center gap-2 ${
-              finalizeHasPhoto ? 'bg-signal-green-600/10 text-signal-green-600' : 'bg-amber-500/15 text-amber-800'
+              finalizeHasPhoto ? 'bg-signal-green-600/10 text-signal-green-600' : 'bg-accent-orange/15 text-accent-orange'
             }`}>
               <CheckCircle size={15} />
               {finalizeHasPhoto ? 'Foto de execução/finalização OK' : 'Falta foto de execução/finalização'}
@@ -1125,7 +1125,7 @@ export default function CredenciadoServiceOrders() {
                 data-testid="confirm-finalize-service"
                 onClick={() => void handleFinalizeService()}
                 disabled={finalizing || !finalizeHasPhoto}
-                className="btn-primary gap-2 bg-cyan-600 hover:bg-cyan-700"
+                className="btn-primary gap-2 bg-brass-500 hover:bg-brass-400"
               >
                 {finalizing ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle size={16} />}
                 Confirmar finalização
@@ -1143,7 +1143,7 @@ export default function CredenciadoServiceOrders() {
       >
         {invoiceModalOS && (
           <div className="space-y-5">
-            <div className="bg-chart-5/10 rounded-xl p-4 text-sm text-cyan-800">
+            <div className="bg-brass-500/10 rounded-xl p-4 text-sm text-brass-500">
               <p className="font-semibold">{invoiceModalOS.title}</p>
               <p className="text-xs text-brass-500 mt-1">
                 O cliente já confirmou a execução. Anexe a nota fiscal ou documento compatível e confirme para faturar —
@@ -1157,7 +1157,7 @@ export default function CredenciadoServiceOrders() {
             </div>
 
             {invoiceModalOS.contracts?.tax_withholding && (
-              <div className="flex items-start gap-2 rounded-lg px-4 py-3 bg-amber-500/15 text-amber-800 text-sm">
+              <div className="flex items-start gap-2 rounded-lg px-4 py-3 bg-accent-orange/15 text-accent-orange text-sm">
                 <AlertCircle size={16} className="flex-shrink-0 mt-0.5" />
                 <p>
                   O destinatário deste contrato retém impostos federais (IR, PIS, COFINS, CSLL etc.).
@@ -1168,13 +1168,13 @@ export default function CredenciadoServiceOrders() {
 
             <div className="grid grid-cols-2 gap-3">
               <div className={`rounded-lg px-3 py-2 text-sm flex items-center gap-2 ${
-                invoiceChecklist.hasPhoto ? 'bg-signal-green-600/10 text-signal-green-600' : 'bg-amber-500/15 text-amber-800'
+                invoiceChecklist.hasPhoto ? 'bg-signal-green-600/10 text-signal-green-600' : 'bg-accent-orange/15 text-accent-orange'
               }`}>
                 <CheckCircle size={15} />
                 {invoiceChecklist.hasPhoto ? 'Foto de execução OK' : 'Falta foto (execução/finalização)'}
               </div>
               <div className={`rounded-lg px-3 py-2 text-sm flex items-center gap-2 ${
-                invoiceChecklist.hasNf ? 'bg-signal-green-600/10 text-signal-green-600' : 'bg-amber-500/15 text-amber-800'
+                invoiceChecklist.hasNf ? 'bg-signal-green-600/10 text-signal-green-600' : 'bg-accent-orange/15 text-accent-orange'
               }`}>
                 <FileText size={15} />
                 {invoiceChecklist.hasNf ? 'Documento OK' : 'Falta nota fiscal ou documento (PDF/imagem)'}

@@ -281,7 +281,7 @@ export default function LoginPage({ onBack }: LoginPageProps) {
 
             {roleNotice && (
               <div
-                className="mb-4 rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-200"
+                className="mb-4 rounded-lg border border-accent-orange/30 bg-accent-orange/10 px-4 py-3 text-sm text-accent-orange"
                 data-testid="login-role-mismatch"
               >
                 {roleNotice}

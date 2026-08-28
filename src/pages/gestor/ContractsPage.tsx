@@ -371,13 +371,13 @@ export default function ContractsPage() {
                 <div className="flex items-start justify-between mb-4">
                   <div>
                     <div className="flex items-center gap-2 mb-0.5">
-                      <span className="font-mono text-sm text-cyan-300 font-semibold">{c.contract_number}</span>
-                      {isAlert && !execOverflow && <AlertCircle size={14} className="text-amber-500" />}
+                      <span className="font-mono text-sm text-brass-500 font-semibold">{c.contract_number}</span>
+                      {isAlert && !execOverflow && <AlertCircle size={14} className="text-accent-orange" />}
                       <span className={`badge ${c.status === 'ativo' ? 'bg-emerald-500/15 text-emerald-400' : 'bg-navy-800 text-steel-400'}`}>
                         {CONTRACT_STATUS_LABELS[c.status]}
                       </span>
                       <BlockOverdraftBadge blockOverdraft={c.block_overdraft} />
-                      <span className="badge bg-cyan-500/15 text-cyan-300">
+                      <span className="badge bg-brass-500/15 text-brass-500">
                         {contractObjectiveLabel(c.contract_objective)}
                       </span>
                     </div>
@@ -473,7 +473,7 @@ export default function ContractsPage() {
                       <span className={pctEmpenhado > 85 ? 'text-red-500 font-semibold' : ''}>{pctEmpenhado.toFixed(1)}%</span>
                     </div>
                     <div className="w-full bg-navy-800 rounded-full h-1.5">
-                      <div className={`h-1.5 rounded-full transition-all ${pctEmpenhado > 85 ? 'bg-signal-red-600' : pctEmpenhado > 70 ? 'bg-amber-500' : 'bg-brass-500'}`} style={{ width: `${pctEmpenhado}%` }} />
+                      <div className={`h-1.5 rounded-full transition-all ${pctEmpenhado > 85 ? 'bg-signal-red-600' : pctEmpenhado > 70 ? 'bg-accent-orange/100' : 'bg-brass-500'}`} style={{ width: `${pctEmpenhado}%` }} />
                     </div>
                   </div>
                   <div>
@@ -482,7 +482,7 @@ export default function ContractsPage() {
                       <span className={execOverflow ? 'text-red-500 font-semibold' : ''}>{Math.min(100, pctExecutado).toFixed(1)}%</span>
                     </div>
                     <div className="w-full bg-navy-800 rounded-full h-1.5">
-                      <div className={`h-1.5 rounded-full transition-all ${execOverflow ? 'bg-signal-red-600' : pctExecutado > 85 ? 'bg-amber-400' : 'bg-cyan-500'}`} style={{ width: `${Math.min(100, pctExecutado)}%` }} />
+                      <div className={`h-1.5 rounded-full transition-all ${execOverflow ? 'bg-signal-red-600' : pctExecutado > 85 ? 'bg-accent-orange' : 'bg-brass-500'}`} style={{ width: `${Math.min(100, pctExecutado)}%` }} />
                     </div>
                   </div>
                 </div>

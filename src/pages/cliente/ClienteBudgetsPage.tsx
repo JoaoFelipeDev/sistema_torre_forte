@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+﻿import { useEffect, useMemo, useState } from 'react';
 import { Award, CheckCircle, ChevronDown, ChevronUp, Loader2, Printer, Scale, XCircle } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../contexts/AuthContext';
@@ -231,7 +231,7 @@ export default function ClienteBudgetsPage() {
           Compare propostas e escolha a melhor opção para cada chamado. Quando um credenciado responder à cotação, a proposta aparece aqui.
         </p>
         {pendingGroups.length > 0 && (
-          <div className="mt-3 rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-800">
+          <div className="mt-3 rounded-lg border border-accent-orange/40 bg-accent-orange/10 px-4 py-3 text-sm text-accent-orange">
             Você tem <strong>{pendingGroups.length}</strong> chamado(s) aguardando sua escolha de proposta.
           </div>
         )}
@@ -262,11 +262,11 @@ export default function ClienteBudgetsPage() {
                     >
                       <div>
                         <div className="flex items-center gap-2">
-                          <span className="font-mono text-sm font-bold text-cyan-700">{group.osNumber}</span>
-                          <span className="badge bg-amber-500/15 text-amber-800">{group.budgets.length} proposta(s)</span>
+                          <span className="font-mono text-sm font-bold text-brass-500">{group.osNumber}</span>
+                          <span className="badge bg-accent-orange/15 text-accent-orange">{group.budgets.length} proposta(s)</span>
                         </div>
                         <p className="font-medium text-fog-100 mt-0.5">{group.title}</p>
-                        <p className="text-xs text-steel-400">Menor valor: <strong className="text-emerald-400">{formatCurrency(lowest)}</strong></p>
+                        <p className="text-xs text-steel-400">Menor valor: <strong className="text-brass-500">{formatCurrency(lowest)}</strong></p>
                       </div>
                       {isOpen ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
                     </button>
@@ -292,7 +292,7 @@ export default function ClienteBudgetsPage() {
                                 <td className="py-3 text-xs text-steel-400">{formatDate(b.submitted_at)}</td>
                                 <td className="py-3 text-right whitespace-nowrap">
                                   <button type="button" onClick={() => openDetail(b)} className="text-xs px-2 py-1 border rounded mr-2">Ver</button>
-                                  <button type="button" onClick={() => openChoose(b)} className="text-xs px-2 py-1 rounded bg-emerald-600 text-white">Escolher</button>
+                                  <button type="button" onClick={() => openChoose(b)} className="text-xs px-2 py-1 rounded bg-brass-500 text-white hover:bg-brass-400">Escolher</button>
                                 </td>
                               </tr>
                             ))}
@@ -314,7 +314,7 @@ export default function ClienteBudgetsPage() {
                   <tbody className="divide-y">
                     {otherBudgets.map((b) => (
                       <tr key={b.id}>
-                        <td className="px-5 py-3 font-mono text-cyan-300">{b.service_orders?.os_number}</td>
+                        <td className="px-5 py-3 font-mono text-brass-500">{b.service_orders?.os_number}</td>
                         <td className="px-5 py-3">{b.credenciados?.razao_social}</td>
                         <td className="px-5 py-3"><span className={`badge ${BUDGET_STATUS_COLORS[b.status]}`}>{BUDGET_STATUS_LABELS[b.status]}</span></td>
                         <td className="px-5 py-3 text-right font-semibold">{formatCurrency(budgetNetTotal(b))}</td>

@@ -37,15 +37,15 @@ export default function UrgentAlertsBanner({ items, onNavigate, onOpenModal, onA
   return (
     <div
       data-testid="urgent-alerts-banner"
-      className={`relative overflow-hidden shrink-0 border-b ${
+      className={`relative overflow-hidden shrink-0 border-b text-white ${
         hasCritical
-          ? 'bg-signal-red-600 border-signal-red-700 text-white'
-          : 'bg-amber-500 border-amber-600 text-amber-950'
+          ? 'bg-signal-red-600 border-signal-red-700'
+          : 'bg-accent-orange border-accent-orange'
       }`}
     >
       <div className="flex items-stretch min-h-[36px]">
         <div className={`flex items-center gap-2 px-3 shrink-0 font-semibold text-xs uppercase tracking-wide ${
-          hasCritical ? 'bg-signal-red-700/80' : 'bg-amber-600/80'
+          hasCritical ? 'bg-signal-red-700/80' : 'bg-black/15'
         }`}>
           <AlertTriangle size={16} className="shrink-0 animate-pulse" />
           <span className="hidden sm:inline">Pendência{items.length > 1 ? 's' : ''}</span>
@@ -66,11 +66,7 @@ export default function UrgentAlertsBanner({ items, onNavigate, onOpenModal, onA
               type="button"
               data-testid="urgent-banner-acknowledge"
               onClick={() => onAcknowledge(primary)}
-              className={`text-xs font-bold px-3 py-1 rounded-md transition-colors border ${
-                hasCritical
-                  ? 'border-white/80 text-white hover:bg-white/15'
-                  : 'border-amber-950/30 text-amber-950 hover:bg-amber-600/30'
-              }`}
+              className="text-xs font-bold px-3 py-1 rounded-md transition-colors border border-white/80 text-white hover:bg-white/15"
             >
               Ciente
             </button>
@@ -82,7 +78,7 @@ export default function UrgentAlertsBanner({ items, onNavigate, onOpenModal, onA
             className={`text-xs font-bold px-3 py-1 rounded-md transition-colors ${
               hasCritical
                 ? 'bg-white text-signal-red-600 hover:bg-red-50'
-                : 'bg-amber-950 text-amber-100 hover:bg-amber-900'
+                : 'bg-white text-accent-orange hover:bg-fog-100'
             }`}
           >
             Resolver agora

@@ -124,12 +124,14 @@ async function gestorValidatePayment(page: Page, osNumber: string): Promise<void
   const row = page.locator('tbody tr').filter({ hasText: osNumber }).first();
   await expect(row).toBeVisible({ timeout: 15_000 });
 
-  const validateBtn = page.getByTestId('gestor-validate-payment-list');
+  const validateBtn = row.getByTestId('gestor-validate-payment-list');
   if (await validateBtn.isVisible().catch(() => false)) {
     await validateBtn.click();
   } else {
     await row.getByRole('button', { name: 'Ver' }).click();
-    await page.getByTestId('gestor-validate-payment').click();
+    const detailValidate = page.getByTestId('gestor-validate-payment');
+    await detailValidate.scrollIntoViewIfNeeded();
+    await detailValidate.click();
   }
 
   await page.getByTestId('validate-payment-approve').click();

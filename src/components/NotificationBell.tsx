@@ -36,12 +36,12 @@ const TYPE_COLORS: Record<string, string> = {
   orcamento_reprovado: 'bg-signal-red-600/10 text-signal-red-600',
   orcamento_enviado: 'bg-brass-500/10 text-brass-500',
   os_aberta: 'bg-orange-500/15 text-orange-400',
-  os_encaminhada: 'bg-cyan-500/15 text-cyan-700',
+  os_encaminhada: 'bg-brass-500/15 text-brass-500',
   os_concluida: 'bg-signal-green-600/10 text-signal-green-600',
   os_faturada: 'bg-purple-500/10 text-purple-400',
   os_paga: 'bg-emerald-500/10 text-emerald-400',
-  preventiva_vencendo: 'bg-amber-500/15 text-amber-400',
-  abastecimento: 'bg-chart-5/10 text-cyan-300',
+  preventiva_vencendo: 'bg-accent-orange/15 text-accent-orange',
+  abastecimento: 'bg-chart-5/10 text-brass-500',
   contrato_alerta: 'bg-signal-red-600/10 text-signal-red-600',
   os_atualizada: 'bg-steel-600/10 text-steel-600',
 };
@@ -147,7 +147,7 @@ export default function NotificationBell({ onNavigate }: NotificationBellProps) 
                       </span>
                     )}
                     {!n.read_at && getNotificationPriority(n) === 'warning' && (
-                      <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-amber-500 text-amber-950 shrink-0">
+                      <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-accent-orange text-ink shrink-0">
                         Atenção
                       </span>
                     )}

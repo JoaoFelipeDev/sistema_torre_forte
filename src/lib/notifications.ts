@@ -298,8 +298,8 @@ export const URGENT_CATEGORY_META: Record<
   },
   aguardando_cliente: {
     label: 'Aguardando escolha do cliente',
-    labelClass: 'text-amber-700',
-    cardClass: 'border border-accent-gray border-l-4 border-l-amber-500 bg-paper',
+    labelClass: 'text-brass-500',
+    cardClass: 'border border-accent-gray border-l-4 border-l-brass-500 bg-paper',
   },
   informativo: {
     label: 'Informativo',

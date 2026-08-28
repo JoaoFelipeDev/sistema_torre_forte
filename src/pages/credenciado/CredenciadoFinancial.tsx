@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+﻿import { useEffect, useMemo, useState } from 'react';
 import { CheckCircle, Clock, DollarSign, Download, FileText, TrendingUp, Wrench } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../contexts/AuthContext';
@@ -138,10 +138,10 @@ export default function CredenciadoFinancial() {
   function financialLabel(os: OsFinancial): { label: string; className: string } {
     if (os.status === 'paga') return { label: 'Pago', className: 'bg-signal-green-600/10 text-signal-green-600' };
     if (os.status === 'faturada' || os.status === 'aguardando_validacao_pagamento') {
-      return { label: 'A receber', className: 'bg-amber-500/15 text-amber-800' };
+      return { label: 'A receber', className: 'bg-accent-orange/15 text-accent-orange' };
     }
     if (os.status === 'aguardando_confirmacao_cliente') {
-      return { label: 'Aguard. cliente', className: 'bg-amber-500/15 text-amber-800' };
+      return { label: 'Aguard. cliente', className: 'bg-accent-orange/15 text-accent-orange' };
     }
     if (os.status === 'em_execucao' || os.status === 'finalizada') {
       return { label: 'A faturar', className: 'bg-steel-600/15 text-steel-400' };
@@ -226,9 +226,9 @@ export default function CredenciadoFinancial() {
           {
             label: 'A receber (líquido)',
             value: formatCurrency(stats.aReceberNet),
-            color: 'text-amber-700',
-            bg: 'bg-amber-500/10',
-            icon: <Clock size={18} className="text-amber-600" />,
+            color: 'text-accent-orange',
+            bg: 'bg-accent-orange/10',
+            icon: <Clock size={18} className="text-accent-orange" />,
           },
           {
             label: 'Pago (líquido)',
@@ -240,8 +240,8 @@ export default function CredenciadoFinancial() {
           {
             label: 'Bruto do período',
             value: formatCurrency(stats.statement.gross),
-            color: 'text-cyan-700',
-            bg: 'bg-chart-5/10',
+            color: 'text-brass-500',
+            bg: 'bg-brass-500/10',
             icon: <TrendingUp size={18} className="text-brass-500" />,
           },
           {
@@ -328,7 +328,7 @@ export default function CredenciadoFinancial() {
                     const line = osLineFinance(o.approved_value ?? 0, feePct);
                     return (
                       <tr key={o.id} className="table-row-hover">
-                        <td className="px-5 py-3 font-mono text-xs text-cyan-300 font-semibold">{o.os_number}</td>
+                        <td className="px-5 py-3 font-mono text-xs text-brass-500 font-semibold">{o.os_number}</td>
                         <td className="px-5 py-3 text-fog-200">{o.clients?.razao_social ?? '—'}</td>
                         <td className="px-5 py-3 text-fog-200 max-w-xs truncate">{o.title}</td>
                         <td className="px-5 py-3">

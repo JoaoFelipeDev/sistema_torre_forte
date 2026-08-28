@@ -23,7 +23,7 @@ const CATEGORIES = [
   'Salários', 'Marketing', 'Outros',
 ];
 
-const PIE_COLORS = ['#91AF00', '#A262F1', '#F07122', '#6B7280', '#A3C218', '#e64343', '#38bdf8', '#f59e0b', '#10b981', '#8b5cf6', '#ec4899', '#64748b'];
+const PIE_COLORS = ['#91AF00', '#A262F1', '#F07122', '#6B7280', '#A3C218', '#e64343', '#64748b', '#91AF00', '#F07122', '#A262F1', '#e64343', '#6B7280'];
 const PAYMENT_METHODS = ['PIX', 'Dinheiro', 'Cartão', 'Transferência', 'Boleto'];
 
 interface FormState {
@@ -289,7 +289,7 @@ export default function ExpensesPage() {
   function statusBadge(e: BusinessExpense) {
     if (e.status === 'paga') return { label: 'Paga', className: 'bg-signal-green-600/10 text-signal-green-600' };
     if (isExpenseOverdue(e)) return { label: 'Vencida', className: 'bg-signal-red-600/10 text-signal-red-600' };
-    return { label: 'Pendente', className: 'bg-amber-500/15 text-amber-800' };
+    return { label: 'Pendente', className: 'bg-accent-orange/15 text-accent-orange' };
   }
 
   const exportColumns: ExportColumn[] = [
@@ -334,7 +334,7 @@ export default function ExpensesPage() {
         </div>
         <div className="card p-4">
           <p className="text-xs text-steel-400 mb-1">Pendente no período</p>
-          <p className="text-2xl font-bold text-amber-700">{formatCurrency(stats.pendingTotal)}</p>
+          <p className="text-2xl font-bold text-accent-orange">{formatCurrency(stats.pendingTotal)}</p>
         </div>
         <div className="card p-4">
           <p className="text-xs text-steel-400 mb-1">Vencidas</p>

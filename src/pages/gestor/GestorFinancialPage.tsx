@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+﻿import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle, CheckCircle, Clock, DollarSign, Download, RotateCcw,
 } from 'lucide-react';
@@ -150,12 +150,12 @@ export default function GestorFinancialPage() {
   function payLabel(os: OsPayable) {
     if (os.status === 'paga') return { label: 'Paga', className: 'bg-signal-green-600/10 text-signal-green-600' };
     if (os.status === 'aguardando_validacao_pagamento') {
-      return { label: 'Validar comprovante', className: 'bg-amber-500/15 text-amber-800' };
+      return { label: 'Validar comprovante', className: 'bg-accent-orange/15 text-accent-orange' };
     }
     if (isOsOverdue(os, paymentDaysFor(os))) {
       return { label: 'Atrasada', className: 'bg-signal-red-600/10 text-signal-red-600' };
     }
-    return { label: 'A pagar', className: 'bg-amber-500/15 text-amber-800' };
+    return { label: 'A pagar', className: 'bg-accent-orange/15 text-accent-orange' };
   }
 
   const exportColumns: ExportColumn[] = [
@@ -212,7 +212,7 @@ export default function GestorFinancialPage() {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="card p-4">
           <p className="text-xs text-steel-400 mb-1 flex items-center gap-1"><Clock size={14} /> A pagar</p>
-          <p className="text-2xl font-bold text-amber-700">{formatCurrency(stats.aPagar)}</p>
+          <p className="text-2xl font-bold text-accent-orange">{formatCurrency(stats.aPagar)}</p>
           <p className="text-xs text-steel-500 mt-1">{stats.faturadasCount} OS faturada(s)</p>
         </div>
         <div className="card p-4">
@@ -284,7 +284,7 @@ export default function GestorFinancialPage() {
               <div className="flex justify-between items-center text-xs text-steel-500">
                 <span>Venc.: {formatDate(osDueDate(o, paymentDaysFor(o)))}</span>
                 {o.status === 'aguardando_validacao_pagamento' && (
-                  <button type="button" className="text-amber-700 font-medium" onClick={() => setValidatePaymentOs(o)}>
+                  <button type="button" className="text-accent-orange font-medium" onClick={() => setValidatePaymentOs(o)}>
                     Validar comprovante
                   </button>
                 )}

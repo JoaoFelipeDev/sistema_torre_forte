@@ -150,7 +150,7 @@ export function exportToPDF(
   * { margin: 0; padding: 0; box-sizing: border-box; }
   ${pageStyle}
   body { font-family: 'Segoe UI', Arial, sans-serif; color: #1f2937; padding: 24px; }
-  .header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 20px; border-bottom: 2px solid #2563eb; padding-bottom: 12px; }
+  .header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 20px; border-bottom: 2px solid #91AF00; padding-bottom: 12px; }
   .header h1 { font-size: 20px; color: #1e3a5f; }
   .header .meta { text-align: right; font-size: 11px; color: #6b7280; }
   .filters { background: #f8fafc; border-radius: 8px; padding: 10px 14px; margin-bottom: 16px; font-size: 12px; color: #374151; }

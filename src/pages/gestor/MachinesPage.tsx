@@ -226,8 +226,8 @@ export default function MachinesPage() {
           <FleetMobileCard
             key={m.id}
             icon={(
-              <div className="w-8 h-8 bg-amber-500/10 rounded-lg flex items-center justify-center">
-                <Truck size={15} className="text-amber-300" />
+              <div className="w-8 h-8 bg-accent-orange/10 rounded-lg flex items-center justify-center">
+                <Truck size={15} className="text-accent-orange" />
               </div>
             )}
             title={m.name}
@@ -268,8 +268,8 @@ export default function MachinesPage() {
                 <tr key={m.id} className="table-row-hover">
                   <td className="px-3 lg:px-4 py-3">
                     <div className="flex items-center gap-2 min-w-0">
-                      <div className="w-7 h-7 bg-amber-500/10 rounded-lg flex items-center justify-center flex-shrink-0">
-                        <Truck size={14} className="text-amber-300" />
+                      <div className="w-7 h-7 bg-accent-orange/10 rounded-lg flex items-center justify-center flex-shrink-0">
+                        <Truck size={14} className="text-accent-orange" />
                       </div>
                       <div className="min-w-0">
                         <p className="font-medium text-fog-100 truncate">{m.name}</p>

@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo, useRef } from 'react';
+﻿import { useEffect, useState, useMemo, useRef } from 'react';
 import {
   Calendar, CheckCircle, ClipboardList, Clock, DollarSign, Radio, TrendingUp, Truck, Wrench, X,
 } from 'lucide-react';
@@ -471,7 +471,7 @@ export default function GestorDashboard() {
           </div>
           <div className="rounded-lg bg-navy-800/50 p-4">
             <p className="text-xs text-steel-400 mb-2">Pedidos aguardando resposta</p>
-            <p className="text-3xl font-bold text-amber-400">{directOrdersSummary.awaiting}</p>
+            <p className="text-3xl font-bold text-accent-orange">{directOrdersSummary.awaiting}</p>
             <p className="text-xs text-steel-500 mt-1">Orçamentos enviados sem retorno</p>
           </div>
           <div className="rounded-lg bg-navy-800/50 p-4">

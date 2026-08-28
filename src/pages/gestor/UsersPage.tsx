@@ -446,7 +446,7 @@ export default function UsersPage() {
                         <button
                           onClick={() => toggleActive(p)}
                           title={p.active ? 'Desativar' : 'Ativar'}
-                          className="p-1.5 rounded hover:bg-navy-800 text-steel-400 hover:text-amber-400 transition-colors"
+                          className="p-1.5 rounded hover:bg-navy-800 text-steel-400 hover:text-accent-orange transition-colors"
                           data-testid="users-toggle-active"
                         >
                           {p.active ? <UserX size={15} /> : <UserCheck size={15} />}

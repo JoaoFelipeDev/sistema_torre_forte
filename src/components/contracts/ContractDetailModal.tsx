@@ -203,7 +203,7 @@ export default function ContractDetailModal({
 
       <div className="flex flex-wrap items-center gap-2 mb-4">
         <BlockOverdraftBadge blockOverdraft={display.block_overdraft} />
-        <span className="badge bg-cyan-500/15 text-cyan-300">
+        <span className="badge bg-brass-500/15 text-brass-500">
           {contractObjectiveLabel(display.contract_objective)}
         </span>
         {display.objective_description && (
@@ -212,7 +212,7 @@ export default function ContractDetailModal({
         {display.block_overdraft !== false ? (
           <span className="text-xs text-steel-500">Estouro de saldo bloqueado na aprovação</span>
         ) : (
-          <span className="text-xs text-amber-700">Estouro de saldo permitido (somente alerta)</span>
+          <span className="text-xs text-accent-orange">Estouro de saldo permitido (somente alerta)</span>
         )}
       </div>
 

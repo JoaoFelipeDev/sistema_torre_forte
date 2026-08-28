@@ -144,11 +144,11 @@ export default function CatalogPage() {
         </div>
         <div className="card p-4">
           <p className="text-xs text-steel-400 mb-1">Produtos</p>
-          <p className="text-2xl font-bold text-amber-400">{items.filter((i) => i.kind === 'produto').length}</p>
+          <p className="text-2xl font-bold text-accent-orange">{items.filter((i) => i.kind === 'produto').length}</p>
         </div>
         <div className="card p-4">
           <p className="text-xs text-steel-400 mb-1">Serviços</p>
-          <p className="text-2xl font-bold text-cyan-400">{items.filter((i) => i.kind === 'servico').length}</p>
+          <p className="text-2xl font-bold text-brass-500">{items.filter((i) => i.kind === 'servico').length}</p>
         </div>
         <div className="card p-4">
           <p className="text-xs text-steel-400 mb-1">Ativos</p>
@@ -202,7 +202,7 @@ export default function CatalogPage() {
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-2">
                           <div className="w-8 h-8 rounded-lg bg-brass-500/10 flex items-center justify-center">
-                            {item.kind === 'produto' ? <Package size={15} className="text-amber-400" /> : <Wrench size={15} className="text-cyan-400" />}
+                            {item.kind === 'produto' ? <Package size={15} className="text-accent-orange" /> : <Wrench size={15} className="text-brass-500" />}
                           </div>
                           <div>
                             <p className="font-medium text-fog-100">{item.name}</p>
@@ -211,7 +211,7 @@ export default function CatalogPage() {
                         </div>
                       </td>
                       <td className="px-4 py-3">
-                        <span className={`badge ${item.kind === 'produto' ? 'bg-amber-500/15 text-amber-800' : 'bg-cyan-500/15 text-cyan-700'}`}>
+                        <span className={`badge ${item.kind === 'produto' ? 'bg-accent-orange/15 text-accent-orange' : 'bg-brass-500/15 text-brass-500'}`}>
                           {KIND_LABELS[item.kind]}
                         </span>
                       </td>

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+﻿import { useEffect, useMemo, useState } from 'react';
 import { Download, Edit2, Loader2, MapPin, Plus, Printer, Scale, Search, Send, CheckCircle, Wallet } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { AssetType, ClientSummary, Contract, Credenciado, MaintenanceType, OsAttachmentCategory, OsStatus, PreventivePlan, ServiceOrder, Vehicle, Vessel } from '../../types';
@@ -798,12 +798,12 @@ export default function ServiceOrdersPage() {
         onClick={(e) => { e.stopPropagation(); setValidatePaymentOs(os); }}
         className={`inline-flex items-center gap-1.5 rounded-lg font-medium transition-colors ${
           compact
-            ? 'text-xs px-3 py-1.5 bg-amber-600 text-white hover:bg-amber-700'
-            : 'btn-primary gap-2 bg-amber-600 hover:bg-amber-700'
+            ? 'text-xs px-3 py-1.5 bg-accent-orange text-white hover:bg-accent-orange/90'
+            : 'btn-primary gap-2 bg-accent-orange hover:bg-accent-orange/90'
         }`}
       >
         <CheckCircle size={compact ? 14 : 15} />
-        Validar pagamento
+        {compact ? 'Validar' : 'Validar pagamento'}
       </button>
     );
   }
@@ -878,12 +878,12 @@ export default function ServiceOrdersPage() {
       {isCliente && pendingConfirmCount > 0 && (
         <div
           data-testid="client-pending-confirm-banner"
-          className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+          className="rounded-xl border border-accent-orange/40 bg-accent-orange/10 px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
         >
           <div className="flex items-start gap-3">
-            <CheckCircle size={20} className="text-amber-700 shrink-0 mt-0.5" />
+            <CheckCircle size={20} className="text-accent-orange shrink-0 mt-0.5" />
             <div>
-              <p className="font-semibold text-amber-800">
+              <p className="font-semibold text-accent-orange">
                 {pendingConfirmCount === 1
                   ? '1 serviço aguardando a sua aprovação'
                   : `${pendingConfirmCount} serviços aguardando a sua aprovação`}
@@ -896,7 +896,7 @@ export default function ServiceOrdersPage() {
           <button
             type="button"
             onClick={() => setStatusFilter('aguardando_confirmacao_cliente')}
-            className="btn-primary shrink-0 justify-center bg-amber-600 hover:bg-amber-700"
+            className="btn-primary shrink-0 justify-center bg-accent-orange hover:bg-accent-orange/90"
           >
             Ver pendentes ({pendingConfirmCount})
           </button>
@@ -911,8 +911,8 @@ export default function ServiceOrdersPage() {
           <div className="flex items-start gap-3">
             <Scale size={20} className="text-emerald-400 shrink-0 mt-0.5" />
             <div>
-              <p className="font-semibold text-emerald-300">Proposta(s) aguardando sua escolha</p>
-              <p className="text-sm text-steel-400 mt-0.5">
+              <p className="font-semibold text-brass-500">Proposta(s) aguardando sua escolha</p>
+              <p className="text-sm text-steel-500 mt-0.5">
                 Um credenciado respondeu à cotação. Abra <strong>Cotações</strong> no menu para comparar valores e aprovar.
               </p>
             </div>
@@ -931,12 +931,12 @@ export default function ServiceOrdersPage() {
           <div className="flex items-start gap-3">
             <Wallet size={20} className="text-emerald-400 shrink-0 mt-0.5" />
             <div>
-              <p className="font-semibold text-emerald-300">
+              <p className="font-semibold text-brass-500">
                 {pendingPaymentCount === 1
                   ? '1 nota fiscal aguardando pagamento'
                   : `${pendingPaymentCount} notas fiscais aguardando pagamento`}
               </p>
-              <p className="text-sm text-steel-400 mt-0.5">
+              <p className="text-sm text-steel-500 mt-0.5">
                 Anexe o comprovante e clique em <strong>Pagar</strong> para enviar à validação do gestor.
               </p>
             </div>
@@ -954,12 +954,12 @@ export default function ServiceOrdersPage() {
       {isGestor && pendingValidatePaymentCount > 0 && (
         <div
           data-testid="gestor-pending-validate-payment-banner"
-          className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+          className="rounded-xl border border-accent-orange/40 bg-accent-orange/10 px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
         >
           <div className="flex items-start gap-3">
-            <CheckCircle size={20} className="text-amber-700 shrink-0 mt-0.5" />
+            <CheckCircle size={20} className="text-accent-orange shrink-0 mt-0.5" />
             <div>
-              <p className="font-semibold text-amber-800">
+              <p className="font-semibold text-accent-orange">
                 {pendingValidatePaymentCount === 1
                   ? '1 comprovante aguardando validação'
                   : `${pendingValidatePaymentCount} comprovantes aguardando validação`}
@@ -972,7 +972,7 @@ export default function ServiceOrdersPage() {
           <button
             type="button"
             onClick={() => setStatusFilter('aguardando_validacao_pagamento')}
-            className="btn-primary shrink-0 justify-center bg-amber-600 hover:bg-amber-700"
+            className="btn-primary shrink-0 justify-center bg-accent-orange hover:bg-accent-orange/90"
           >
             Ver pendentes ({pendingValidatePaymentCount})
           </button>
@@ -1026,7 +1026,7 @@ export default function ServiceOrdersPage() {
               {
                 label: 'Tipo',
                 value: (
-                  <span className={`badge ${o.maintenance_type === 'preventiva' ? 'bg-cyan-500/15 text-cyan-800' : 'bg-amber-500/15 text-amber-800'}`}>
+                  <span className={`badge ${o.maintenance_type === 'preventiva' ? 'bg-brass-500/15 text-brass-500' : 'bg-accent-orange/15 text-accent-orange'}`}>
                     {o.maintenance_type === 'preventiva' ? 'Preventiva' : 'Corretiva'}
                   </span>
                 ),
@@ -1072,7 +1072,7 @@ export default function ServiceOrdersPage() {
                     <span className="block truncate" title={o.clients?.razao_social ?? '-'}>{o.clients?.razao_social ?? '-'}</span>
                   </td>
                   <td className="px-3 lg:px-4 py-3 whitespace-nowrap">
-                    <span className={`badge ${o.maintenance_type === 'preventiva' ? 'bg-cyan-500/15 text-cyan-800' : 'bg-amber-500/15 text-amber-800'}`}>
+                    <span className={`badge ${o.maintenance_type === 'preventiva' ? 'bg-brass-500/15 text-brass-500' : 'bg-accent-orange/15 text-accent-orange'}`}>
                       {o.maintenance_type === 'preventiva' ? 'Preventiva' : 'Corretiva'}
                     </span>
                   </td>
@@ -1335,9 +1335,18 @@ export default function ServiceOrdersPage() {
           <div className="space-y-4">
             <div className="flex items-center gap-2 flex-wrap">
               {renderOsStatusBadge(selectedOS)}
-              <span className={`badge ${selectedOS.maintenance_type === 'preventiva' ? 'bg-cyan-500/15 text-cyan-800' : 'bg-amber-500/15 text-amber-800'}`}>{selectedOS.maintenance_type === 'preventiva' ? 'Preventiva' : 'Corretiva'}</span>
+              <span className={`badge ${selectedOS.maintenance_type === 'preventiva' ? 'bg-brass-500/15 text-brass-500' : 'bg-accent-orange/15 text-accent-orange'}`}>{selectedOS.maintenance_type === 'preventiva' ? 'Preventiva' : 'Corretiva'}</span>
               <span className={`badge ${selectedOS.priority === 'urgente' ? 'bg-signal-red-600/10 text-red-400' : selectedOS.priority === 'alta' ? 'bg-orange-500/15 text-orange-400' : 'bg-navy-800 text-steel-400'}`}>Prioridade: {selectedOS.priority}</span>
             </div>
+
+            {isGestor && selectedOS.status === 'aguardando_validacao_pagamento' && (
+              <div className="rounded-xl border border-accent-orange/30 bg-accent-orange/10 p-4 space-y-3">
+                <p className="text-sm text-accent-orange">
+                  O cliente enviou o comprovante de pagamento. Revise o documento e aprove ou rejeite.
+                </p>
+                {renderGestorValidatePaymentAction(selectedOS)}
+              </div>
+            )}
 
             <h3 className="text-lg font-semibold text-fog-100">{selectedOS.title}</h3>
 
@@ -1360,7 +1369,7 @@ export default function ServiceOrdersPage() {
               </div>
               <div className="bg-navy-800/50 rounded-lg p-3">
                 <p className="text-steel-400 text-xs mb-1">Valor Aprovado</p>
-                <p className="font-bold text-emerald-400">{selectedOS.approved_value > 0 ? formatCurrency(selectedOS.approved_value) : '-'}</p>
+                <p className="font-bold text-brass-500">{selectedOS.approved_value > 0 ? formatCurrency(selectedOS.approved_value) : '-'}</p>
               </div>
               <div className="bg-navy-800/50 rounded-lg p-3">
                 <p className="text-steel-400 text-xs mb-1">Abertura</p>
@@ -1444,8 +1453,8 @@ export default function ServiceOrdersPage() {
             )}
 
             {isCliente && selectedOS.status === 'aguardando_confirmacao_cliente' && (
-              <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 space-y-3">
-                <p className="text-sm text-amber-800">
+              <div className="rounded-xl border border-accent-orange/30 bg-accent-orange/10 p-4 space-y-3">
+                <p className="text-sm text-accent-orange">
                   A oficina informou que concluiu o serviço. Revise os anexos abaixo e, se estiver tudo certo,
                   aprove para liberar nota ou documento compatível.
                 </p>
@@ -1470,21 +1479,12 @@ export default function ServiceOrdersPage() {
             )}
 
             {isCliente && selectedOS.status === 'aguardando_validacao_pagamento' && (
-              <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4">
-                <p className="text-sm text-amber-800">
+              <div className="rounded-xl border border-accent-orange/30 bg-accent-orange/10 p-4">
+                <p className="text-sm text-accent-orange">
                   Seu comprovante foi enviado em{' '}
                   <strong>{formatDate(selectedOS.client_payment_submitted_at)}</strong> e está
                   aguardando validação do gestor.
                 </p>
-              </div>
-            )}
-
-            {isGestor && selectedOS.status === 'aguardando_validacao_pagamento' && (
-              <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 space-y-3">
-                <p className="text-sm text-amber-800">
-                  O cliente enviou o comprovante de pagamento. Revise o documento e aprove ou rejeite.
-                </p>
-                {renderGestorValidatePaymentAction(selectedOS)}
               </div>
             )}
 
@@ -1577,9 +1577,9 @@ export default function ServiceOrdersPage() {
                 })()}
 
                 {selectedOS.status === 'aguardando_liberacao' && (
-                  <div className="border border-amber-300 bg-amber-50 rounded-xl p-4 space-y-3">
-                    <p className="text-xs font-semibold text-amber-900 uppercase">Fluxo 3 — Liberar execução</p>
-                    <p className="text-sm text-amber-900">
+                  <div className="border border-accent-orange/40 bg-accent-orange/10 rounded-xl p-4 space-y-3">
+                    <p className="text-xs font-semibold text-ink uppercase">Fluxo 3 — Liberar execução</p>
+                    <p className="text-sm text-ink">
                       O cliente escolheu a proposta de <strong>{selectedOS.credenciados?.razao_social ?? 'credenciado'}</strong>
                       {selectedOS.approved_value > 0 && <> ({formatCurrency(selectedOS.approved_value)})</>}.
                       {releaseDeadline

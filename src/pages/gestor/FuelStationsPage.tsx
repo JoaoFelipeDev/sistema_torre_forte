@@ -154,9 +154,9 @@ export default function FuelStationsPage() {
   }));
 
   const typeColor: Record<string, string> = {
-    posto: 'bg-amber-500/15 text-amber-800',
-    distribuidora: 'bg-cyan-500/15 text-cyan-800',
-    flutuante: 'bg-cyan-500/15 text-cyan-700',
+    posto: 'bg-accent-orange/15 text-accent-orange',
+    distribuidora: 'bg-brass-500/15 text-brass-500',
+    flutuante: 'bg-brass-500/15 text-brass-500',
     outro: 'bg-navy-800 text-steel-400',
   };
 
@@ -186,7 +186,7 @@ export default function FuelStationsPage() {
         </div>
         <div className="card p-4">
           <p className="text-xs text-steel-400 mb-1">Postos</p>
-          <p className="text-2xl font-bold text-amber-400">{stations.filter((s) => s.supplier_type === 'posto').length}</p>
+          <p className="text-2xl font-bold text-accent-orange">{stations.filter((s) => s.supplier_type === 'posto').length}</p>
         </div>
         <div className="card p-4">
           <p className="text-xs text-steel-400 mb-1">Tipos de Combustível</p>
@@ -237,8 +237,8 @@ export default function FuelStationsPage() {
                     <tr key={s.id} className="table-row-hover">
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-2">
-                          <div className="w-8 h-8 rounded-lg bg-amber-500/10 flex items-center justify-center flex-shrink-0">
-                            <MapPin size={15} className="text-amber-400" />
+                          <div className="w-8 h-8 rounded-lg bg-accent-orange/10 flex items-center justify-center flex-shrink-0">
+                            <MapPin size={15} className="text-accent-orange" />
                           </div>
                           <div>
                             <p className="font-medium text-fog-100">{s.name}</p>
@@ -254,7 +254,7 @@ export default function FuelStationsPage() {
                       <td className="px-4 py-3">
                         <div className="flex flex-wrap gap-1">
                           {(s.fuel_types ?? []).map((ft) => (
-                            <span key={ft} className="px-1.5 py-0.5 bg-cyan-500/15 text-cyan-800 text-xs rounded font-medium">{ft}</span>
+                            <span key={ft} className="px-1.5 py-0.5 bg-brass-500/15 text-brass-500 text-xs rounded font-medium">{ft}</span>
                           ))}
                           {(!s.fuel_types || s.fuel_types.length === 0) && <span className="text-steel-500">-</span>}
                         </div>
@@ -317,7 +317,7 @@ export default function FuelStationsPage() {
                       key={ft}
                       type="button"
                       onClick={() => toggleFuelType(ft)}
-                      className={`px-3 py-1.5 rounded-lg text-sm font-medium border-2 transition-all ${active ? 'border-brass-500 bg-cyan-500/15 text-cyan-800' : 'border-steel-600/25 text-steel-400 hover:border-steel-600/40'}`}
+                      className={`px-3 py-1.5 rounded-lg text-sm font-medium border-2 transition-all ${active ? 'border-brass-500 bg-brass-500/15 text-brass-500' : 'border-steel-600/25 text-steel-400 hover:border-steel-600/40'}`}
                     >
                       {ft}
                     </button>

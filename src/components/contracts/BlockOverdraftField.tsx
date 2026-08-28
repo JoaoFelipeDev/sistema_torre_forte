@@ -38,7 +38,7 @@ export default function BlockOverdraftField({
 export function BlockOverdraftBadge({ blockOverdraft }: { blockOverdraft?: boolean }) {
   if (blockOverdraft !== false) return null;
   return (
-    <span className="badge bg-amber-500/15 text-amber-700" title="Aprovações podem exceder o saldo contratual">
+    <span className="badge bg-accent-orange/15 text-accent-orange" title="Aprovações podem exceder o saldo contratual">
       Estouro permitido
     </span>
   );

@@ -130,7 +130,7 @@ export default function FinancialWaterfall({
               />
             )}
             <div
-              className="h-full flex-1 bg-cyan-500/25 transition-all duration-700"
+              className="h-full flex-1 bg-brass-500/25 transition-all duration-700"
               style={{ width: `${executionBalancePct}%` }}
               title={`Saldo p/ execução: ${formatCurrency(data.executionBalance)}`}
             />
@@ -185,7 +185,7 @@ export default function FinancialWaterfall({
         </p>
       )}
       {data.executionBalance < 0 && (
-        <p className="text-xs text-amber-700 font-medium bg-amber-500/10 border border-amber-500/20 rounded-lg px-3 py-2 break-words">
+        <p className="text-xs text-accent-orange font-medium bg-accent-orange/10 border border-accent-orange/20 rounded-lg px-3 py-2 break-words">
           Executado ultrapassa o empenhado em {formatCurrency(Math.abs(data.executionBalance))} — novo empenho necessário
         </p>
       )}

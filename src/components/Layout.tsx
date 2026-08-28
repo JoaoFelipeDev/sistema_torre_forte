@@ -18,9 +18,10 @@ interface LayoutProps {
 export default function Layout({ activeModule, onNavigate, children }: LayoutProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [urgentModalOpen, setUrgentModalOpen] = useState(false);
-  const { urgentItems, criticalItems, loading: urgentLoading, refresh: refreshUrgent } = useUrgentNotifications();
+  const { urgentItems, loading: urgentLoading, refresh: refreshUrgent } = useUrgentNotifications();
   const prevModuleRef = useRef(activeModule);
-  const isFirstMount = useRef(true);
+  const prevUrgentCountRef = useRef(0);
+  const didAutoOpenRef = useRef(false);
 
   function navigate(module: string) {
     onNavigate(module);
@@ -29,19 +30,36 @@ export default function Layout({ activeModule, onNavigate, children }: LayoutPro
 
   async function handleAcknowledge(notification: AppNotification) {
     await acknowledgeNotification(notification.id);
-    setUrgentModalOpen(false);
     await refreshUrgent();
   }
 
+  // Abre o modal em: 1º carregamento com pendências, nova pendência, ou troca de módulo.
+  // Antes só abria para criticalItems — avisos (warning) mostravam o banner mas o modal
+  // nunca aparecia, o que parecia “caixa de aviso que não abre” para o gestor.
   useEffect(() => {
-    if (urgentLoading || criticalItems.length === 0) return;
+    if (urgentLoading) return;
 
-    if (isFirstMount.current) {
-      isFirstMount.current = false;
-      setUrgentModalOpen(true);
-      prevModuleRef.current = activeModule;
+    const count = urgentItems.length;
+    if (count === 0) {
+      prevUrgentCountRef.current = 0;
+      setUrgentModalOpen(false);
       return;
     }
+
+    if (!didAutoOpenRef.current) {
+      didAutoOpenRef.current = true;
+      prevModuleRef.current = activeModule;
+      prevUrgentCountRef.current = count;
+      setUrgentModalOpen(true);
+      return;
+    }
+
+    if (count > prevUrgentCountRef.current) {
+      prevUrgentCountRef.current = count;
+      setUrgentModalOpen(true);
+      return;
+    }
+    prevUrgentCountRef.current = count;
 
     if (prevModuleRef.current !== activeModule) {
       prevModuleRef.current = activeModule;
@@ -51,7 +69,7 @@ export default function Layout({ activeModule, onNavigate, children }: LayoutPro
       }
       setUrgentModalOpen(true);
     }
-  }, [activeModule, criticalItems.length, urgentLoading]);
+  }, [activeModule, urgentItems.length, urgentLoading]);
 
   return (
     <div className="flex h-screen overflow-hidden bg-canvas">

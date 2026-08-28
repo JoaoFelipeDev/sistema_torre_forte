@@ -103,14 +103,14 @@ export default function ExportModal({
               className={`flex flex-col items-center gap-2 p-4 rounded-xl border-2 transition-all ${format === 'pdf' ? 'border-brass-500 bg-chart-5/10' : 'border-steel-600/25 hover:border-steel-600/40'}`}
             >
               <FileText size={24} className={format === 'pdf' ? 'text-brass-500' : 'text-steel-500'} />
-              <span className={`text-sm font-medium ${format === 'pdf' ? 'text-cyan-300' : 'text-steel-400'}`}>PDF (Imprimir)</span>
+              <span className={`text-sm font-medium ${format === 'pdf' ? 'text-brass-500' : 'text-steel-400'}`}>PDF (Imprimir)</span>
             </button>
             <button
               onClick={() => setFormat('csv')}
               className={`flex flex-col items-center gap-2 p-4 rounded-xl border-2 transition-all ${format === 'csv' ? 'border-brass-500 bg-chart-5/10' : 'border-steel-600/25 hover:border-steel-600/40'}`}
             >
               <Download size={24} className={format === 'csv' ? 'text-brass-500' : 'text-steel-500'} />
-              <span className={`text-sm font-medium ${format === 'csv' ? 'text-cyan-300' : 'text-steel-400'}`}>CSV (Excel)</span>
+              <span className={`text-sm font-medium ${format === 'csv' ? 'text-brass-500' : 'text-steel-400'}`}>CSV (Excel)</span>
             </button>
           </div>
         </div>
@@ -132,7 +132,7 @@ export default function ExportModal({
             {summary.map((s, i) => (
               <div key={i} className="text-center p-3 bg-chart-5/10 rounded-lg min-w-0">
                 <p className="text-xs text-steel-400 leading-tight">{s.label}</p>
-                <p className="text-sm font-bold text-cyan-300 mt-1 break-words">{s.value}</p>
+                <p className="text-sm font-bold text-brass-500 mt-1 break-words">{s.value}</p>
               </div>
             ))}
           </div>

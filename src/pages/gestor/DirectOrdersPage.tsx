@@ -24,11 +24,11 @@ const STATUS_LABELS: Record<DirectOrderStatus, string> = {
 
 const STATUS_COLORS: Record<DirectOrderStatus, string> = {
   rascunho: 'bg-steel-500/15 text-steel-300',
-  orcamento_enviado: 'bg-amber-500/15 text-amber-800',
+  orcamento_enviado: 'bg-accent-orange/15 text-accent-orange',
   aprovado: 'bg-emerald-500/10 text-emerald-400',
   recusado: 'bg-red-500/10 text-red-400',
   em_execucao: 'bg-purple-500/10 text-purple-300',
-  concluido: 'bg-cyan-500/15 text-cyan-700',
+  concluido: 'bg-brass-500/15 text-brass-500',
   pago: 'bg-brass-500/10 text-brass-400',
 };
 
@@ -320,7 +320,7 @@ export default function DirectOrdersPage() {
         </div>
         <div className="card p-4">
           <p className="text-xs text-steel-400 mb-1">Aguardando resposta</p>
-          <p className="text-2xl font-bold text-amber-400">{awaitingResponse}</p>
+          <p className="text-2xl font-bold text-accent-orange">{awaitingResponse}</p>
         </div>
         <div className="card p-4">
           <p className="text-xs text-steel-400 mb-1">A receber</p>

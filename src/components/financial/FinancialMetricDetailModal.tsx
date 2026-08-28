@@ -132,7 +132,7 @@ export default function FinancialMetricDetailModal({
         )}
 
         {(metricId === 'executado' || metricId === 'faturado') && data.executed > data.invoiced && data.invoiced > 0 && (
-          <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 px-4 py-3 text-xs text-amber-900 leading-relaxed">
+          <div className="rounded-xl border border-accent-orange/30 bg-accent-orange/5 px-4 py-3 text-xs text-ink leading-relaxed">
             <strong>Diferença executado × faturado:</strong>{' '}
             {formatCurrency(data.executed - data.invoiced)} em serviços concluídos ainda aguardam nota fiscal.
           </div>

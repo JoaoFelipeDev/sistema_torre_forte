@@ -40,6 +40,9 @@ export async function navigateSidebar(page: Page, label: string, opts?: { keepUr
     // Overlay de modal urgente/detalhe pode interceptar — força o clique no menu
     if (!opts?.keepUrgentModal) await dismissUrgentModalIfPresent(page);
     await page.keyboard.press('Escape').catch(() => {});
+    await page.evaluate(() => {
+      document.querySelectorAll('[data-testid="urgent-alert-modal"]').forEach((el) => el.remove());
+    });
     await btn.click({ force: true, timeout: 8_000 });
   }
   if (!opts?.keepUrgentModal) await dismissUrgentModalIfPresent(page);

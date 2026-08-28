@@ -158,7 +158,7 @@ export default function CredenciadoContractPage() {
                 Aceito em {formatDatetime(cred.agreement_accepted_at)}
               </p>
             ) : (
-              <p className="text-sm text-amber-700 mt-1">Pendente — leia o contrato e o termo abaixo e confirme.</p>
+              <p className="text-sm text-accent-orange mt-1">Pendente — leia o contrato e o termo abaixo e confirme.</p>
             )}
           </div>
           {!cred.agreement_accepted_at && (

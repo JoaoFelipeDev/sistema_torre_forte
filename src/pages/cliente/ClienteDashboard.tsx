@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+﻿import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Anchor, Calendar, Car, CheckCircle, Clock, DollarSign, FileText, Plane, Plus, Radio, Truck, TrendingUp, Wrench,
 } from 'lucide-react';
@@ -228,7 +228,7 @@ export default function ClienteDashboard() {
       {preventiveAlerts.length > 0 && (
         <div className="dashboard-panel overflow-hidden !p-0" data-testid="cliente-preventive-alerts">
           <div className="px-5 py-4 border-b border-steel-600/10 flex items-center gap-2">
-            <Wrench size={16} className="text-amber-400" />
+            <Wrench size={16} className="text-accent-orange" />
             <h3 className="text-xs font-display font-semibold text-fog-100 uppercase tracking-wider">Manutenção Preventiva</h3>
             <button
               type="button"

@@ -77,7 +77,7 @@ export function getPreventiveUrgency(
 
 export function urgencyBadgeClass(urgency: PreventiveUrgency): string {
   if (urgency === 'overdue') return 'bg-signal-red-600/10 text-signal-red-600';
-  if (urgency === 'due_soon') return 'bg-amber-500/15 text-amber-400';
+  if (urgency === 'due_soon') return 'bg-accent-orange/15 text-accent-orange';
   return 'bg-signal-green-600/10 text-signal-green-600';
 }
 

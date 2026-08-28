@@ -55,7 +55,7 @@ export default function AuditPage() {
 
   const ACTION_COLORS: Record<string, string> = {
     INSERT: 'bg-emerald-500/15 text-emerald-400',
-    UPDATE: 'bg-chart-5/10 text-cyan-300',
+    UPDATE: 'bg-chart-5/10 text-brass-500',
     DELETE: 'bg-signal-red-600/10 text-red-400',
     APPROVE: 'bg-emerald-500/15 text-emerald-400',
     REJECT: 'bg-signal-red-600/10 text-red-400',

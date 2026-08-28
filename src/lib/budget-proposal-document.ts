@@ -119,7 +119,7 @@ export function printBudgetProposal(
   tbody tr:nth-child(even) { background: #f9fafb; }
   tr.section td { background: #e8eef5; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; font-size: 9px; }
   tr.section .section-total { float: right; text-transform: none; }
-  .tax-note { margin-top: 12px; padding: 6px 8px; background: #fef3c7; border: 1px solid #f59e0b; font-size: 9px; }
+  .tax-note { margin-top: 12px; padding: 6px 8px; background: #f3f4f6; border: 1px solid #d4d4d4; font-size: 9px; }
   .totals { margin-top: 12px; width: 300px; margin-left: auto; font-size: 10px; }
   .totals div { display: flex; justify-content: space-between; padding: 3px 0; }
   .totals .net { font-weight: 700; font-size: 12px; border-top: 1px solid #333; margin-top: 4px; padding-top: 6px; }

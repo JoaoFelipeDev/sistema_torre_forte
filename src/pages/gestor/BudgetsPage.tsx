@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+﻿import { useEffect, useState } from 'react';
 import { Download, Loader2, Plus, Search, XCircle } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { ApproveBudgetResult, Budget, BudgetItem, Contract, Credenciado, ServiceOrder } from '../../types';
@@ -319,7 +319,12 @@ export default function BudgetsPage() {
   }
 
   const filtered = budgets.filter((b) => {
-    const matchSearch = (b.service_orders?.os_number ?? '').toLowerCase().includes(search.toLowerCase()) || (b.credenciados?.razao_social ?? '').toLowerCase().includes(search.toLowerCase());
+    const q = search.toLowerCase();
+    const matchSearch =
+      (b.service_orders?.os_number ?? '').toLowerCase().includes(q)
+      || (b.credenciados?.razao_social ?? '').toLowerCase().includes(q)
+      || (b.service_orders?.clients?.razao_social ?? '').toLowerCase().includes(q)
+      || (b.service_orders?.title ?? '').toLowerCase().includes(q);
     const matchStatus = statusFilter ? b.status === statusFilter : true;
     return matchSearch && matchStatus;
   });
@@ -333,7 +338,7 @@ export default function BudgetsPage() {
     { key: 'data', label: 'Data' },
     { key: 'pecas', label: 'Peças', currency: true },
     { key: 'servicos', label: 'Serviços', currency: true },
-    { key: 'mao_obra', label: 'M.O.', currency: true },
+    { key: 'mao_obra', label: 'Material', currency: true },
     { key: 'total', label: 'Total', currency: true },
   ];
 
@@ -357,8 +362,12 @@ export default function BudgetsPage() {
     <div className="p-6 space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h1 className="page-title">Orçamentos</h1>
-          <p className="page-subtitle">Propostas enviadas pelos credenciados — o cliente escolhe a melhor opção</p>
+          <h1 className="page-title">{isCredenciado ? 'Meus Orçamentos' : 'Orçamentos'}</h1>
+          <p className="page-subtitle">
+            {isCredenciado
+              ? 'Propostas que você enviou — o cliente escolhe a melhor opção'
+              : 'Propostas enviadas pelos credenciados — o cliente escolhe a melhor opção'}
+          </p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
           <button onClick={() => setExportOpen(true)} className="btn-secondary"><Download size={16} /> Exportar</button>
@@ -371,7 +380,7 @@ export default function BudgetsPage() {
       <div className="card p-4 flex flex-col sm:flex-row gap-3">
         <div className="relative flex-1">
           <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-steel-500" />
-          <input value={search} onChange={(e) => setSearch(e.target.value)} className="form-input pl-9" placeholder="Buscar por OS ou credenciado..." />
+          <input value={search} onChange={(e) => setSearch(e.target.value)} className="form-input pl-9" placeholder={isCredenciado ? 'Buscar por OS ou cliente...' : 'Buscar por OS ou credenciado...'} />
         </div>
         <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="form-select w-full sm:w-52">
           <option value="">Todos os status</option>
@@ -386,8 +395,8 @@ export default function BudgetsPage() {
         mobile={filtered.map((b) => (
           <FleetMobileCard
             key={b.id}
-            icon={<span className="font-mono text-xs text-cyan-300 font-semibold">{b.service_orders?.os_number ?? '—'}</span>}
-            title={b.credenciados?.razao_social ?? '—'}
+            icon={<span className="font-mono text-xs text-brass-500 font-semibold">{b.service_orders?.os_number ?? '—'}</span>}
+            title={isCredenciado ? (b.service_orders?.clients?.razao_social ?? '—') : (b.credenciados?.razao_social ?? '—')}
             subtitle={formatDate(b.submitted_at)}
             badge={<span className={`badge ${BUDGET_STATUS_COLORS[b.status]}`}>{BUDGET_STATUS_LABELS[b.status]}</span>}
             fields={[
@@ -406,12 +415,12 @@ export default function BudgetsPage() {
             <thead>
               <tr className="bg-navy-800/50 border-b border-steel-600/20">
                 <th className="text-left px-5 py-3 text-xs font-semibold text-steel-400 uppercase">OS</th>
-                <th className="text-left px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Credenciado</th>
+                <th className="text-left px-5 py-3 text-xs font-semibold text-steel-400 uppercase">{isCredenciado ? 'Cliente' : 'Credenciado'}</th>
                 <th className="text-left px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Status</th>
                 <th className="text-left px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Data</th>
                 <th className="text-right px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Peças</th>
                 <th className="text-right px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Serviços</th>
-                <th className="text-right px-5 py-3 text-xs font-semibold text-steel-400 uppercase">M.O.</th>
+                <th className="text-right px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Material</th>
                 <th className="text-right px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Cliente paga</th>
                 <th className="text-right px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Cred. recebe</th>
                 <th className="px-5 py-3" />
@@ -420,8 +429,8 @@ export default function BudgetsPage() {
             <tbody>
               {filtered.map((b) => (
                 <tr key={b.id} className="table-row-hover">
-                  <td className="px-5 py-3 font-mono text-xs text-cyan-300 font-semibold">{b.service_orders?.os_number ?? '-'}</td>
-                  <td className="px-5 py-3 text-fog-200">{b.credenciados?.razao_social ?? '-'}</td>
+                  <td className="px-5 py-3 font-mono text-xs text-brass-500 font-semibold">{b.service_orders?.os_number ?? '-'}</td>
+                  <td className="px-5 py-3 text-fog-200">{isCredenciado ? (b.service_orders?.clients?.razao_social ?? '-') : (b.credenciados?.razao_social ?? '-')}</td>
                   <td className="px-5 py-3">
                     <span className={`badge ${BUDGET_STATUS_COLORS[b.status]}`}>{BUDGET_STATUS_LABELS[b.status]}</span>
                   </td>
@@ -430,7 +439,7 @@ export default function BudgetsPage() {
                   <td className="px-5 py-3 text-right text-fog-200">{formatCurrency(b.total_services)}</td>
                   <td className="px-5 py-3 text-right text-fog-200">{formatCurrency(b.total_labor)}</td>
                   <td className="px-5 py-3 text-right font-bold text-fog-100">{formatCurrency(budgetNetTotal(b))}</td>
-                  <td className="px-5 py-3 text-right font-semibold text-cyan-300">
+                  <td className="px-5 py-3 text-right font-semibold text-brass-500">
                     {formatCurrency(osLineFinance(budgetNetTotal(b), Number(b.credenciados?.torre_fee_percent ?? 0)).net)}
                   </td>
                   <td className="px-5 py-3">
@@ -447,7 +456,7 @@ export default function BudgetsPage() {
       <Modal open={modalOpen} onClose={() => setModalOpen(false)} title="Novo Orçamento" size="xl">
         <div className="space-y-5">
           {isCredenciado && !profile?.credenciado_id && (
-            <div className="bg-amber-500/15 border border-amber-500/25 rounded-lg px-3 py-2 text-sm text-amber-800">
+            <div className="bg-accent-orange/15 border border-accent-orange/25 rounded-lg px-3 py-2 text-sm text-accent-orange">
               Seu usuário não está vinculado a um credenciado. Peça ao gestor para vincular seu perfil em Credenciados.
             </div>
           )}
@@ -467,7 +476,7 @@ export default function BudgetsPage() {
                 ))}
               </select>
               {serviceOrders.length === 0 && (
-                <p className="text-xs text-amber-700 mt-1.5 leading-relaxed">
+                <p className="text-xs text-accent-orange mt-1.5 leading-relaxed">
                   {isCredenciado
                     ? 'Nenhuma OS sua está em "Aguardando Orçamento". Acesse Solicitações ou peça ao gestor para atualizar o status da OS.'
                     : 'Nenhuma OS disponível. Crie uma OS e coloque-a em "Aguardando Orçamento" antes de registrar o orçamento.'}
@@ -543,7 +552,7 @@ export default function BudgetsPage() {
             </div>
           </div>
 
-          <div className="bg-chart-5/10 rounded-xl p-4 grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
+          <div className="bg-brass-500/10 rounded-xl p-4 grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
             {[
               { label: 'Peças', value: totalParts },
               { label: 'Serviços', value: totalServices },
@@ -552,7 +561,7 @@ export default function BudgetsPage() {
             ].map((s) => (
               <div key={s.label}>
                 <p className="text-xs text-brass-500 mb-0.5">{s.label}</p>
-                <p className={`font-bold ${s.label === 'Total' ? 'text-cyan-200 text-base' : 'text-cyan-300'}`}>{formatCurrency(s.value)}</p>
+                <p className={`font-bold ${s.label === 'Total' ? 'text-brass-400 text-base' : 'text-brass-500'}`}>{formatCurrency(s.value)}</p>
               </div>
             ))}
           </div>
@@ -578,7 +587,7 @@ export default function BudgetsPage() {
           <div className="space-y-4">
             <div className="flex items-center gap-2">
               <span className={`badge ${BUDGET_STATUS_COLORS[selectedBudget.status]}`}>{BUDGET_STATUS_LABELS[selectedBudget.status]}</span>
-              <span className="text-sm text-steel-400">OS: <span className="font-mono font-semibold text-cyan-300">{selectedBudget.service_orders?.os_number}</span></span>
+              <span className="text-sm text-steel-400">OS: <span className="font-mono font-semibold text-brass-500">{selectedBudget.service_orders?.os_number}</span></span>
             </div>
 
             <div className="grid grid-cols-2 gap-3 text-sm">
@@ -620,7 +629,7 @@ export default function BudgetsPage() {
               </div>
             )}
 
-            <div className="bg-chart-5/10 rounded-xl p-4 grid grid-cols-2 sm:grid-cols-5 gap-3 text-center">
+            <div className="bg-brass-500/10 rounded-xl p-4 grid grid-cols-2 sm:grid-cols-5 gap-3 text-center">
               {[
                 { label: 'Peças', value: selectedBudget.total_parts },
                 { label: 'Serviços', value: selectedBudget.total_services },
@@ -630,7 +639,7 @@ export default function BudgetsPage() {
               ].map((s) => (
                 <div key={s.label}>
                   <p className="text-xs text-brass-500 mb-0.5">{s.label}</p>
-                  <p className={`font-bold ${s.label === 'Cliente paga' ? 'text-cyan-200 text-base' : 'text-cyan-300'}`}>{formatCurrency(s.value)}</p>
+                  <p className={`font-bold ${s.label === 'Cliente paga' ? 'text-brass-400 text-base' : 'text-brass-500'}`}>{formatCurrency(s.value)}</p>
                 </div>
               ))}
             </div>
@@ -649,7 +658,7 @@ export default function BudgetsPage() {
             )}
 
             {isGestor && selectedBudget.status === 'pendente' && (
-              <p className="text-sm text-amber-800 bg-amber-500/15 rounded-lg px-3 py-2">
+              <p className="text-sm text-accent-orange bg-accent-orange/15 rounded-lg px-3 py-2">
                 Proposta pendente — aguardando o cliente escolher. Após a escolha, você libera a execução com prazo.
               </p>
             )}

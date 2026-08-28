@@ -153,13 +153,13 @@ export default function CredenciadoDashboard() {
       </div>
 
       {aguardandoOrcamento.length > 0 && (
-        <div className="bg-amber-50 border border-amber-200 rounded-xl px-5 py-4 flex items-start gap-3">
-          <AlertCircle size={18} className="text-amber-600 flex-shrink-0 mt-0.5" />
+        <div className="bg-accent-orange/10 border border-accent-orange/30 rounded-xl px-5 py-4 flex items-start gap-3">
+          <AlertCircle size={18} className="text-accent-orange flex-shrink-0 mt-0.5" />
           <div>
-            <p className="text-sm font-semibold text-amber-950">
+            <p className="text-sm font-semibold text-ink">
               {aguardandoOrcamento.length} OS aguardando seu orçamento
             </p>
-            <p className="text-xs text-amber-900/90 mt-0.5">
+            <p className="text-xs text-ink/90 mt-0.5">
               Acesse &quot;Solicitações&quot; para enviar os orçamentos pendentes.
             </p>
           </div>
@@ -196,9 +196,9 @@ export default function CredenciadoDashboard() {
       </div>
 
       {pendentes.length > 0 && (
-        <div className="bg-amber-50 border border-amber-200 rounded-xl px-5 py-4 flex items-center gap-3">
-          <Clock size={18} className="text-amber-600 flex-shrink-0" />
-          <p className="text-sm text-amber-950">
+        <div className="bg-accent-orange/10 border border-accent-orange/30 rounded-xl px-5 py-4 flex items-center gap-3">
+          <Clock size={18} className="text-accent-orange flex-shrink-0" />
+          <p className="text-sm text-ink">
             <span className="font-bold">{pendentes.length} orçamento{pendentes.length > 1 ? 's' : ''}</span>
             {' '}aguardando aprovação.
           </p>

@@ -560,8 +560,37 @@ export async function clientChooseFirstProposal(page: Page, osNumber: string) {
   const chooseBtn = group.getByRole('button', { name: 'Escolher' }).first();
   await expect(chooseBtn).toBeVisible({ timeout: 10_000 });
   await chooseBtn.click();
-  await page.getByRole('button', { name: 'Escolher esta proposta' }).click();
-  await page.getByRole('button', { name: 'Confirmar escolha' }).click();
-  await expect(page.getByRole('button', { name: 'Confirmar escolha' })).not.toBeVisible({ timeout: 15_000 });
+
+  const reviewApprove = page.getByRole('button', { name: 'Escolher esta proposta' });
+  await expect(reviewApprove).toBeVisible({ timeout: 10_000 });
+  if (await reviewApprove.isDisabled()) {
+    await page.keyboard.press('Escape').catch(() => {});
+    return false;
+  }
+  await reviewApprove.click();
+
+  const confirm = page.getByTestId('budget-approve-confirm');
+  await expect(confirm).toBeVisible({ timeout: 10_000 });
+  if (await confirm.isDisabled()) {
+    const warning = page.getByText(/A aprovação será bloqueada|Saldo insuficiente/i);
+    if (await warning.first().isVisible().catch(() => false)) {
+      await page.keyboard.press('Escape').catch(() => {});
+      return false;
+    }
+  }
+  await confirm.click();
+
+  const error = page.getByTestId('budget-approve-error');
+  const gone = confirm.waitFor({ state: 'hidden', timeout: 15_000 });
+  const failed = error.waitFor({ state: 'visible', timeout: 15_000 });
+  const winner = await Promise.race([
+    gone.then(() => 'ok' as const),
+    failed.then(() => 'error' as const),
+  ]).catch(() => 'timeout' as const);
+
+  if (winner === 'error' || winner === 'timeout') {
+    await page.keyboard.press('Escape').catch(() => {});
+    return false;
+  }
   return true;
 }

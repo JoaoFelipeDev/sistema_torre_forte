@@ -389,7 +389,7 @@ export default function PreventivePlansPage() {
           </div>
         </div>
         <div className="panel p-4 flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-amber-500/15 text-amber-400 flex items-center justify-center">
+          <div className="w-9 h-9 rounded-xl bg-accent-orange/15 text-accent-orange flex items-center justify-center">
             <Calendar size={18} />
           </div>
           <div>

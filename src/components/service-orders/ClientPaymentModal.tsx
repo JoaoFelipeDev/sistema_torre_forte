@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+﻿import { useCallback, useEffect, useState } from 'react';
 import { AlertCircle, CheckCircle, FileText, Loader2 } from 'lucide-react';
 import Modal from '../Modal';
 import OsAttachmentsPanel from './OsAttachmentsPanel';
@@ -106,7 +106,7 @@ export default function ClientPaymentModal({ open, onClose, os, onSuccess }: Cli
     <Modal open={open} onClose={handleClose} title={`Pagar — ${os?.os_number ?? ''}`} size="xl">
       {os && (
         <div className="space-y-5">
-          <div className="bg-chart-5/10 rounded-xl p-4 text-sm text-cyan-800">
+          <div className="bg-brass-500/10 rounded-xl p-4 text-sm text-brass-500">
             <p className="font-semibold">{os.title}</p>
             <p className="text-xs text-brass-500 mt-1">
               Anexe o comprovante de pagamento e confirme. O gestor validará o documento antes de
@@ -133,7 +133,7 @@ export default function ClientPaymentModal({ open, onClose, os, onSuccess }: Cli
           )}
 
           <div className={`rounded-lg px-3 py-2 text-sm flex items-center gap-2 ${
-            hasProof ? 'bg-signal-green-600/10 text-signal-green-600' : 'bg-amber-500/15 text-amber-800'
+            hasProof ? 'bg-signal-green-600/10 text-signal-green-600' : 'bg-accent-orange/15 text-accent-orange'
           }`}>
             {checkingProof ? (
               <Loader2 size={15} className="animate-spin" />

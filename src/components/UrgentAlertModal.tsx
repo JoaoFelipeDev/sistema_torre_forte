@@ -49,19 +49,18 @@ export default function UrgentAlertModal({
 
   function handleAcknowledge(n: AppNotification) {
     onAcknowledge?.(n);
-    onClose();
   }
 
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center p-4" data-testid="urgent-alert-modal">
       <div className="absolute inset-0 bg-black/75 backdrop-blur-sm" onClick={onClose} />
       <div className={`relative w-full max-w-lg rounded-2xl shadow-panel border-2 overflow-hidden ${
-        headerUrgent ? 'border-signal-red-600/80 bg-paper' : 'border-amber-500 bg-paper'
+        headerUrgent ? 'border-signal-red-600/80 bg-paper' : 'border-accent-orange/70 bg-paper'
       }`}>
         <div className={`flex items-center gap-3 px-5 py-4 ${
           headerUrgent
             ? 'bg-signal-red-600 text-white'
-            : 'bg-amber-500 text-amber-950'
+            : 'bg-accent-orange text-white'
         }`}>
           <AlertTriangle size={22} className="shrink-0 animate-pulse text-inherit" />
           <div className="flex-1 min-w-0 text-inherit">
@@ -77,9 +76,8 @@ export default function UrgentAlertModal({
           <button
             type="button"
             onClick={onClose}
-            className={`p-1 rounded-lg transition-colors ${
-              headerUrgent ? 'text-white hover:bg-white/15' : 'text-amber-950 hover:bg-black/10'
-            }`}
+            className="p-1 rounded-lg transition-colors text-white hover:bg-white/15"
+            aria-label="Fechar"
           >
             <X size={18} />
           </button>

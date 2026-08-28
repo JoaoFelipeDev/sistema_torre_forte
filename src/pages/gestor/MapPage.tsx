@@ -44,8 +44,8 @@ async function geocode(address: string): Promise<{ lat: number; lng: number } | 
 function createIcon(kind: 'credenciado' | 'posto', status: string) {
   const isInactive = status !== 'ativo';
   const colors = {
-    credenciado: isInactive ? '#94a3b8' : '#2563eb',
-    posto:       isInactive ? '#94a3b8' : '#d97706',
+    credenciado: isInactive ? '#94a3b8' : '#91AF00',
+    posto:       isInactive ? '#94a3b8' : '#F07122',
   };
   const color = colors[kind];
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="40" viewBox="0 0 32 40">
@@ -193,7 +193,7 @@ export default function MapPage() {
       const marker = L.marker([e.latitude, e.longitude], { icon });
 
       const kindLabel = e.kind === 'credenciado' ? 'Credenciado' : 'Posto de Combustível';
-      const kindColor = e.kind === 'credenciado' ? '#2563eb' : '#d97706';
+      const kindColor = e.kind === 'credenciado' ? '#91AF00' : '#F07122';
       marker.bindPopup(`
         <div style="min-width:200px;font-family:Roboto,system-ui,sans-serif;background:#0f2035;color:#edf1f4;padding:10px 12px;border-radius:8px">
           <div style="display:flex;align-items:center;gap:6px;margin-bottom:8px">
@@ -244,7 +244,7 @@ export default function MapPage() {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <button
           onClick={() => setShowCredenciados((v) => !v)}
-          className={`card p-4 text-left border-l-4 transition-opacity ${showCredenciados ? 'border-blue-500' : 'border-steel-600/25 opacity-60'}`}
+          className={`card p-4 text-left border-l-4 transition-opacity ${showCredenciados ? 'border-brass-500' : 'border-steel-600/25 opacity-60'}`}
         >
           <div className="flex items-center justify-between mb-1">
             <div className="flex items-center gap-2">
@@ -259,16 +259,16 @@ export default function MapPage() {
 
         <button
           onClick={() => setShowPostos((v) => !v)}
-          className={`card p-4 text-left border-l-4 transition-opacity ${showPostos ? 'border-amber-500' : 'border-steel-600/25 opacity-60'}`}
+          className={`card p-4 text-left border-l-4 transition-opacity ${showPostos ? 'border-accent-orange' : 'border-steel-600/25 opacity-60'}`}
         >
           <div className="flex items-center justify-between mb-1">
             <div className="flex items-center gap-2">
-              <Fuel size={14} className="text-amber-400" />
+              <Fuel size={14} className="text-accent-orange" />
               <p className="text-xs text-steel-400">Postos</p>
             </div>
             {showPostos ? <Eye size={13} className="text-steel-500" /> : <EyeOff size={13} className="text-steel-500" />}
           </div>
-          <p className="text-2xl font-bold text-amber-400">{postoCount}</p>
+          <p className="text-2xl font-bold text-accent-orange">{postoCount}</p>
           <p className="text-xs text-steel-500">no mapa</p>
         </button>
 
@@ -281,24 +281,24 @@ export default function MapPage() {
           <p className="text-xs text-steel-500">de {totalItems} cadastrados</p>
         </div>
 
-        <div className={`card p-4 border-l-4 ${geocoding ? 'border-blue-400 bg-chart-5/10' : pendingGeocode > 0 ? 'border-yellow-400 bg-amber-500/10' : 'border-emerald-400 bg-emerald-500/15'}`}>
+        <div className={`card p-4 border-l-4 ${geocoding ? 'border-brass-500 bg-chart-5/10' : pendingGeocode > 0 ? 'border-accent-orange bg-accent-orange/10' : 'border-emerald-400 bg-emerald-500/15'}`}>
           <div className="flex items-center gap-2 mb-1">
             {geocoding
               ? <Loader2 size={14} className="text-brass-500 animate-spin" />
               : pendingGeocode > 0
-              ? <AlertCircle size={14} className="text-yellow-600" />
+              ? <AlertCircle size={14} className="text-accent-orange" />
               : <MapPin size={14} className="text-emerald-400" />
             }
             <p className="text-xs text-steel-400">Geocodificação</p>
           </div>
           {geocoding ? (
             <>
-              <p className="text-sm font-semibold text-cyan-300">Processando...</p>
+              <p className="text-sm font-semibold text-brass-500">Processando...</p>
               <p className="text-xs text-steel-500">{geocodedCount} de {entities.filter((e) => !e.latitude || !e.longitude).length + geocodedCount}</p>
             </>
           ) : pendingGeocode > 0 ? (
             <>
-              <p className="text-sm font-semibold text-yellow-700">{pendingGeocode} pendentes</p>
+              <p className="text-sm font-semibold text-accent-orange">{pendingGeocode} pendentes</p>
               <p className="text-xs text-steel-500">sem endereço ou não localizado</p>
             </>
           ) : (
@@ -315,14 +315,14 @@ export default function MapPage() {
         <span className="text-xs font-semibold text-steel-400 uppercase">Legenda</span>
         <div className="flex items-center gap-2">
           <svg width="18" height="22" viewBox="0 0 32 40" className="flex-shrink-0">
-            <path d="M16 0C9.373 0 4 5.373 4 12c0 9 12 28 12 28S28 21 28 12C28 5.373 22.627 0 16 0z" fill="#2563eb" stroke="white" strokeWidth="2"/>
+            <path d="M16 0C9.373 0 4 5.373 4 12c0 9 12 28 12 28S28 21 28 12C28 5.373 22.627 0 16 0z" fill="#91AF00" stroke="white" strokeWidth="2"/>
             <circle cx="16" cy="12" r="6" fill="white"/>
           </svg>
           <span className="text-sm text-fog-200">Credenciado (ativo)</span>
         </div>
         <div className="flex items-center gap-2">
           <svg width="18" height="22" viewBox="0 0 32 40" className="flex-shrink-0">
-            <path d="M16 0C9.373 0 4 5.373 4 12c0 9 12 28 12 28S28 21 28 12C28 5.373 22.627 0 16 0z" fill="#d97706" stroke="white" strokeWidth="2"/>
+            <path d="M16 0C9.373 0 4 5.373 4 12c0 9 12 28 12 28S28 21 28 12C28 5.373 22.627 0 16 0z" fill="#F07122" stroke="white" strokeWidth="2"/>
             <circle cx="16" cy="12" r="6" fill="white"/>
           </svg>
           <span className="text-sm text-fog-200">Posto de Combustível</span>

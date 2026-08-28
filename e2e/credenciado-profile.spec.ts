@@ -32,7 +32,7 @@ test.describe('Credenciado — perfil e navegação', () => {
 
   test('Meus Orçamentos — página carrega', async ({ page }) => {
     await navigateSidebar(page, 'Meus Orçamentos');
-    await expectPageHeading(page, 'Orçamentos');
+    await expectPageHeading(page, 'Meus Orçamentos');
   });
 
   test('Financeiro — resumo do credenciado', async ({ page }) => {

@@ -680,7 +680,7 @@ export default function FuelSuppliesPage() {
         </button>
         <button
           onClick={() => setActiveTab('embarcacao')}
-          className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors ${activeTab === 'embarcacao' ? 'bg-cyan-600 text-white' : 'text-steel-400 hover:bg-navy-800'}`}
+          className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors ${activeTab === 'embarcacao' ? 'bg-brass-500 text-white' : 'text-steel-400 hover:bg-navy-800'}`}
         >
           <Anchor size={16} /> Embarcações
         </button>
@@ -702,7 +702,7 @@ export default function FuelSuppliesPage() {
         </div>
         <div className="card p-4">
           <p className="text-xs text-steel-400 mb-1">Preço Médio/L</p>
-          <p className="text-2xl font-bold text-amber-400">{consumptionStats.avgPrice > 0 ? formatCurrency(consumptionStats.avgPrice) : '-'}</p>
+          <p className="text-2xl font-bold text-accent-orange">{consumptionStats.avgPrice > 0 ? formatCurrency(consumptionStats.avgPrice) : '-'}</p>
         </div>
         <div className="card p-4 border-l-4 border-emerald-400">
           <div className="flex items-center gap-1 mb-1">
@@ -721,9 +721,9 @@ export default function FuelSuppliesPage() {
             {consumptionStats.avgCostRate > 0 ? formatCurrency(consumptionStats.avgCostRate) : '-'}
           </p>
         </div>
-        <div className="card p-4 border-l-4 border-cyan-500">
+        <div className="card p-4 border-l-4 border-brass-500">
           <p className="text-xs text-steel-400 mb-1">Autonomia Média ({consumptionStats.autonomyUnit})</p>
-          <p className="text-2xl font-bold text-cyan-400">
+          <p className="text-2xl font-bold text-brass-500">
             {consumptionStats.hasAutonomy
               ? consumptionStats.avgAutonomy.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
               : '-'}
@@ -771,7 +771,7 @@ export default function FuelSuppliesPage() {
                     <td className="py-2 text-right text-fog-200 font-medium">
                       {r.avgCostRate > 0 ? formatCurrency(r.avgCostRate) : '—'}
                     </td>
-                    <td className="py-2 text-right text-cyan-400 font-medium">
+                    <td className="py-2 text-right text-brass-500 font-medium">
                       {r.avgAutonomy > 0
                         ? r.avgAutonomy.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
                         : '—'}
@@ -803,8 +803,8 @@ export default function FuelSuppliesPage() {
             <FleetMobileCard
               key={s.id}
               icon={(
-                <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${s.asset_type === 'veiculo' ? 'bg-chart-5/10' : 'bg-cyan-500/15'}`}>
-                  {s.asset_type === 'veiculo' ? <Car size={14} className="text-brass-500" /> : <Anchor size={14} className="text-cyan-400" />}
+                <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${s.asset_type === 'veiculo' ? 'bg-chart-5/10' : 'bg-brass-500/15'}`}>
+                  {s.asset_type === 'veiculo' ? <Car size={14} className="text-brass-500" /> : <Anchor size={14} className="text-brass-500" />}
                 </div>
               )}
               title={s.equipment_name ?? '—'}
@@ -854,8 +854,8 @@ export default function FuelSuppliesPage() {
                     <td className="px-4 py-3 text-steel-400 whitespace-nowrap">{formatDatetime(s.supply_date)}</td>
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-2">
-                        <div className={`w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 ${s.asset_type === 'veiculo' ? 'bg-chart-5/10' : 'bg-cyan-500/15'}`}>
-                          {s.asset_type === 'veiculo' ? <Car size={14} className="text-brass-500" /> : <Anchor size={14} className="text-cyan-400" />}
+                        <div className={`w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 ${s.asset_type === 'veiculo' ? 'bg-chart-5/10' : 'bg-brass-500/15'}`}>
+                          {s.asset_type === 'veiculo' ? <Car size={14} className="text-brass-500" /> : <Anchor size={14} className="text-brass-500" />}
                         </div>
                         <span className="font-medium text-fog-100">{s.equipment_name ?? '-'}</span>
                       </div>
@@ -902,7 +902,7 @@ export default function FuelSuppliesPage() {
             </button>
             <button
               onClick={() => handleAssetTypeChange('embarcacao')}
-              className={`flex items-center gap-2 px-4 py-1.5 rounded-md text-sm font-medium transition-colors ${form.asset_type === 'embarcacao' ? 'bg-navy-900 text-cyan-400 shadow-sm' : 'text-steel-400'}`}
+              className={`flex items-center gap-2 px-4 py-1.5 rounded-md text-sm font-medium transition-colors ${form.asset_type === 'embarcacao' ? 'bg-navy-900 text-brass-500 shadow-sm' : 'text-steel-400'}`}
             >
               <Anchor size={15} /> Embarcação
             </button>
@@ -1106,7 +1106,7 @@ export default function FuelSuppliesPage() {
             </div>
             <div className="flex items-end pb-2">
               <label className="flex items-center gap-2 cursor-pointer">
-                <input type="checkbox" checked={form.full_tank ?? false} onChange={f('full_tank')} className="w-4 h-4 rounded border-steel-600/30 text-brass-500 focus:ring-blue-500" />
+                <input type="checkbox" checked={form.full_tank ?? false} onChange={f('full_tank')} className="w-4 h-4 rounded border-steel-600/30 text-brass-500 focus:ring-brass-500" />
                 <span className="text-sm text-fog-200">Tanque Cheio</span>
               </label>
             </div>
@@ -1147,7 +1147,7 @@ export default function FuelSuppliesPage() {
               </div>
               <div>
                 <p className="text-xs text-steel-500">Autonomia ({formMetrics.autonomyUnit})</p>
-                <p className="font-semibold text-cyan-400" data-testid="fuel-metric-autonomy">
+                <p className="font-semibold text-brass-500" data-testid="fuel-metric-autonomy">
                   {formMetrics.autonomy != null && formMetrics.autonomy > 0
                     ? formMetrics.autonomy.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
                     : '—'}
@@ -1157,7 +1157,7 @@ export default function FuelSuppliesPage() {
             {form.asset_type === 'embarcacao'
               && formMetrics.consumption > 0
               && !isVesselConsumptionPlausible(formMetrics.consumption) && (
-              <p className="text-sm text-amber-400" data-testid="fuel-consumption-warning">
+              <p className="text-sm text-accent-orange" data-testid="fuel-consumption-warning">
                 Consumo fora do padrão esperado — confira o horímetro informado.
               </p>
             )}

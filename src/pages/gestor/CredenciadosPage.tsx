@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+﻿import { useEffect, useState } from 'react';
 import { Download, Edit2, Loader2, Plus, Search, Trash2 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { Credenciado } from '../../types';
@@ -145,10 +145,10 @@ export default function CredenciadosPage() {
   }));
 
   const TYPE_COLORS: Record<string, string> = {
-    oficina_mecanica: 'bg-cyan-500/15 text-cyan-800',
-    empresa_nautica: 'bg-cyan-500/15 text-cyan-800',
+    oficina_mecanica: 'bg-brass-500/15 text-brass-500',
+    empresa_nautica: 'bg-brass-500/15 text-brass-500',
     estaleiro: 'bg-slate-500/15 text-slate-800',
-    prestador: 'bg-amber-500/15 text-amber-800',
+    prestador: 'bg-accent-orange/15 text-accent-orange',
   };
 
   return (

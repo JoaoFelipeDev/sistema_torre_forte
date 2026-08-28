@@ -63,7 +63,7 @@ export default function ReportsPage() {
       id: 'credenciados',
       label: 'Credenciados',
       description: 'Rede de oficinas e prestadores',
-      icon: <Truck size={22} className="text-amber-400" />,
+      icon: <Truck size={22} className="text-accent-orange" />,
       filename: 'credenciados',
       title: 'Relatório de Credenciados',
       load: async () => {
@@ -142,7 +142,7 @@ export default function ReportsPage() {
       id: 'vessels',
       label: 'Embarcações',
       description: 'Catálogo náutico técnico',
-      icon: <Anchor size={22} className="text-cyan-400" />,
+      icon: <Anchor size={22} className="text-brass-500" />,
       filename: 'embarcacoes',
       title: 'Relatório de Embarcações',
       load: async () => {
@@ -169,7 +169,7 @@ export default function ReportsPage() {
       id: 'machines',
       label: 'Máquinas e Caminhões',
       description: 'Equipamentos pesados',
-      icon: <Truck size={22} className="text-amber-300" />,
+      icon: <Truck size={22} className="text-accent-orange" />,
       filename: 'maquinas',
       title: 'Relatório de Máquinas e Caminhões',
       load: async () => {
@@ -362,7 +362,7 @@ export default function ReportsPage() {
             type="button"
             onClick={() => openReport(report)}
             disabled={loadingId === report.id}
-            className="card p-5 text-left hover:shadow-md transition-shadow hover:border-cyan-500/25 disabled:opacity-60"
+            className="card p-5 text-left hover:shadow-md transition-shadow hover:border-brass-500/25 disabled:opacity-60"
           >
             <div className="flex items-start gap-4">
               <div className="w-11 h-11 rounded-xl bg-navy-800/50 flex items-center justify-center flex-shrink-0">

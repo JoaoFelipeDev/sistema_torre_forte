@@ -87,12 +87,25 @@ export default function BudgetApprovalModal({
 
   async function handleApprove() {
     setError('');
+    if (excedeSaldo && contract?.block_overdraft !== false) {
+      setError(
+        excedeSaldoExec
+          ? `Saldo insuficiente: faltam ${formatCurrency(Math.abs(saldoApos ?? 0))} no pool disponível (empenho − gasto − reservas).`
+          : `Saldo contratual insuficiente: faltam ${formatCurrency(Math.abs(saldoContratoApos ?? 0))}.`,
+      );
+      return;
+    }
     try {
       await onApprove();
       onClose();
       setStep('review');
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Erro ao aprovar orçamento.');
+      const raw = e instanceof Error ? e.message : 'Erro ao aprovar orçamento.';
+      const friendly = raw
+        .replace(/^.*excede o saldo para execução em/i, 'Saldo insuficiente para execução. Faltam')
+        .replace(/^.*excede o saldo contratual em/i, 'Saldo contratual insuficiente. Faltam')
+        .replace(/^.*excede o saldo disponível em/i, 'Saldo insuficiente. Faltam');
+      setError(friendly);
     }
   }
 
@@ -251,7 +264,17 @@ export default function BudgetApprovalModal({
                 <XCircle size={16} /> {rejectOnly && budget.status === 'aprovado' ? 'Reprovar e estornar' : 'Reprovar'}
               </button>
               {!rejectOnly && (
-                <button onClick={() => setStep('confirm-approve')} className="btn-success flex-1 justify-center">
+                <button
+                  type="button"
+                  onClick={() => setStep('confirm-approve')}
+                  className="btn-success flex-1 justify-center"
+                  disabled={excedeSaldo && contract?.block_overdraft !== false}
+                  title={
+                    excedeSaldo && contract?.block_overdraft !== false
+                      ? 'Saldo insuficiente para escolher esta proposta'
+                      : undefined
+                  }
+                >
                   <CheckCircle size={16} /> {approveLabel}
                 </button>
               )}
@@ -275,10 +298,20 @@ export default function BudgetApprovalModal({
               O valor de <strong className="font-mono text-fog-100">{formatCurrency(amount)}</strong> será
               DESCONTADO do saldo do seu empenho. Esta ação seleciona esta proposta e recusa as demais.
             </p>
-            {error && <p className="text-sm text-signal-red-600 bg-signal-red-600/5 px-3 py-2 rounded-lg">{error}</p>}
+            {error && (
+              <p className="text-sm text-signal-red-600 bg-signal-red-600/5 px-3 py-2 rounded-lg" data-testid="budget-approve-error">
+                {error}
+              </p>
+            )}
             <div className="flex gap-3 justify-center pt-2">
-              <button onClick={() => setStep('review')} className="btn-secondary" disabled={approving}>Voltar</button>
-              <button onClick={handleApprove} className="btn-success" disabled={approving}>
+              <button type="button" onClick={() => setStep('review')} className="btn-secondary" disabled={approving}>Voltar</button>
+              <button
+                type="button"
+                onClick={handleApprove}
+                className="btn-success"
+                disabled={approving || (excedeSaldo && contract?.block_overdraft !== false)}
+                data-testid="budget-approve-confirm"
+              >
                 {approving ? <><Loader2 size={15} className="animate-spin" /> Processando...</> : confirmApproveLabel}
               </button>
             </div>

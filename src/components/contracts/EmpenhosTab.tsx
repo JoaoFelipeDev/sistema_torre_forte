@@ -23,7 +23,7 @@ function validityBadge(validityDate: string) {
     return <span className="badge bg-signal-red-600/15 text-red-600 ml-1">Vencido</span>;
   }
   if (diffDays <= 30) {
-    return <span className="badge bg-amber-500/15 text-amber-700 ml-1">Vence em {diffDays}d</span>;
+    return <span className="badge bg-accent-orange/15 text-accent-orange ml-1">Vence em {diffDays}d</span>;
   }
   return null;
 }
@@ -138,7 +138,7 @@ export default function EmpenhosTab({ contract, canEdit, onCommittedChange }: Em
                     <span className="font-mono text-sm font-semibold text-brass-500" data-testid="empenho-note-number">
                       {note.number}
                     </span>
-                    <span className="badge bg-amber-500/15 text-amber-700">{note.type}</span>
+                    <span className="badge bg-accent-orange/15 text-accent-orange">{note.type}</span>
                     <span className="text-xs text-ink-muted">{note.year}</span>
                   </div>
                   <p className="text-xs text-ink-muted">

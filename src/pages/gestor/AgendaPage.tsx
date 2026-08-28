@@ -276,7 +276,7 @@ export default function AgendaPage() {
                               className={`text-[10px] truncate px-1 py-0.5 rounded ${
                                 a.completed_at
                                   ? 'bg-steel-600/15 text-steel-500 line-through'
-                                  : 'bg-cyan-500/15 text-cyan-700'
+                                  : 'bg-brass-500/15 text-brass-500'
                               }`}
                             >
                               {a.title}

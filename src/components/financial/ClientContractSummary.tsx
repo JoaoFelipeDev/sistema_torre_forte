@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+﻿import { useMemo, useState } from 'react';
 import { CircleDollarSign, DollarSign, TrendingDown } from 'lucide-react';
 import { Contract, ServiceOrder } from '../../types';
 import { getApprovalBalance, getContractFinancials, sumPendingApprovedValue } from '../../lib/finance';
@@ -82,7 +82,7 @@ export default function ClientContractSummary({ contract, orders }: ClientContra
       </div>
 
       {usesEmpenhoPool && approvalBalance.availableForApproval < approvalBalance.contractHeadroom && (
-        <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs text-amber-800 leading-relaxed">
+        <div className="rounded-xl border border-accent-orange/30 bg-accent-orange/10 px-4 py-3 text-xs text-accent-orange leading-relaxed">
           Há <strong>{formatCurrency(approvalBalance.contractHeadroom)}</strong> de saldo contratual,
           mas apenas <strong>{formatCurrency(approvalBalance.availableForApproval)}</strong> liberados
           para novas propostas via empenho (NE). Solicite novo empenho ao gestor se precisar de mais.
