@@ -279,7 +279,11 @@ export async function markAllNotificationsRead() {
 /** Status em que o alerta ainda exige ação do destinatário. */
 const URGENT_STILL_RELEVANT: Record<string, string[]> = {
   os_aberta: ['aberta', 'em_analise'],
-  os_encaminhada: ['aguardando_orcamento', 'aguardando_diagnostico', 'em_analise'],
+  /**
+   * Cotação multi-credenciado: permanece relevante também em aguardando_aprovacao
+   * enquanto ESTE credenciado ainda não enviou proposta (ver lógica especial abaixo).
+   */
+  os_encaminhada: ['aguardando_orcamento', 'aguardando_diagnostico', 'em_analise', 'aguardando_aprovacao'],
   orcamento_enviado: ['aguardando_aprovacao'],
   orcamento_aprovado: ['aguardando_liberacao'],
   /** Credenciado: permanece até iniciar a execução */
@@ -292,6 +296,13 @@ const URGENT_STILL_RELEVANT: Record<string, string[]> = {
   os_pagamento_enviado: ['aguardando_validacao_pagamento'],
   os_pagamento_rejeitado: ['faturada'],
 };
+
+const OS_ENCAMINHADA_OPEN_STATUSES = new Set([
+  'aguardando_orcamento',
+  'aguardando_diagnostico',
+  'em_analise',
+  'aguardando_aprovacao',
+]);
 
 export type UrgentCategoryId =
   | 'responder_hoje'
@@ -458,9 +469,13 @@ export async function resolveNotificationsForServiceOrder(
  * Sincroniza alertas de OS:
  * - marca como lidos os que já não exigem ação (status avançou);
  * - reabre os de ação ainda pendentes que tinham sido marcados só por clique.
+ *
+ * @param credenciadoId Quando informado, `os_encaminhada` só permanece relevante
+ * se este credenciado ainda não enviou proposta (cotação multi-oficina).
  */
 export async function resolveStaleOsAbertaNotifications(
   notifications: AppNotification[],
+  credenciadoId?: string | null,
 ): Promise<AppNotification[]> {
   const tracked = notifications.filter(
     (n) =>
@@ -477,10 +492,34 @@ export async function resolveStaleOsAbertaNotifications(
 
   const statusById = new Map((orders ?? []).map((o) => [o.id as string, o.status as string]));
 
+  const submittedOsIds = new Set<string>();
+  if (credenciadoId) {
+    const encaminhadaOsIds = tracked
+      .filter((n) => n.type === 'os_encaminhada')
+      .map((n) => String(n.metadata!.service_order_id));
+    if (encaminhadaOsIds.length > 0) {
+      const { data: budgets } = await supabase
+        .from('budgets')
+        .select('service_order_id')
+        .eq('credenciado_id', credenciadoId)
+        .in('service_order_id', encaminhadaOsIds);
+      for (const b of budgets ?? []) {
+        if (b.service_order_id) submittedOsIds.add(b.service_order_id as string);
+      }
+    }
+  }
+
   const stillRelevant = (n: AppNotification) => {
-    const status = statusById.get(String(n.metadata!.service_order_id));
+    const osId = String(n.metadata!.service_order_id);
+    const status = statusById.get(osId);
     if (!status) return false;
     if (isOsProntaFaturarNotification(n)) return status === 'finalizada';
+    if (n.type === 'os_encaminhada') {
+      if (!OS_ENCAMINHADA_OPEN_STATUSES.has(status)) return false;
+      // Já enviou proposta → aviso resolvido (mesmo se a OS ainda aguarda escolha)
+      if (credenciadoId && submittedOsIds.has(osId)) return false;
+      return true;
+    }
     return URGENT_STILL_RELEVANT[n.type]?.includes(status) ?? false;
   };
 
@@ -735,11 +774,72 @@ export async function syncMissingOsLiberadaNotifications(credenciadoId: string):
   return created;
 }
 
+/**
+ * Credenciado: recria alerta de cotação para convites ainda sem proposta
+ * (ex.: outro credenciado já enviou e o status foi para aguardando_aprovacao).
+ */
+export async function syncMissingOsEncaminhadaNotifications(credenciadoId: string): Promise<boolean> {
+  const { data: invites } = await supabase
+    .from('service_order_invites')
+    .select('service_order_id')
+    .eq('credenciado_id', credenciadoId);
+
+  const inviteIds = [...new Set((invites ?? []).map((i) => i.service_order_id as string).filter(Boolean))];
+  if (inviteIds.length === 0) return false;
+
+  const { data: orders } = await supabase
+    .from('service_orders')
+    .select('id, os_number, title, status')
+    .in('id', inviteIds)
+    .in('status', [...OS_ENCAMINHADA_OPEN_STATUSES]);
+
+  if (!orders?.length) return false;
+
+  const { data: myBudgets } = await supabase
+    .from('budgets')
+    .select('service_order_id')
+    .eq('credenciado_id', credenciadoId)
+    .in('service_order_id', orders.map((o) => o.id));
+
+  const submitted = new Set((myBudgets ?? []).map((b) => b.service_order_id as string));
+
+  const { data: existing } = await supabase
+    .from('notifications')
+    .select('metadata')
+    .eq('type', 'os_encaminhada')
+    .is('read_at', null);
+
+  const covered = new Set(
+    (existing ?? [])
+      .map((n) => {
+        const meta = n.metadata as Record<string, unknown> | null;
+        return typeof meta?.service_order_id === 'string' ? meta.service_order_id : null;
+      })
+      .filter((id): id is string => !!id),
+  );
+
+  let created = false;
+  for (const os of orders) {
+    if (submitted.has(os.id) || covered.has(os.id)) continue;
+    await notifyCredenciadoUsers(
+      credenciadoId,
+      `Nova solicitação — ${os.os_number}`,
+      `Cotação aberta. Envie diagnóstico e orçamento: ${os.title}.`,
+      'os_encaminhada',
+      'service-orders',
+      { service_order_id: os.id, os_number: os.os_number, level: 'critical' },
+    );
+    created = true;
+  }
+  return created;
+}
+
 /** Sincroniza pendências urgentes com o estado atual de OS, contratos e compromissos. */
 export async function resolveStaleUrgentNotifications(
   notifications: AppNotification[],
+  credenciadoId?: string | null,
 ): Promise<AppNotification[]> {
-  let result = await resolveStaleOsAbertaNotifications(notifications);
+  let result = await resolveStaleOsAbertaNotifications(notifications, credenciadoId);
   result = await resolveStaleContractAlertNotifications(result);
   result = await resolveStaleAppointmentReminderNotifications(result);
   return result;

@@ -7,6 +7,7 @@ import {
   isUrgentNotification,
   resolveStaleUrgentNotifications,
   sortUrgentNotifications,
+  syncMissingOsEncaminhadaNotifications,
   syncMissingOsLiberadaNotifications,
   syncMissingOsProntaFaturarNotifications,
 } from '../lib/notifications';
@@ -24,9 +25,13 @@ export function useUrgentNotifications() {
     if (profile?.role === 'credenciado' && profile.credenciado_id) {
       await syncMissingOsLiberadaNotifications(profile.credenciado_id);
       await syncMissingOsProntaFaturarNotifications(profile.credenciado_id);
+      await syncMissingOsEncaminhadaNotifications(profile.credenciado_id);
     }
     const all = await fetchNotifications(50);
-    const cleaned = await resolveStaleUrgentNotifications(all);
+    const cleaned = await resolveStaleUrgentNotifications(
+      all,
+      profile?.role === 'credenciado' ? profile.credenciado_id : null,
+    );
     setItems(sortUrgentNotifications(cleaned.filter(isUrgentNotification)));
     setLoading(false);
   }, [profile?.role, profile?.credenciado_id]);

@@ -4,6 +4,7 @@ import Sidebar from './Sidebar';
 import NotificationBell from './NotificationBell';
 import UrgentAlertsBanner from './UrgentAlertsBanner';
 import UrgentAlertModal from './UrgentAlertModal';
+import { useAuth } from '../contexts/AuthContext';
 import { consumeSuppressUrgentModal, NavigationProvider } from '../contexts/NavigationContext';
 import { useUrgentNotifications } from '../hooks/useUrgentNotifications';
 import { acknowledgeNotification } from '../lib/notifications';
@@ -16,12 +17,24 @@ interface LayoutProps {
 }
 
 export default function Layout({ activeModule, onNavigate, children }: LayoutProps) {
+  const { profile } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [urgentModalOpen, setUrgentModalOpen] = useState(false);
   const { urgentItems, loading: urgentLoading, refresh: refreshUrgent } = useUrgentNotifications();
   const prevModuleRef = useRef(activeModule);
   const prevUrgentCountRef = useRef(0);
   const didAutoOpenRef = useRef(false);
+  const profileKeyRef = useRef<string | null>(null);
+
+  // Troca de usuário (ex.: credenciado 1 → 2): reinicia auto-open do modal
+  useEffect(() => {
+    const key = profile?.id ?? null;
+    if (profileKeyRef.current === key) return;
+    profileKeyRef.current = key;
+    didAutoOpenRef.current = false;
+    prevUrgentCountRef.current = 0;
+    prevModuleRef.current = activeModule;
+  }, [profile?.id, activeModule]);
 
   function navigate(module: string) {
     onNavigate(module);
