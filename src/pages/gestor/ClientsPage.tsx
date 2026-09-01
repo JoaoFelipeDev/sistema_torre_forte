@@ -66,6 +66,21 @@ function clientToForm(c: Client): Omit<Client, 'id' | 'created_at'> {
   };
 }
 
+const DATE_FIELDS = ['opening_date', 'situacao_cadastral_data', 'situacao_especial_data'] as const;
+
+/** Postgres rejeita "" em colunas date — envia null quando vazio. */
+function payloadFromForm(form: Omit<Client, 'id' | 'created_at'>) {
+  const payload: Record<string, unknown> = { ...form };
+  for (const key of DATE_FIELDS) {
+    const value = payload[key];
+    if (value === '' || value == null) payload[key] = null;
+  }
+  for (const [key, value] of Object.entries(payload)) {
+    if (value === '') payload[key] = null;
+  }
+  return payload;
+}
+
 export default function ClientsPage() {
   const { confirm } = useConfirm();
   const [clients, setClients] = useState<Client[]>([]);
@@ -95,13 +110,18 @@ export default function ClientsPage() {
     setSaving(true);
     setError('');
 
+    const payload = payloadFromForm(form);
+
     if (editing) {
-      const { error: e } = await supabase.from('clients').update({ ...form, updated_at: new Date().toISOString() }).eq('id', editing.id);
-      if (e) { setError('Erro ao atualizar cliente.'); setSaving(false); return; }
+      const { error: e } = await supabase
+        .from('clients')
+        .update({ ...payload, updated_at: new Date().toISOString() })
+        .eq('id', editing.id);
+      if (e) { setError(e.message || 'Erro ao atualizar cliente.'); setSaving(false); return; }
       toast.success('Cliente atualizado.');
     } else {
-      const { data, error: e } = await supabase.from('clients').insert(form).select('*').single();
-      if (e) { setError('Erro ao criar cliente.'); setSaving(false); return; }
+      const { data, error: e } = await supabase.from('clients').insert(payload).select('*').single();
+      if (e) { setError(e.message || 'Erro ao criar cliente.'); setSaving(false); return; }
       setEditing(data as Client);
       setForm(clientToForm(data as Client));
       toast.success('Cliente criado. Anexe os documentos de cadastro abaixo.');
