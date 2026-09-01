@@ -9,6 +9,7 @@ import type { ExportColumn, ExportSummaryItem } from '../../lib/export';
 import {
   cadastroForMonths,
   computePaymentDueDate,
+  DEFAULT_TAX_WITHHOLDING_PERCENT,
   monthKeyFromDate,
   osLineFinance,
   statementForOrders,
@@ -75,6 +76,8 @@ export default function CredenciadoFinancial() {
   const feePct = cred?.torre_fee_percent ?? 0;
   const cadastroFee = cred?.cadastro_fee ?? 0;
   const paymentDays = cred?.payment_days_after_close ?? 45;
+  const simplesNacional = cred?.simples_nacional === true;
+  const withholdingPct = simplesNacional ? 0 : (cred?.tax_withholding_percent ?? DEFAULT_TAX_WITHHOLDING_PERCENT);
 
   const periodOptions = useMemo(() => {
     const months = new Set<string>([currentYearMonth()]);
@@ -104,9 +107,15 @@ export default function CredenciadoFinancial() {
       || (o.status === 'finalizada' && !o.invoice_submitted_at)
     );
     const billed = [...aReceber, ...pagos];
-    const statement = statementForOrders(billed, { torre_fee_percent: feePct, cadastro_fee: cadastroFee });
-    const aReceberStmt = statementForOrders(aReceber, { torre_fee_percent: feePct, cadastro_fee: 0 });
-    const pagosStmt = statementForOrders(pagos, { torre_fee_percent: feePct, cadastro_fee: 0 });
+    const financeCred = {
+      torre_fee_percent: feePct,
+      cadastro_fee: cadastroFee,
+      tax_withholding_percent: withholdingPct,
+      simples_nacional: simplesNacional,
+    };
+    const statement = statementForOrders(billed, financeCred);
+    const aReceberStmt = statementForOrders(aReceber, { ...financeCred, cadastro_fee: 0 });
+    const pagosStmt = statementForOrders(pagos, { ...financeCred, cadastro_fee: 0 });
     return {
       aReceber,
       pagos,
@@ -116,7 +125,7 @@ export default function CredenciadoFinancial() {
       statement,
       aFaturarCount: aFaturar.length,
     };
-  }, [periodOrders, feePct, cadastroFee]);
+  }, [periodOrders, feePct, cadastroFee, withholdingPct, simplesNacional]);
 
   const tableRows = useMemo(
     () => periodOrders.filter((o) => ['faturada', 'paga', 'em_execucao', 'finalizada'].includes(o.status)),
@@ -157,13 +166,14 @@ export default function CredenciadoFinancial() {
     { key: 'nf', label: 'NF' },
     { key: 'previsao', label: 'Previsão pgto' },
     { key: 'bruto', label: 'Bruto', currency: true },
-    { key: 'taxa_pct', label: 'Taxa %', numeric: true },
-    { key: 'taxa', label: 'Taxa Torre', currency: true },
+    { key: 'taxa_pct', label: 'Desc. gestor %', numeric: true },
+    { key: 'taxa', label: 'Desconto gestor', currency: true },
+    { key: 'retencao', label: 'Retenção', currency: true },
     { key: 'liquido', label: 'Líquido OS', currency: true },
   ];
 
   const exportRows = tableRows.map((o) => {
-    const line = osLineFinance(o.approved_value ?? 0, feePct);
+    const line = osLineFinance(o.approved_value ?? 0, feePct, withholdingPct, simplesNacional);
     return {
       os: o.os_number,
       cliente: o.clients?.razao_social ?? '—',
@@ -174,13 +184,18 @@ export default function CredenciadoFinancial() {
       bruto: line.gross,
       taxa_pct: feePct,
       taxa: line.fee,
+      retencao: line.withholding,
       liquido: line.net,
     };
   });
 
   const exportSummary: ExportSummaryItem[] = [
     { label: 'Bruto', value: formatCurrency(stats.statement.gross) },
-    { label: `Taxa Torre (${feePct.toLocaleString('pt-BR')}%)`, value: formatCurrency(stats.statement.fee) },
+    { label: `Desconto Gestor × Credenciado (${feePct.toLocaleString('pt-BR')}%)`, value: formatCurrency(stats.statement.fee) },
+    {
+      label: simplesNacional ? 'Retenção (Simples Nacional)' : `Retenção impostos federais (${withholdingPct.toLocaleString('pt-BR')}%)`,
+      value: simplesNacional ? 'Isento' : formatCurrency(stats.statement.withholding),
+    },
     { label: 'Cadastro', value: formatCurrency(stats.statement.cadastro) },
     { label: 'Líquido', value: formatCurrency(stats.statement.net) },
   ];
@@ -203,7 +218,7 @@ export default function CredenciadoFinancial() {
           <div>
             <h1 className="text-2xl font-bold text-fog-100">Extrato financeiro</h1>
             <p className="text-steel-400 text-sm mt-0.5">
-              Bruto da OS, taxa da Torre e líquido. Fechamento no último dia do mês + {paymentDays} dias.
+              Valor a receber: desconto gestor, retenção federal e cadastro. Fechamento no último dia do mês + {paymentDays} dias.
             </p>
           </div>
         </div>
@@ -262,10 +277,21 @@ export default function CredenciadoFinancial() {
         ))}
       </div>
 
-      <div className="card p-4 grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
+      <div className="card p-4 grid grid-cols-2 sm:grid-cols-5 gap-3 text-sm">
         <div>
-          <p className="text-xs text-steel-400">Taxa Torre</p>
+          <p className="text-xs text-steel-400">Desconto Gestor × Credenciado</p>
           <p className="font-semibold text-fog-100">{feePct.toLocaleString('pt-BR')}% · {formatCurrency(stats.statement.fee)}</p>
+        </div>
+        <div>
+          <p className="text-xs text-steel-400">Retenção impostos federais</p>
+          {simplesNacional ? (
+            <>
+              <p className="font-semibold text-fog-100">Isento</p>
+              <p className="text-[11px] text-steel-500 mt-0.5">Simples Nacional</p>
+            </>
+          ) : (
+            <p className="font-semibold text-fog-100">{withholdingPct.toLocaleString('pt-BR')}% · {formatCurrency(stats.statement.withholding)}</p>
+          )}
         </div>
         <div>
           <p className="text-xs text-steel-400">Manutenção de cadastro</p>
@@ -278,7 +304,7 @@ export default function CredenciadoFinancial() {
         </div>
         <div>
           <p className="text-xs text-steel-400">Líquido do período</p>
-          <p className="font-bold text-emerald-400">{formatCurrency(stats.statement.net)}</p>
+          <p className="font-bold text-fog-100">{formatCurrency(stats.statement.net)}</p>
         </div>
         <div>
           <p className="text-xs text-steel-400">Prazo após fechamento</p>
@@ -307,14 +333,15 @@ export default function CredenciadoFinancial() {
                   <th className="text-left px-5 py-3 text-xs font-semibold text-steel-400 uppercase">NF</th>
                   <th className="text-left px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Previsão pgto</th>
                   <th className="text-right px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Bruto</th>
-                  <th className="text-right px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Taxa</th>
+                  <th className="text-right px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Desc. gestor</th>
+                  <th className="text-right px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Retenção</th>
                   <th className="text-right px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Líquido</th>
                 </tr>
               </thead>
               <tbody>
                 {tableRows.length === 0 ? (
                   <tr>
-                    <td colSpan={9} className="px-5 py-10 text-center text-steel-500">
+                    <td colSpan={10} className="px-5 py-10 text-center text-steel-500">
                       Nenhuma OS em execução ou faturada neste período. Finalize o serviço e envie a NF em Solicitações.
                     </td>
                   </tr>
@@ -325,7 +352,7 @@ export default function CredenciadoFinancial() {
                     const overdue = Boolean(
                       due && o.status === 'faturada' && new Date(due + 'T12:00:00') < new Date(new Date().toDateString())
                     );
-                    const line = osLineFinance(o.approved_value ?? 0, feePct);
+                    const line = osLineFinance(o.approved_value ?? 0, feePct, withholdingPct, simplesNacional);
                     return (
                       <tr key={o.id} className="table-row-hover">
                         <td className="px-5 py-3 os-ref text-xs">{o.os_number}</td>
@@ -361,6 +388,11 @@ export default function CredenciadoFinancial() {
                         <td className="px-5 py-3 text-right text-steel-400">
                           {line.gross > 0 ? formatCurrency(line.fee) : '—'}
                         </td>
+                        <td className="px-5 py-3 text-right text-steel-400">
+                          {line.gross > 0
+                            ? (simplesNacional ? 'Isento' : formatCurrency(line.withholding))
+                            : '—'}
+                        </td>
                         <td className="px-5 py-3 text-right font-bold text-fog-100">
                           {line.gross > 0 ? formatCurrency(line.net) : '—'}
                         </td>
@@ -378,12 +410,13 @@ export default function CredenciadoFinancial() {
         open={exportOpen}
         onClose={() => setExportOpen(false)}
         title="Extrato financeiro da oficina"
-        subtitle="Torre Forte — bruto, taxa e líquido"
+        subtitle="Torre Forte — bruto, desconto gestor, retenção e líquido"
         columns={exportColumns}
         rows={exportRows}
         filters={{
           Período: period === 'all' ? 'Todos' : period,
-          'Taxa Torre': `${feePct}%`,
+          'Desconto gestor': `${feePct}%`,
+          Retenção: simplesNacional ? 'Isento (Simples Nacional)' : `${withholdingPct}%`,
         }}
         summary={exportSummary}
         filename="extrato-financeiro-oficina"

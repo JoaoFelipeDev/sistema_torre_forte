@@ -15,7 +15,16 @@ import { useAuth } from '../../contexts/AuthContext';
 import { notifyClientUsers, notifyCredenciadoUsers, resolveNotificationsForServiceOrder } from '../../lib/notifications';
 import { notifyPropostaEnviada, fetchOsNotifySource, notifyPropostaRecusadaCredenciado } from '../../lib/os-workflow';
 import { submitBudgetProposal } from '../../lib/budget-submit';
-import { budgetNetTotal, osLineFinance } from '../../lib/credenciado-finance';
+import { budgetNetTotal, DEFAULT_TAX_WITHHOLDING_PERCENT, osLineFinance } from '../../lib/credenciado-finance';
+
+function budgetReceiveLine(b: { total_value: number; contractual_discount_percent?: number | null; credenciados?: Pick<Credenciado, 'torre_fee_percent' | 'tax_withholding_percent' | 'simples_nacional'> | null }) {
+  return osLineFinance(
+    budgetNetTotal(b),
+    Number(b.credenciados?.torre_fee_percent ?? 0),
+    Number(b.credenciados?.tax_withholding_percent ?? DEFAULT_TAX_WITHHOLDING_PERCENT),
+    b.credenciados?.simples_nacional === true,
+  );
+}
 import { consumeOpenBudgetOsId, OPEN_TARGET_EVENT } from '../../contexts/NavigationContext';
 import { BUDGET_ITEM_TYPE_LABELS } from '../../lib/budget-item-types';
 
@@ -142,7 +151,7 @@ export default function BudgetsPage() {
   async function loadData() {
     setLoading(true);
     const [b, cr] = await Promise.all([
-      supabase.from('budgets').select('*, credenciados(razao_social, torre_fee_percent), service_orders:service_orders!budgets_service_order_id_fkey(os_number, title, status, client_id, diagnosis, description, clients(razao_social), contracts(*))').order('created_at', { ascending: false }),
+      supabase.from('budgets').select('*, credenciados(razao_social, torre_fee_percent, tax_withholding_percent, simples_nacional), service_orders:service_orders!budgets_service_order_id_fkey(os_number, title, status, client_id, diagnosis, description, clients(razao_social), contracts(*))').order('created_at', { ascending: false }),
       supabase.from('credenciados').select('id, razao_social').eq('status', 'ativo').order('razao_social'),
     ]);
     setBudgets(b.data as BudgetWithRels[] ?? []);
@@ -403,7 +412,7 @@ export default function BudgetsPage() {
               { label: 'Peças', value: formatCurrency(b.total_parts) },
               { label: 'Serviços', value: formatCurrency(b.total_services) },
               { label: 'M.O.', value: formatCurrency(b.total_labor) },
-              { label: 'Total', value: <span className="font-bold">{formatCurrency(budgetNetTotal(b))}</span> },
+              { label: isCredenciado ? 'Você recebe' : 'Total', value: <span className="font-bold">{formatCurrency(isCredenciado ? budgetReceiveLine(b).net : budgetNetTotal(b))}</span> },
             ]}
             actions={(
               <button onClick={() => openDetail(b)} className="text-xs px-3 py-1.5 rounded border border-steel-600/25 text-steel-400 hover:border-brass-500/40 hover:text-brass-500 transition-colors">Ver</button>
@@ -421,8 +430,10 @@ export default function BudgetsPage() {
                 <th className="text-right px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Peças</th>
                 <th className="text-right px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Serviços</th>
                 <th className="text-right px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Material</th>
-                <th className="text-right px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Cliente paga</th>
-                <th className="text-right px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Cred. recebe</th>
+                {!isCredenciado && (
+                  <th className="text-right px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Cliente paga</th>
+                )}
+                <th className="text-right px-5 py-3 text-xs font-semibold text-steel-400 uppercase">{isCredenciado ? 'Você recebe' : 'Cred. recebe'}</th>
                 <th className="px-5 py-3" />
               </tr>
             </thead>
@@ -438,9 +449,11 @@ export default function BudgetsPage() {
                   <td className="px-5 py-3 text-right text-fog-200">{formatCurrency(b.total_parts)}</td>
                   <td className="px-5 py-3 text-right text-fog-200">{formatCurrency(b.total_services)}</td>
                   <td className="px-5 py-3 text-right text-fog-200">{formatCurrency(b.total_labor)}</td>
-                  <td className="px-5 py-3 text-right font-bold text-fog-100">{formatCurrency(budgetNetTotal(b))}</td>
+                  {!isCredenciado && (
+                    <td className="px-5 py-3 text-right font-bold text-fog-100">{formatCurrency(budgetNetTotal(b))}</td>
+                  )}
                   <td className="px-5 py-3 text-right font-semibold text-brass-500">
-                    {formatCurrency(osLineFinance(budgetNetTotal(b), Number(b.credenciados?.torre_fee_percent ?? 0)).net)}
+                    {formatCurrency(budgetReceiveLine(b).net)}
                   </td>
                   <td className="px-5 py-3">
                     <button onClick={() => openDetail(b)} className="text-xs px-2 py-1 rounded border border-steel-600/25 text-steel-400 hover:border-brass-500/40 hover:text-brass-500 transition-colors">Ver</button>
@@ -629,13 +642,13 @@ export default function BudgetsPage() {
               </div>
             )}
 
-            <div className="bg-brass-500/10 rounded-xl p-4 grid grid-cols-2 sm:grid-cols-5 gap-3 text-center">
+            <div className={`bg-brass-500/10 rounded-xl p-4 grid grid-cols-2 ${isCredenciado ? 'sm:grid-cols-4' : 'sm:grid-cols-5'} gap-3 text-center`}>
               {[
                 { label: 'Peças', value: selectedBudget.total_parts },
                 { label: 'Serviços', value: selectedBudget.total_services },
                 { label: 'Material', value: selectedBudget.total_labor },
-                { label: 'Cliente paga', value: budgetNetTotal(selectedBudget) },
-                { label: 'Cred. recebe', value: osLineFinance(budgetNetTotal(selectedBudget), Number(selectedBudget.credenciados?.torre_fee_percent ?? 0)).net },
+                ...(!isCredenciado ? [{ label: 'Cliente paga', value: budgetNetTotal(selectedBudget) }] : []),
+                { label: isCredenciado ? 'Você recebe' : 'Cred. recebe', value: budgetReceiveLine(selectedBudget).net },
               ].map((s) => (
                 <div key={s.label}>
                   <p className="text-xs text-brass-500 mb-0.5">{s.label}</p>

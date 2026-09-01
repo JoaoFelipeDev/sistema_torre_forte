@@ -7,7 +7,7 @@ import CredenciadoAttachmentsPanel from '../../components/credenciados/Credencia
 import ExportModal from '../../components/ExportModal';
 import type { ExportColumn } from '../../lib/export';
 import { CREDENCIADO_TYPE_LABELS } from '../../lib/utils';
-import { PAYMENT_DAYS_OPTIONS } from '../../lib/credenciado-finance';
+import { DEFAULT_TAX_WITHHOLDING_PERCENT, PAYMENT_DAYS_OPTIONS } from '../../lib/credenciado-finance';
 import { useConfirm } from '../../components/ConfirmDialog';
 import { toast, getDeleteErrorMessage } from '../../lib/toast';
 import CnpjLookupField from '../../components/CnpjLookupField';
@@ -21,6 +21,7 @@ const EMPTY: Partial<Credenciado> = {
   payment_methods: '', pix_key: '', bank_name: '', bank_agency: '', bank_account: '', bank_account_type: '',
   torre_fee_percent: 0, payment_days_after_close: 45, cadastro_fee: 0,
   parts_discount_percent: 0, services_discount_percent: 0,
+  simples_nacional: false, tax_withholding_percent: DEFAULT_TAX_WITHHOLDING_PERCENT,
 };
 
 export default function CredenciadosPage() {
@@ -58,6 +59,7 @@ export default function CredenciadosPage() {
     const cadastro = Math.max(0, Number(form.cadastro_fee) || 0);
     const partsDisc = Math.min(100, Math.max(0, Number(form.parts_discount_percent) || 0));
     const servicesDisc = Math.min(100, Math.max(0, Number(form.services_discount_percent) || 0));
+    const withholding = Math.min(100, Math.max(0, Number(form.tax_withholding_percent) || 0));
     const payload = {
       ...form,
       torre_fee_percent: fee,
@@ -65,6 +67,8 @@ export default function CredenciadosPage() {
       cadastro_fee: cadastro,
       parts_discount_percent: partsDisc,
       services_discount_percent: servicesDisc,
+      simples_nacional: form.simples_nacional === true,
+      tax_withholding_percent: withholding,
     };
     if (editing) {
       const { error: e } = await supabase.from('credenciados').update({ ...payload, updated_at: new Date().toISOString() }).eq('id', editing.id);
@@ -292,7 +296,7 @@ export default function CredenciadosPage() {
                 min={0}
                 max={35}
               />
-              <p className="text-[11px] text-steel-500 mt-1">0 a 35% sobre o orçamento bruto aprovado.</p>
+              <p className="text-[11px] text-steel-500 mt-1">0 a 35% sobre o orçamento aprovado. Exibido ao credenciado como Desconto Gestor × Credenciado.</p>
             </div>
             <div>
               <label className="form-label">Prazo após fechamento</label>
@@ -314,6 +318,34 @@ export default function CredenciadosPage() {
                 onChange={(v) => setForm((prev) => ({ ...prev, cadastro_fee: v }))}
               />
               <p className="text-[11px] text-steel-500 mt-1">Descontada no extrato do mês em que houver movimento. Texto jurídico: pendente.</p>
+            </div>
+            <div className="col-span-2 flex items-start gap-3 rounded-lg border border-steel-600/20 bg-navy-800/30 px-3 py-2.5">
+              <input
+                id="simples_nacional"
+                type="checkbox"
+                className="mt-0.5"
+                checked={form.simples_nacional === true}
+                onChange={(e) => setForm((prev) => ({ ...prev, simples_nacional: e.target.checked }))}
+              />
+              <label htmlFor="simples_nacional" className="cursor-pointer">
+                <span className="text-sm font-medium text-fog-100">Optante pelo Simples Nacional</span>
+                <p className="text-[11px] text-steel-500 mt-0.5">Isenta a retenção de impostos federais no extrato e na cotação da oficina.</p>
+              </label>
+            </div>
+            <div className="col-span-2">
+              <label className="form-label">Retenção impostos federais (%)</label>
+              <PercentInput
+                value={form.tax_withholding_percent ?? DEFAULT_TAX_WITHHOLDING_PERCENT}
+                onChange={(v) => setForm((prev) => ({ ...prev, tax_withholding_percent: v }))}
+                min={0}
+                max={100}
+                disabled={form.simples_nacional === true}
+              />
+              <p className="text-[11px] text-steel-500 mt-1">
+                {form.simples_nacional
+                  ? 'Ignorada enquanto o credenciado for optante pelo Simples Nacional.'
+                  : `Padrão ${DEFAULT_TAX_WITHHOLDING_PERCENT.toLocaleString('pt-BR')}% (IR + PIS + COFINS + CSLL). Aplicada sobre o valor aprovado da OS.`}
+              </p>
             </div>
             <div>
               <label className="form-label">Desconto peças (%)</label>

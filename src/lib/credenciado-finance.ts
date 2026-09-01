@@ -23,8 +23,19 @@ export function computePaymentDueDate(
   return addDays(lastDayOfMonth(from), paymentDays);
 }
 
+export const DEFAULT_TAX_WITHHOLDING_PERCENT = 6.15;
+
 export function torreFeeAmount(gross: number, percent: number): number {
   return roundMoney(gross * (Math.min(35, Math.max(0, percent)) / 100));
+}
+
+export function taxWithholdingAmount(
+  gross: number,
+  percent: number,
+  simplesNacional: boolean,
+): number {
+  if (simplesNacional) return 0;
+  return roundMoney(gross * (Math.min(100, Math.max(0, percent)) / 100));
 }
 
 export function roundMoney(n: number): number {
@@ -72,9 +83,19 @@ export function monthKeyFromDate(from: string | Date | null | undefined): string
 export function osLineFinance(
   gross: number,
   feePercent: number,
+  withholdingPercent: number = 0,
+  simplesNacional: boolean = false,
 ) {
   const fee = torreFeeAmount(gross, feePercent);
-  return { gross, fee, net: roundMoney(gross - fee) };
+  const withholding = taxWithholdingAmount(gross, withholdingPercent, simplesNacional);
+  return {
+    gross,
+    fee,
+    withholding,
+    withholdingPercent: simplesNacional ? 0 : Math.min(100, Math.max(0, withholdingPercent)),
+    simplesNacional,
+    net: roundMoney(gross - fee - withholding),
+  };
 }
 
 /** Cadastro é cobrado uma vez por mês com movimento (OS faturada/paga). */
@@ -100,17 +121,25 @@ export function cadastroForMonths(
 
 export function statementForOrders(
   orders: Pick<ServiceOrder, 'approved_value' | 'status' | 'invoiced_at' | 'invoice_submitted_at'>[],
-  cred: Pick<Credenciado, 'torre_fee_percent' | 'cadastro_fee'>,
+  cred: Pick<Credenciado, 'torre_fee_percent' | 'cadastro_fee' | 'tax_withholding_percent' | 'simples_nacional'>,
 ) {
   const gross = orders.reduce((s, o) => s + (o.approved_value ?? 0), 0);
   const feePct = cred.torre_fee_percent ?? 0;
   const fee = torreFeeAmount(gross, feePct);
+  const simplesNacional = cred.simples_nacional === true;
+  const withholdingPct = simplesNacional
+    ? 0
+    : (cred.tax_withholding_percent ?? DEFAULT_TAX_WITHHOLDING_PERCENT);
+  const withholding = taxWithholdingAmount(gross, withholdingPct, simplesNacional);
   const cadastroInfo = cadastroForMonths(orders, cred.cadastro_fee ?? 0);
-  const net = roundMoney(gross - fee - cadastroInfo.total);
+  const net = roundMoney(gross - fee - withholding - cadastroInfo.total);
   return {
     gross,
     feePct,
     fee,
+    withholding,
+    withholdingPct,
+    simplesNacional,
     cadastro: cadastroInfo.total,
     cadastroMonths: cadastroInfo.months,
     net,

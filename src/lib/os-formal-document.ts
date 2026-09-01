@@ -1,12 +1,21 @@
 import { supabase } from './supabase';
 import { formatCurrency } from './utils';
-import { contractualNet, lineItemNet, summarizeBudgetItems } from './credenciado-finance';
+import {
+  contractualNet,
+  DEFAULT_TAX_WITHHOLDING_PERCENT,
+  lineItemGross,
+  lineItemNet,
+  osLineFinance,
+  summarizeBudgetItems,
+} from './credenciado-finance';
 
 export interface OsFormalDocumentItem {
   description: string;
   unit: string;
   quantity: number;
   unitPrice: number;
+  discountPercent: number;
+  grossPrice: number;
   totalPrice: number;
 }
 
@@ -32,9 +41,23 @@ export interface OsFormalDocumentData {
   items: OsFormalDocumentItem[];
   total: number;
   netTotal?: number;
+  partsGross?: number;
+  partsDiscount?: number;
+  servicesGross?: number;
+  servicesDiscount?: number;
+  laborGross?: number;
+  laborDiscount?: number;
   contractualDiscountPercent?: number;
   contractualDiscountAmount?: number;
   taxWithholding?: boolean;
+  /** Quando true, exibe desconto gestor × credenciado, retenção e líquido a receber. */
+  showReceiveBreakdown?: boolean;
+  torreFeePercent?: number;
+  torreFeeAmount?: number;
+  taxWithholdingPercent?: number;
+  taxWithholdingAmount?: number;
+  simplesNacional?: boolean;
+  receiveNet?: number;
   budgetNotes?: string;
   paymentMethods?: string;
   pixKey?: string;
@@ -43,6 +66,11 @@ export interface OsFormalDocumentData {
   bankAccount?: string;
   bankAccountType?: string;
 }
+
+export type OsFormalPrintOptions = {
+  /** Mostra breakdown do que o credenciado recebe (gestor + retenção). */
+  showReceiveBreakdown?: boolean;
+};
 
 type BudgetRow = {
   id: string;
@@ -65,6 +93,9 @@ type BudgetRow = {
     bank_agency?: string | null;
     bank_account?: string | null;
     bank_account_type?: string | null;
+    torre_fee_percent?: number | null;
+    tax_withholding_percent?: number | null;
+    simples_nacional?: boolean | null;
   };
 };
 
@@ -111,6 +142,7 @@ function itemUnit(itemType: string): string {
 export async function loadOsFormalDocument(
   serviceOrderId: string,
   preferredBudgetId?: string,
+  options: OsFormalPrintOptions = {},
 ): Promise<{ data: OsFormalDocumentData | null; error: string | null }> {
   const { data: os, error: osError } = await supabase
     .from('service_orders')
@@ -133,7 +165,8 @@ export async function loadOsFormalDocument(
     .select(`
       id, status, notes, total_value, contractual_discount_percent,
       credenciados(razao_social, cnpj, email, phone, address, city, state, contact_name,
-        payment_methods, pix_key, bank_name, bank_agency, bank_account, bank_account_type)
+        payment_methods, pix_key, bank_name, bank_agency, bank_account, bank_account_type,
+        torre_fee_percent, tax_withholding_percent, simples_nacional)
     `)
     .eq('service_order_id', serviceOrderId)
     .in('status', ['pendente', 'aprovado'])
@@ -184,30 +217,27 @@ export async function loadOsFormalDocument(
     assetLabel = (os.vessels as { name?: string }).name;
   }
 
-  const docItems: OsFormalDocumentItem[] = items.map((it) => ({
-    description: it.description,
-    unit: itemUnit(it.item_type),
+  const mappedItems = items.map((it) => ({
+    item_type: it.item_type,
     quantity: Number(it.quantity),
-    unitPrice: Number(it.unit_price),
-    totalPrice: lineItemNet({
-      item_type: it.item_type,
-      quantity: Number(it.quantity),
-      unit_price: Number(it.unit_price),
-      discount_percent: Number(it.discount_percent ?? 0),
-      labor_minutes: it.labor_minutes != null ? Number(it.labor_minutes) : null,
-      hourly_rate: it.hourly_rate != null ? Number(it.hourly_rate) : null,
-    }),
+    unit_price: Number(it.unit_price),
+    discount_percent: Number(it.discount_percent ?? 0),
+    labor_minutes: it.labor_minutes != null ? Number(it.labor_minutes) : null,
+    hourly_rate: it.hourly_rate != null ? Number(it.hourly_rate) : null,
+  }));
+
+  const docItems: OsFormalDocumentItem[] = mappedItems.map((it, idx) => ({
+    description: items[idx].description,
+    unit: itemUnit(it.item_type),
+    quantity: it.quantity,
+    unitPrice: it.unit_price,
+    discountPercent: it.discount_percent ?? 0,
+    grossPrice: lineItemGross(it),
+    totalPrice: lineItemNet(it),
   }));
 
   const summary = summarizeBudgetItems(
-    items.map((it) => ({
-      item_type: it.item_type,
-      quantity: Number(it.quantity),
-      unit_price: Number(it.unit_price),
-      discount_percent: Number(it.discount_percent ?? 0),
-      labor_minutes: it.labor_minutes != null ? Number(it.labor_minutes) : null,
-      hourly_rate: it.hourly_rate != null ? Number(it.hourly_rate) : null,
-    })),
+    mappedItems,
     Number(budget.contractual_discount_percent ?? 0),
   );
 
@@ -219,6 +249,14 @@ export async function loadOsFormalDocument(
   const discountPct = Number(budget.contractual_discount_percent ?? contract?.contractual_discount_percent ?? 0);
   const grossTotal = summary.subtotal;
   const netTotal = contractualNet(grossTotal, discountPct);
+
+  const showReceiveBreakdown = options.showReceiveBreakdown === true;
+  const feePct = Number(cred.torre_fee_percent ?? 0);
+  const simplesNacional = cred.simples_nacional === true;
+  const withholdingPct = simplesNacional
+    ? 0
+    : Number(cred.tax_withholding_percent ?? DEFAULT_TAX_WITHHOLDING_PERCENT);
+  const receive = osLineFinance(netTotal, feePct, withholdingPct, simplesNacional);
 
   return {
     data: {
@@ -233,9 +271,22 @@ export async function loadOsFormalDocument(
       items: docItems,
       total: grossTotal,
       netTotal,
+      partsGross: summary.partsGross,
+      partsDiscount: summary.partsDiscount,
+      servicesGross: summary.servicesGross,
+      servicesDiscount: summary.servicesDiscount,
+      laborGross: summary.laborGross,
+      laborDiscount: summary.laborDiscount,
       contractualDiscountPercent: discountPct,
       contractualDiscountAmount: summary.contractualDiscount,
       taxWithholding: contract?.tax_withholding === true,
+      showReceiveBreakdown,
+      torreFeePercent: feePct,
+      torreFeeAmount: receive.fee,
+      taxWithholdingPercent: receive.withholdingPercent,
+      taxWithholdingAmount: receive.withholding,
+      simplesNacional,
+      receiveNet: receive.net,
       budgetNotes: budget.notes ?? undefined,
       paymentMethods: cred.payment_methods ?? 'Boleto, transferência bancária, dinheiro, cartão de crédito, cartão de débito ou PIX.',
       pixKey: cred.pix_key ?? cred.cnpj ?? undefined,
@@ -287,6 +338,7 @@ export function printOsFormalDocument(data: OsFormalDocumentData): { ok: true } 
         <td class="center">${esc(it.unit)}</td>
         <td class="right">${formatCurrency(it.unitPrice)}</td>
         <td class="center">${it.quantity.toLocaleString('pt-BR', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}</td>
+        <td class="right">${it.discountPercent > 0 ? `${it.discountPercent.toLocaleString('pt-BR')}%` : '—'}</td>
         <td class="right">${formatCurrency(it.totalPrice)}</td>
       </tr>`,
     )
@@ -300,6 +352,47 @@ export function printOsFormalDocument(data: OsFormalDocumentData): { ok: true } 
     data.pixKey ? `<p><strong>PIX</strong> ${esc(data.pixKey)}</p>` : '',
     data.credenciado.cnpj ? `<p><strong>Titular (CNPJ):</strong> ${esc(data.credenciado.cnpj)}</p>` : '',
   ].filter(Boolean).join('');
+
+  const totalsLines: string[] = [];
+  if ((data.partsGross ?? 0) > 0) {
+    totalsLines.push(`<div class="tot-line"><span>Peças</span><span>${formatCurrency(data.partsGross ?? 0)}</span></div>`);
+  }
+  if ((data.partsDiscount ?? 0) > 0) {
+    totalsLines.push(`<div class="tot-line muted"><span>Desc. peças</span><span>− ${formatCurrency(data.partsDiscount ?? 0)}</span></div>`);
+  }
+  if ((data.servicesGross ?? 0) > 0) {
+    totalsLines.push(`<div class="tot-line"><span>Serviços</span><span>${formatCurrency(data.servicesGross ?? 0)}</span></div>`);
+  }
+  if ((data.servicesDiscount ?? 0) > 0) {
+    totalsLines.push(`<div class="tot-line muted"><span>Desc. serviços</span><span>− ${formatCurrency(data.servicesDiscount ?? 0)}</span></div>`);
+  }
+  if ((data.laborGross ?? 0) > 0) {
+    totalsLines.push(`<div class="tot-line"><span>Material</span><span>${formatCurrency(data.laborGross ?? 0)}</span></div>`);
+  }
+  if ((data.laborDiscount ?? 0) > 0) {
+    totalsLines.push(`<div class="tot-line muted"><span>Desc. material</span><span>− ${formatCurrency(data.laborDiscount ?? 0)}</span></div>`);
+  }
+  totalsLines.push(`<div class="tot-line"><span>Subtotal com descontos</span><span>${formatCurrency(data.total)}</span></div>`);
+  if ((data.contractualDiscountPercent ?? 0) > 0) {
+    totalsLines.push(
+      `<div class="tot-line muted"><span>Desc. contratual (${(data.contractualDiscountPercent ?? 0).toLocaleString('pt-BR')}%)</span><span>− ${formatCurrency(data.contractualDiscountAmount ?? 0)}</span></div>`,
+    );
+  }
+  totalsLines.push(`<div class="tot-line strong"><span>Valor da OS</span><span>${formatCurrency(data.netTotal ?? data.total)}</span></div>`);
+
+  if (data.showReceiveBreakdown) {
+    totalsLines.push(
+      `<div class="tot-line muted"><span>(−) Desconto Gestor × Credenciado (${(data.torreFeePercent ?? 0).toLocaleString('pt-BR')}%)</span><span>− ${formatCurrency(data.torreFeeAmount ?? 0)}</span></div>`,
+    );
+    if (data.simplesNacional) {
+      totalsLines.push(`<div class="tot-line muted"><span>Retenção impostos federais</span><span>Isento (Simples Nacional)</span></div>`);
+    } else {
+      totalsLines.push(
+        `<div class="tot-line muted"><span>(−) Retenção impostos federais (${(data.taxWithholdingPercent ?? 0).toLocaleString('pt-BR')}%)</span><span>− ${formatCurrency(data.taxWithholdingAmount ?? 0)}</span></div>`,
+      );
+    }
+    totalsLines.push(`<div class="tot-line net"><span>Você recebe (estimado)</span><span>${formatCurrency(data.receiveNet ?? 0)}</span></div>`);
+  }
 
   const html = `<!DOCTYPE html>
 <html lang="pt-BR">
@@ -325,10 +418,14 @@ export function printOsFormalDocument(data: OsFormalDocumentData): { ok: true } 
   table.services { width: 100%; border-collapse: collapse; margin-top: 6px; }
   table.services th { background: #1e3a5f; color: #fff; font-size: 9px; padding: 7px 6px; text-align: left; border: 1px solid #1e3a5f; }
   table.services td { border: 1px solid #ddd; padding: 7px 6px; vertical-align: top; font-size: 10px; }
-  table.services td.desc { width: 46%; }
+  table.services td.desc { width: 40%; }
   table.services td.center { text-align: center; white-space: nowrap; }
   table.services td.right { text-align: right; white-space: nowrap; }
-  .total-row { margin-top: 10px; text-align: right; font-size: 13px; font-weight: 700; }
+  .totals { margin-top: 12px; width: 360px; margin-left: auto; font-size: 11px; }
+  .tot-line { display: flex; justify-content: space-between; gap: 16px; padding: 3px 0; }
+  .tot-line.muted { color: #555; }
+  .tot-line.strong { font-weight: 700; border-top: 1px solid #ddd; margin-top: 4px; padding-top: 6px; }
+  .tot-line.net { font-weight: 700; font-size: 13px; border-top: 1px solid #333; margin-top: 4px; padding-top: 6px; }
   .payment-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 8px; }
   .payment-box { border: 1px solid #e5e7eb; padding: 10px 12px; border-radius: 4px; min-height: 80px; }
   .payment-box h4 { font-size: 10px; text-transform: uppercase; color: #555; margin-bottom: 6px; }
@@ -360,18 +457,12 @@ export function printOsFormalDocument(data: OsFormalDocumentData): { ok: true } 
     <div class="doc-subtitle">${esc(data.title)}</div>
     <div class="party-box">${partyBlock(data.client, 'Cliente')}${data.assetLabel ? `<p style="margin-top:8px;font-size:10px;color:#555;"><strong>Ativo:</strong> ${esc(data.assetLabel)}</p>` : ''}${data.contractNumber ? `<p style="font-size:10px;color:#555;"><strong>Contrato:</strong> ${esc(data.contractNumber)}</p>` : ''}</div>
     ${data.description ? `<p class="notes" style="margin-bottom:12px;">${esc(data.description)}</p>` : ''}
-    <div class="section-title">Serviços</div>
+    <div class="section-title">Itens</div>
     <table class="services">
-      <thead><tr><th>Descrição</th><th>Unidade</th><th>Preço unitário</th><th>Qtd.</th><th>Preço</th></tr></thead>
+      <thead><tr><th>Descrição</th><th>Unidade</th><th>Preço unitário</th><th>Qtd.</th><th>Desc. %</th><th>Preço</th></tr></thead>
       <tbody>${rowsHtml}</tbody>
     </table>
-    <div class="total-row">
-      ${data.contractualDiscountPercent && data.contractualDiscountPercent > 0
-        ? `<div>Subtotal ${formatCurrency(data.total)}</div>
-           <div>Desc. contratual (${data.contractualDiscountPercent.toLocaleString('pt-BR')}%) − ${formatCurrency(data.contractualDiscountAmount ?? 0)}</div>
-           <div>Total líquido ${formatCurrency(data.netTotal ?? data.total)}</div>`
-        : `Total ${formatCurrency(data.netTotal ?? data.total)}`}
-    </div>
+    <div class="totals">${totalsLines.join('')}</div>
     ${data.taxWithholding ? '<p class="notes" style="color:#9a3412;"><strong>Atenção:</strong> o destinatário retém impostos federais (IR, PIS, COFINS, CSLL). Destaque as retenções na nota fiscal.</p>' : ''}
     <div class="section-title">Pagamento</div>
     <div class="payment-grid">
@@ -405,8 +496,9 @@ export function printOsFormalDocument(data: OsFormalDocumentData): { ok: true } 
 export async function printOsFormalDocumentById(
   serviceOrderId: string,
   budgetId?: string,
+  options: OsFormalPrintOptions = {},
 ): Promise<{ ok: true } | { ok: false; error: string }> {
-  const { data, error } = await loadOsFormalDocument(serviceOrderId, budgetId);
+  const { data, error } = await loadOsFormalDocument(serviceOrderId, budgetId, options);
   if (error || !data) return { ok: false, error: error ?? 'Não foi possível carregar o documento.' };
   return printOsFormalDocument(data);
 }

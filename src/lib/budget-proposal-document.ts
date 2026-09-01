@@ -1,5 +1,5 @@
 import { formatCurrency } from './utils';
-import { lineItemNet, summarizeBudgetItems } from './credenciado-finance';
+import { lineItemNet, osLineFinance, summarizeBudgetItems } from './credenciado-finance';
 import { BUDGET_ITEM_TYPE_LABELS, BUDGET_ITEM_TYPE_ORDER, BUDGET_SECTION_LABELS } from './budget-item-types';
 
 export interface BudgetProposalPrintItem {
@@ -28,6 +28,11 @@ export interface BudgetProposalPrintData {
   notes?: string;
   /** Contrato com retenção de impostos federais na NF (exibe aviso no rodapé). */
   taxWithholding?: boolean;
+  /** Desconto gestor × credenciado (%). */
+  torreFeePercent?: number;
+  /** Retenção federal (%) — ignorada se simplesNacional. */
+  taxWithholdingPercent?: number;
+  simplesNacional?: boolean;
 }
 
 function esc(value: string | undefined | null): string {
@@ -100,6 +105,12 @@ export function printBudgetProposal(
       ${sectionItems.map(itemRow).join('')}`;
   }).join('');
 
+  const feePct = data.torreFeePercent ?? 0;
+  const simples = data.simplesNacional === true;
+  const withholdingPct = data.taxWithholdingPercent ?? 0;
+  const receive = osLineFinance(summary.net, feePct, withholdingPct, simples);
+  const showReceive = data.torreFeePercent != null || data.taxWithholdingPercent != null || data.simplesNacional != null;
+
   const html = `<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -120,8 +131,9 @@ export function printBudgetProposal(
   tr.section td { background: #e8eef5; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; font-size: 9px; }
   tr.section .section-total { float: right; text-transform: none; }
   .tax-note { margin-top: 12px; padding: 6px 8px; background: #f3f4f6; border: 1px solid #d4d4d4; font-size: 9px; }
-  .totals { margin-top: 12px; width: 300px; margin-left: auto; font-size: 10px; }
+  .totals { margin-top: 12px; width: 340px; margin-left: auto; font-size: 10px; }
   .totals div { display: flex; justify-content: space-between; padding: 3px 0; }
+  .totals .muted { color: #555; }
   .totals .net { font-weight: 700; font-size: 12px; border-top: 1px solid #333; margin-top: 4px; padding-top: 6px; }
 </style>
 </head>
@@ -142,14 +154,20 @@ export function printBudgetProposal(
   </table>
   <div class="totals">
     <div><span>Peças</span><span>${formatCurrency(summary.partsGross)}</span></div>
-    ${summary.partsDiscount > 0 ? `<div><span>Desc. peças</span><span>- ${formatCurrency(summary.partsDiscount)}</span></div>` : ''}
+    ${summary.partsDiscount > 0 ? `<div class="muted"><span>Desc. peças</span><span>- ${formatCurrency(summary.partsDiscount)}</span></div>` : ''}
     <div><span>Serviços</span><span>${formatCurrency(summary.servicesGross)}</span></div>
-    ${summary.servicesDiscount > 0 ? `<div><span>Desc. serviços</span><span>- ${formatCurrency(summary.servicesDiscount)}</span></div>` : ''}
+    ${summary.servicesDiscount > 0 ? `<div class="muted"><span>Desc. serviços</span><span>- ${formatCurrency(summary.servicesDiscount)}</span></div>` : ''}
     <div><span>Material</span><span>${formatCurrency(summary.laborGross)}</span></div>
-    ${summary.laborDiscount > 0 ? `<div><span>Desc. material</span><span>- ${formatCurrency(summary.laborDiscount)}</span></div>` : ''}
-    <div><span>Subtotal</span><span>${formatCurrency(summary.subtotal)}</span></div>
-    ${summary.contractualDiscount > 0 ? `<div><span>Desc. contratual (${summary.contractualDiscountPercent.toLocaleString('pt-BR')}%)</span><span>- ${formatCurrency(summary.contractualDiscount)}</span></div>` : ''}
-    <div class="net"><span>Total líquido</span><span>${formatCurrency(summary.net)}</span></div>
+    ${summary.laborDiscount > 0 ? `<div class="muted"><span>Desc. material</span><span>- ${formatCurrency(summary.laborDiscount)}</span></div>` : ''}
+    <div><span>Subtotal com descontos</span><span>${formatCurrency(summary.subtotal)}</span></div>
+    ${summary.contractualDiscount > 0 ? `<div class="muted"><span>Desc. contratual (${summary.contractualDiscountPercent.toLocaleString('pt-BR')}%)</span><span>- ${formatCurrency(summary.contractualDiscount)}</span></div>` : ''}
+    ${showReceive ? `
+    <div class="muted"><span>(−) Desconto Gestor × Credenciado (${feePct.toLocaleString('pt-BR')}%)</span><span>- ${formatCurrency(receive.fee)}</span></div>
+    ${simples
+      ? '<div class="muted"><span>Retenção impostos federais</span><span>Isento (Simples Nacional)</span></div>'
+      : `<div class="muted"><span>(−) Retenção impostos federais (${receive.withholdingPercent.toLocaleString('pt-BR')}%)</span><span>- ${formatCurrency(receive.withholding)}</span></div>`}
+    <div class="net"><span>Você recebe (estimado)</span><span>${formatCurrency(receive.net)}</span></div>
+    ` : `<div class="net"><span>Total líquido</span><span>${formatCurrency(summary.net)}</span></div>`}
   </div>
   ${data.taxWithholding ? '<p class="tax-note"><strong>Retenção de impostos:</strong> o destinatário deste contrato retém impostos federais (IR, PIS, COFINS, CSLL etc.) na nota fiscal, conforme legislação aplicável.</p>' : ''}
   ${data.notes ? `<p style="margin-top:16px;"><strong>Observações:</strong><br>${esc(data.notes)}</p>` : ''}

@@ -5,6 +5,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { Credenciado, CredenciadoDocCategory } from '../../types';
 import CredenciadoAttachmentsPanel from '../../components/credenciados/CredenciadoAttachmentsPanel';
 import { formatCurrency, formatDatetime } from '../../lib/utils';
+import { DEFAULT_TAX_WITHHOLDING_PERCENT } from '../../lib/credenciado-finance';
 import { toast } from '../../lib/toast';
 import { useConfirm } from '../../components/ConfirmDialog';
 
@@ -117,6 +118,10 @@ export default function CredenciadoContractPage() {
   const fee = cred.torre_fee_percent ?? 0;
   const days = cred.payment_days_after_close ?? 45;
   const cadastro = cred.cadastro_fee ?? 0;
+  const partsDisc = cred.parts_discount_percent ?? 0;
+  const servicesDisc = cred.services_discount_percent ?? 0;
+  const simplesNacional = cred.simples_nacional === true;
+  const withholdingPct = cred.tax_withholding_percent ?? DEFAULT_TAX_WITHHOLDING_PERCENT;
 
   return (
     <div className="p-6 space-y-6 max-w-4xl">
@@ -132,9 +137,9 @@ export default function CredenciadoContractPage() {
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="card p-4">
-          <p className="text-xs text-steel-400">Taxa Torre</p>
+          <p className="text-xs text-steel-400">Desconto Gestor × Credenciado</p>
           <p className="text-xl font-bold text-fog-100 mt-1">{fee.toLocaleString('pt-BR')}%</p>
-          <p className="text-[11px] text-steel-500 mt-1">Sobre o orçamento bruto aprovado da OS.</p>
+          <p className="text-[11px] text-steel-500 mt-1">Sobre o valor aprovado da OS.</p>
         </div>
         <div className="card p-4">
           <p className="text-xs text-steel-400">Prazo após fechamento</p>
@@ -145,6 +150,30 @@ export default function CredenciadoContractPage() {
           <p className="text-xs text-steel-400">Manutenção de cadastro</p>
           <p className="text-xl font-bold text-fog-100 mt-1">{formatCurrency(cadastro)}</p>
           <p className="text-[11px] text-steel-500 mt-1">Descontada no extrato do mês com movimento.</p>
+        </div>
+        <div className="card p-4">
+          <p className="text-xs text-steel-400">Retenção impostos federais</p>
+          {simplesNacional ? (
+            <>
+              <p className="text-xl font-bold text-fog-100 mt-1">Isento</p>
+              <p className="text-[11px] text-steel-500 mt-1">Optante pelo Simples Nacional.</p>
+            </>
+          ) : (
+            <>
+              <p className="text-xl font-bold text-fog-100 mt-1">{withholdingPct.toLocaleString('pt-BR')}%</p>
+              <p className="text-[11px] text-steel-500 mt-1">IR, PIS, COFINS e CSLL sobre o valor aprovado.</p>
+            </>
+          )}
+        </div>
+        <div className="card p-4">
+          <p className="text-xs text-steel-400">Desconto peças</p>
+          <p className="text-xl font-bold text-fog-100 mt-1">{partsDisc.toLocaleString('pt-BR')}%</p>
+          <p className="text-[11px] text-steel-500 mt-1">Fallback da oficina quando o contrato do cliente não define o desconto.</p>
+        </div>
+        <div className="card p-4">
+          <p className="text-xs text-steel-400">Desconto serviços / M.O.</p>
+          <p className="text-xl font-bold text-fog-100 mt-1">{servicesDisc.toLocaleString('pt-BR')}%</p>
+          <p className="text-[11px] text-steel-500 mt-1">Fallback da oficina quando o contrato do cliente não define o desconto.</p>
         </div>
       </div>
 

@@ -13,7 +13,7 @@ import { toast } from '../../lib/toast';
 import { submitBudgetProposal } from '../../lib/budget-submit';
 import { printBudgetProposal } from '../../lib/budget-proposal-document';
 import { resolveQuoteDiscounts } from '../../lib/finance';
-import { lineItemNet, osLineFinance, summarizeBudgetItems } from '../../lib/credenciado-finance';
+import { DEFAULT_TAX_WITHHOLDING_PERCENT, lineItemNet, osLineFinance, summarizeBudgetItems } from '../../lib/credenciado-finance';
 import { printOsFormalDocumentById } from '../../lib/os-formal-document';
 import {
   consumeOpenInvoiceOsId,
@@ -98,6 +98,60 @@ function discountForType(
   return itemType === 'peca' ? discounts.parts : discounts.services;
 }
 
+function ReceiveEstimate({
+  gross,
+  feePercent,
+  withholdingPercent,
+  simplesNacional,
+  cadastroFee = 0,
+  showCadastroNote = false,
+  showGross = true,
+}: {
+  gross: number;
+  feePercent: number;
+  withholdingPercent: number;
+  simplesNacional: boolean;
+  cadastroFee?: number;
+  showCadastroNote?: boolean;
+  showGross?: boolean;
+}) {
+  const line = osLineFinance(gross, feePercent, withholdingPercent, simplesNacional);
+  return (
+    <div className="space-y-1.5 text-sm">
+      {showGross && (
+        <div className="flex justify-between">
+          <span className="text-steel-400">Subtotal com descontos do contrato</span>
+          <span className="text-ink">{formatCurrency(line.gross)}</span>
+        </div>
+      )}
+      <div className="flex justify-between text-steel-400">
+        <span>(−) Desconto Gestor × Credenciado ({feePercent.toLocaleString('pt-BR')}%)</span>
+        <span>- {formatCurrency(line.fee)}</span>
+      </div>
+      {simplesNacional ? (
+        <div className="flex justify-between text-steel-400">
+          <span>Retenção impostos federais</span>
+          <span>Isento (Simples Nacional)</span>
+        </div>
+      ) : (
+        <div className="flex justify-between text-steel-400">
+          <span>(−) Retenção impostos federais ({line.withholdingPercent.toLocaleString('pt-BR')}%)</span>
+          <span>- {formatCurrency(line.withholding)}</span>
+        </div>
+      )}
+      <div className="flex justify-between font-bold text-base pt-1 border-t border-steel-600/25">
+        <span>Você recebe (estimado)</span>
+        <span className="text-ink">{formatCurrency(line.net)}</span>
+      </div>
+      {showCadastroNote && (
+        <p className="text-[11px] text-steel-500">
+          Taxa de manutenção de cadastro ({formatCurrency(cadastroFee)}) é cobrada 1× no mês com movimento, no extrato financeiro — não por OS.
+        </p>
+      )}
+    </div>
+  );
+}
+
 function makeEmptyItem(discounts: CredenciadoDiscounts, itemType: BudgetFormItem['item_type'] = 'peca'): BudgetFormItem {
   return {
     ...EMPTY_ITEM,
@@ -117,6 +171,9 @@ export default function CredenciadoServiceOrders() {
   const [credenciadoDiscounts, setCredenciadoDiscounts] = useState<CredenciadoDiscounts>({ parts: 0, services: 0 });
   const [quoteDiscountSource, setQuoteDiscountSource] = useState<'contract' | 'credenciado'>('credenciado');
   const [torreFeePercent, setTorreFeePercent] = useState(0);
+  const [taxWithholdingPercent, setTaxWithholdingPercent] = useState(DEFAULT_TAX_WITHHOLDING_PERCENT);
+  const [simplesNacional, setSimplesNacional] = useState(false);
+  const [cadastroFee, setCadastroFee] = useState(0);
   const [invoiceModalOS, setInvoiceModalOS] = useState<OSWithRelations | null>(null);
   const [invoiceNumber, setInvoiceNumber] = useState('');
   const [invoiceChecklist, setInvoiceChecklist] = useState({ hasPhoto: false, hasNf: false });
@@ -137,18 +194,27 @@ export default function CredenciadoServiceOrders() {
     if (!credId) return;
     setLoading(true);
 
-    const [{ orders: loaded, error: loadError }, { data: myBudgets }] = await Promise.all([
+    const [{ orders: loaded, error: loadError }, { data: myBudgets }, { data: credRow }] = await Promise.all([
       fetchCredenciadoServiceOrders(credId),
       supabase
         .from('budgets')
         .select('service_order_id')
         .eq('credenciado_id', credId)
         .in('status', ['pendente', 'aprovado']),
+      supabase
+        .from('credenciados')
+        .select('*')
+        .eq('id', credId)
+        .maybeSingle(),
     ]);
 
     if (loadError) toast.error(loadError);
     setOrders(loaded);
     setMyBudgetOsIds(new Set((myBudgets ?? []).map((b) => b.service_order_id)));
+    setTorreFeePercent(Number(credRow?.torre_fee_percent ?? 0));
+    setTaxWithholdingPercent(Number(credRow?.tax_withholding_percent ?? DEFAULT_TAX_WITHHOLDING_PERCENT));
+    setSimplesNacional(credRow?.simples_nacional === true);
+    setCadastroFee(Number(credRow?.cadastro_fee ?? 0));
     setLoading(false);
   }, [profile?.credenciado_id]);
 
@@ -354,7 +420,7 @@ export default function CredenciadoServiceOrders() {
     if (credId) {
       const { data } = await supabase
         .from('credenciados')
-        .select('parts_discount_percent, services_discount_percent, torre_fee_percent')
+        .select('*')
         .eq('id', credId)
         .maybeSingle();
       credDefaults = {
@@ -362,9 +428,15 @@ export default function CredenciadoServiceOrders() {
         services: Number(data?.services_discount_percent ?? 0),
       };
       setTorreFeePercent(Number(data?.torre_fee_percent ?? 0));
+      setTaxWithholdingPercent(Number(data?.tax_withholding_percent ?? DEFAULT_TAX_WITHHOLDING_PERCENT));
+      setSimplesNacional(data?.simples_nacional === true);
+      setCadastroFee(Number(data?.cadastro_fee ?? 0));
     }
 
-    const resolved = resolveQuoteDiscounts(os.contracts ?? null, credDefaults);
+    const resolved = resolveQuoteDiscounts(os.contracts ?? null, {
+      parts_discount_percent: credDefaults.parts,
+      services_discount_percent: credDefaults.services,
+    });
     setCredenciadoDiscounts({ parts: resolved.parts, services: resolved.services });
     setQuoteDiscountSource(resolved.source);
     setBudgetForm({
@@ -528,7 +600,7 @@ export default function CredenciadoServiceOrders() {
   }
 
   async function handlePrintFormal(osId: string) {
-    const result = await printOsFormalDocumentById(osId);
+    const result = await printOsFormalDocumentById(osId, undefined, { showReceiveBreakdown: true });
     if (!result.ok) toast.error(result.error);
   }
 
@@ -627,7 +699,9 @@ export default function CredenciadoServiceOrders() {
                   </div>
                   <div className="flex items-center gap-3 flex-shrink-0 ml-4">
                     {os.approved_value > 0 && (
-                      <span className="text-sm font-bold text-ink">{formatCurrency(os.approved_value)}</span>
+                      <span className="text-sm font-bold text-ink">
+                        {formatCurrency(osLineFinance(os.approved_value, torreFeePercent, taxWithholdingPercent, simplesNacional).net)}
+                      </span>
                     )}
                     {isExpanded ? <ChevronUp size={16} className="text-steel-500" /> : <ChevronDown size={16} className="text-steel-500" />}
                   </div>
@@ -651,9 +725,16 @@ export default function CredenciadoServiceOrders() {
                         </div>
                       )}
                       {os.approved_value > 0 && (
-                        <div>
-                          <p className="text-xs text-steel-500 uppercase font-semibold mb-1">Valor Aprovado</p>
-                          <p className="text-ink font-bold">{formatCurrency(os.approved_value)}</p>
+                        <div className="col-span-2 lg:col-span-3 rounded-lg border border-steel-600/20 bg-navy-800/30 px-3 py-3">
+                          <p className="text-xs text-steel-500 uppercase font-semibold mb-2">Valor a receber</p>
+                          <ReceiveEstimate
+                            gross={os.approved_value}
+                            feePercent={torreFeePercent}
+                            withholdingPercent={taxWithholdingPercent}
+                            simplesNacional={simplesNacional}
+                            cadastroFee={cadastroFee}
+                            showCadastroNote
+                          />
                         </div>
                       )}
                       {os.execution_deadline && (
@@ -1037,7 +1118,7 @@ export default function CredenciadoServiceOrders() {
             {budgetSummary.laborGross > 0 && <div className="flex justify-between"><span className="text-steel-400">Material</span><span>{formatCurrency(budgetSummary.laborGross)}</span></div>}
             {budgetSummary.laborDiscount > 0 && <div className="flex justify-between text-steel-500"><span>Desc. material</span><span>- {formatCurrency(budgetSummary.laborDiscount)}</span></div>}
             <div className="flex justify-between pt-1 border-t border-steel-600/25">
-              <span className="text-steel-400">Subtotal líquido</span>
+              <span className="text-steel-400">Subtotal com descontos do contrato</span>
               <span>{formatCurrency(grandTotal)}</span>
             </div>
             {contractDiscount > 0 && (
@@ -1051,17 +1132,16 @@ export default function CredenciadoServiceOrders() {
                 <p className="text-[11px] text-steel-500">Aplicado automaticamente pelo contrato. A oficina não altera este percentual.</p>
               </>
             )}
-            <div className="flex justify-between font-bold text-base pt-2 border-t border-steel-600/25">
-              <span>O cliente paga</span>
-              <span className="text-emerald-700">{formatCurrency(netTotal)}</span>
-            </div>
-            <div className="flex justify-between text-sm">
-              <span className="text-steel-400">Taxa Torre ({torreFeePercent.toLocaleString('pt-BR')}%)</span>
-              <span className="text-steel-400">- {formatCurrency(osLineFinance(netTotal, torreFeePercent).fee)}</span>
-            </div>
-            <div className="flex justify-between font-bold text-base">
-              <span>Você recebe</span>
-              <span className="text-brass-500">{formatCurrency(osLineFinance(netTotal, torreFeePercent).net)}</span>
+            <div className="pt-2 border-t border-steel-600/25">
+              <ReceiveEstimate
+                gross={netTotal}
+                feePercent={torreFeePercent}
+                withholdingPercent={taxWithholdingPercent}
+                simplesNacional={simplesNacional}
+                cadastroFee={cadastroFee}
+                showCadastroNote
+                showGross={false}
+              />
             </div>
           </div>
 
@@ -1091,6 +1171,9 @@ export default function CredenciadoServiceOrders() {
                   items: parsed,
                   notes: budgetForm.notes,
                   taxWithholding: !!budgetModalOS.contracts?.tax_withholding,
+                  torreFeePercent,
+                  taxWithholdingPercent,
+                  simplesNacional,
                 });
                 if (!result.ok) toast.error(result.error);
               }}
@@ -1185,9 +1268,16 @@ export default function CredenciadoServiceOrders() {
                 o valor entra em <strong className="text-ink">Financeiro → A receber</strong> e o prazo de pagamento passa a contar.
               </p>
               {invoiceModalOS.approved_value > 0 && (
-                <p className="text-sm font-semibold text-ink mt-2">
-                  Valor aprovado: {formatCurrency(invoiceModalOS.approved_value)}
-                </p>
+                <div className="mt-3 pt-3 border-t border-accent-gray">
+                  <ReceiveEstimate
+                    gross={invoiceModalOS.approved_value}
+                    feePercent={torreFeePercent}
+                    withholdingPercent={taxWithholdingPercent}
+                    simplesNacional={simplesNacional}
+                    cadastroFee={cadastroFee}
+                    showCadastroNote
+                  />
+                </div>
               )}
             </div>
 

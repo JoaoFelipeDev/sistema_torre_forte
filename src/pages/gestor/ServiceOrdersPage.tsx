@@ -546,7 +546,11 @@ export default function ServiceOrdersPage() {
   async function handlePrintFormalOs() {
     if (!selectedOS) return;
     setPrintingFormal(true);
-    const result = await printOsFormalDocumentById(selectedOS.id, selectedOS.approved_budget_id ?? undefined);
+    const result = await printOsFormalDocumentById(
+      selectedOS.id,
+      selectedOS.approved_budget_id ?? undefined,
+      { showReceiveBreakdown: true },
+    );
     setPrintingFormal(false);
     if (!result.ok) toast.error(result.error);
   }

@@ -232,6 +232,8 @@ export interface Credenciado {
   cadastro_fee?: number;
   parts_discount_percent?: number;
   services_discount_percent?: number;
+  simples_nacional?: boolean;
+  tax_withholding_percent?: number;
   agreement_accepted_at?: string | null;
   agreement_accepted_by?: string | null;
 }
