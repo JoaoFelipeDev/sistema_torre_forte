@@ -6,6 +6,7 @@ import Modal from '../../components/Modal';
 import { useConfirm } from '../../components/ConfirmDialog';
 import { useAuth } from '../../contexts/AuthContext';
 import { toast } from '../../lib/toast';
+import HorizontalScrollArea from '../../components/ui/HorizontalScrollArea';
 
 interface ProfileRow extends Profile {
   clients?: { razao_social: string } | null;
@@ -412,7 +413,7 @@ export default function UsersPage() {
         {loading ? (
           <div className="flex items-center justify-center py-16"><Loader2 size={24} className="animate-spin text-brass-500" /></div>
         ) : (
-          <div className="overflow-x-auto">
+          <HorizontalScrollArea>
           <table className="w-full min-w-[720px] text-sm table-divider">
             <thead>
               <tr className="bg-navy-800/50 border-b border-steel-600/20">
@@ -476,7 +477,7 @@ export default function UsersPage() {
               )}
             </tbody>
           </table>
-          </div>
+          </HorizontalScrollArea>
         )}
       </div>
 

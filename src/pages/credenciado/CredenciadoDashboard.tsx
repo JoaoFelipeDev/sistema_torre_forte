@@ -20,6 +20,7 @@ import {
   OPEN_STATUSES, DONE_STATUSES,
   buildOsTrendData, buildStatusDonut, buildLabeledDonut, completionPercent, computeLeadOrCompletion,
 } from '../../lib/dashboard-charts';
+import HorizontalScrollArea from '../../components/ui/HorizontalScrollArea';
 
 export default function CredenciadoDashboard() {
   const { profile } = useAuth();
@@ -246,7 +247,7 @@ export default function CredenciadoDashboard() {
           <h3 className="text-xs font-display font-semibold text-fog-100 uppercase tracking-wider">Solicitações Recentes</h3>
           <span className="text-xs text-steel-500">{orders.length} total</span>
         </div>
-        <div className="overflow-x-auto">
+        <HorizontalScrollArea>
           <table className="w-full min-w-[720px] text-sm table-divider">
             <thead>
               <tr className="bg-navy-800 border-b border-steel-600/10">
@@ -275,7 +276,7 @@ export default function CredenciadoDashboard() {
               )}
             </tbody>
           </table>
-        </div>
+        </HorizontalScrollArea>
       </div>
 
       <div className="dashboard-panel overflow-hidden !p-0">
@@ -283,7 +284,7 @@ export default function CredenciadoDashboard() {
           <h3 className="text-xs font-display font-semibold text-fog-100 uppercase tracking-wider">Orçamentos Recentes</h3>
           <span className="text-xs text-steel-500">{budgets.length} total</span>
         </div>
-        <div className="overflow-x-auto">
+        <HorizontalScrollArea>
           <table className="w-full min-w-[640px] text-sm table-divider">
             <thead>
               <tr className="bg-navy-800 border-b border-steel-600/10">
@@ -308,7 +309,7 @@ export default function CredenciadoDashboard() {
               )}
             </tbody>
           </table>
-        </div>
+        </HorizontalScrollArea>
       </div>
     </div>
   );

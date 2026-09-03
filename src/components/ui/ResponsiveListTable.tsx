@@ -1,5 +1,6 @@
 import { ReactNode } from 'react';
 import { Loader2 } from 'lucide-react';
+import HorizontalScrollArea from './HorizontalScrollArea';
 
 interface ResponsiveListTableProps {
   loading: boolean;
@@ -42,9 +43,12 @@ export default function ResponsiveListTable({
       <div className="md:hidden divide-y divide-steel-600/20" data-testid="responsive-mobile-list">
         {mobile}
       </div>
-      <div className="hidden md:block overflow-x-auto" data-testid="responsive-desktop-table">
+      <HorizontalScrollArea
+        className="hidden md:block"
+        data-testid="responsive-desktop-table"
+      >
         {desktop}
-      </div>
+      </HorizontalScrollArea>
     </div>
   );
 }

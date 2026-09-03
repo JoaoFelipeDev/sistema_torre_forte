@@ -11,6 +11,7 @@ import { toast, getDeleteErrorMessage } from '../../lib/toast';
 import CnpjLookupField from '../../components/CnpjLookupField';
 import type { CnpjCompany } from '../../lib/cnpj';
 import { brDateToIso } from '../../lib/cnpj';
+import HorizontalScrollArea from '../../components/ui/HorizontalScrollArea';
 
 const EMPTY_CLIENT: Omit<Client, 'id' | 'created_at'> = {
   razao_social: '',
@@ -243,7 +244,7 @@ export default function ClientsPage() {
             <Loader2 size={24} className="animate-spin text-brass-500" />
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <HorizontalScrollArea>
           <table className="w-full min-w-[800px] text-sm table-divider">
             <thead>
               <tr className="bg-navy-800/50 border-b border-steel-600/20">
@@ -287,7 +288,7 @@ export default function ClientsPage() {
               )}
             </tbody>
           </table>
-          </div>
+          </HorizontalScrollArea>
         )}
       </div>
 

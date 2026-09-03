@@ -14,6 +14,7 @@ import {
   osLineFinance,
   statementForOrders,
 } from '../../lib/credenciado-finance';
+import HorizontalScrollArea from '../../components/ui/HorizontalScrollArea';
 
 type OsFinancial = ServiceOrder & {
   clients?: { razao_social: string };
@@ -322,7 +323,7 @@ export default function CredenciadoFinancial() {
             <div className="w-7 h-7 border-2 border-brass-500 border-t-transparent rounded-full animate-spin" />
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <HorizontalScrollArea>
             <table className="w-full min-w-[1100px] text-sm table-divider">
               <thead>
                 <tr className="bg-navy-800/50 border-b border-steel-600/20">
@@ -402,7 +403,7 @@ export default function CredenciadoFinancial() {
                 )}
               </tbody>
             </table>
-          </div>
+          </HorizontalScrollArea>
         )}
       </div>
 

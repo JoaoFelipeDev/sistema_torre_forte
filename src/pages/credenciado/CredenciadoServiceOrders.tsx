@@ -31,6 +31,7 @@ import {
   BUDGET_ITEM_TYPE_ORDER,
   BUDGET_SECTION_LABELS,
 } from '../../lib/budget-item-types';
+import HorizontalScrollArea from '../../components/ui/HorizontalScrollArea';
 
 type OSWithRelations = CredenciadoServiceOrder;
 
@@ -954,7 +955,7 @@ export default function CredenciadoServiceOrders() {
             <p className="text-[11px] text-steel-500 mb-3">
               Peças, serviços e material usam quantidade × valor unitário fixo (não é cobrança por hora).
             </p>
-            <div className="overflow-x-auto rounded-xl border border-steel-600/25">
+            <HorizontalScrollArea className="rounded-xl border border-steel-600/25">
               <table className="w-full min-w-[980px] text-xs">
                 <thead>
                   <tr className="bg-navy-800/80 text-steel-400 uppercase tracking-wide">
@@ -1107,7 +1108,7 @@ export default function CredenciadoServiceOrders() {
                   })}
                 </tbody>
               </table>
-            </div>
+            </HorizontalScrollArea>
           </div>
 
           <div className="bg-navy-800/50 rounded-xl p-4 space-y-2 text-sm">

@@ -14,6 +14,7 @@ import CnpjLookupField from '../../components/CnpjLookupField';
 import CurrencyInput from '../../components/ui/CurrencyInput';
 import PercentInput from '../../components/ui/PercentInput';
 import type { CnpjCompany } from '../../lib/cnpj';
+import HorizontalScrollArea from '../../components/ui/HorizontalScrollArea';
 
 const EMPTY: Partial<Credenciado> = {
   razao_social: '', cnpj: '', type: 'oficina_mecanica', email: '', phone: '', address: '',
@@ -179,7 +180,7 @@ export default function CredenciadosPage() {
         {loading ? (
           <div className="flex items-center justify-center py-16"><Loader2 size={24} className="animate-spin text-brass-500" /></div>
         ) : (
-          <div className="overflow-x-auto">
+          <HorizontalScrollArea>
           <table className="w-full min-w-[900px] text-sm table-divider">
             <thead>
               <tr className="bg-navy-800/50 border-b border-steel-600/20">
@@ -221,7 +222,7 @@ export default function CredenciadosPage() {
               )}
             </tbody>
           </table>
-          </div>
+          </HorizontalScrollArea>
         )}
       </div>
 

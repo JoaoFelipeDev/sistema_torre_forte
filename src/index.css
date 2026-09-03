@@ -178,6 +178,27 @@
   .table-row-hover {
     @apply hover:bg-navy-800/80 transition-colors duration-100;
   }
+  /* Barra de scroll horizontal no topo das tabelas largas */
+  .horizontal-scroll-top {
+    height: 12px;
+    margin-bottom: 2px;
+    border-bottom: 1px solid rgb(148 163 184 / 0.2);
+  }
+  .horizontal-scroll-top::-webkit-scrollbar {
+    height: 10px;
+  }
+  .horizontal-scroll-top::-webkit-scrollbar-track {
+    background: rgb(148 163 184 / 0.12);
+    border-radius: 999px;
+  }
+  .horizontal-scroll-top::-webkit-scrollbar-thumb {
+    background: rgb(148 163 184 / 0.55);
+    border-radius: 999px;
+  }
+  .horizontal-scroll-top::-webkit-scrollbar-thumb:hover {
+    background: rgb(148 163 184 / 0.75);
+  }
+
   /* Coluna de ações sempre visível ao rolar a tabela horizontalmente */
   .table-actions-th {
     @apply sticky right-0 z-20 bg-navy-800/50 border-l border-steel-600/25 shadow-[-8px_0_12px_-8px_rgba(0,0,0,0.25)];
