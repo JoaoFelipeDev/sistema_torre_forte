@@ -247,7 +247,7 @@ export default function CredenciadoDashboard() {
           <span className="text-xs text-steel-500">{orders.length} total</span>
         </div>
         <div className="overflow-x-auto">
-          <table className="w-full text-sm table-divider">
+          <table className="w-full min-w-[720px] text-sm table-divider">
             <thead>
               <tr className="bg-navy-800 border-b border-steel-600/10">
                 <th className="text-left px-5 py-3 text-[10px] font-semibold text-steel-500 uppercase tracking-wider">OS</th>
@@ -284,7 +284,7 @@ export default function CredenciadoDashboard() {
           <span className="text-xs text-steel-500">{budgets.length} total</span>
         </div>
         <div className="overflow-x-auto">
-          <table className="w-full text-sm table-divider">
+          <table className="w-full min-w-[640px] text-sm table-divider">
             <thead>
               <tr className="bg-navy-800 border-b border-steel-600/10">
                 <th className="text-left px-5 py-3 text-[10px] font-semibold text-steel-500 uppercase tracking-wider">OS</th>

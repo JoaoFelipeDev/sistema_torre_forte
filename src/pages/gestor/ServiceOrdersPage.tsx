@@ -1085,7 +1085,7 @@ export default function ServiceOrdersPage() {
           />
         ))}
         desktop={(
-          <table className="w-full min-w-[760px] text-sm table-divider table-fixed">
+          <table className="w-full min-w-[900px] text-sm table-divider">
             <thead>
               <tr className="bg-navy-800/50 border-b border-steel-600/20">
                 <th className="text-left px-3 lg:px-4 py-3 text-xs font-semibold text-steel-400 uppercase whitespace-nowrap w-[100px]">OS</th>

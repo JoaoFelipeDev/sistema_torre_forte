@@ -340,14 +340,14 @@ export default function VesselsPage() {
           />
         ))}
         desktop={(
-          <table className="w-full min-w-[640px] text-sm table-divider table-fixed lg:table-auto">
+          <table className="w-full min-w-[960px] text-sm table-divider">
             <thead>
               <tr className="bg-navy-800/50 border-b border-steel-600/20">
                 <th className="text-left px-3 lg:px-4 py-3 text-xs font-semibold text-steel-400 uppercase">Embarcação</th>
-                <th className="text-left px-3 lg:px-4 py-3 text-xs font-semibold text-steel-400 uppercase hidden sm:table-cell">Tipo</th>
+                <th className="text-left px-3 lg:px-4 py-3 text-xs font-semibold text-steel-400 uppercase whitespace-nowrap">Tipo</th>
                 <th className="text-left px-3 lg:px-4 py-3 text-xs font-semibold text-steel-400 uppercase">Cliente</th>
-                <th className="text-left px-3 lg:px-4 py-3 text-xs font-semibold text-steel-400 uppercase whitespace-nowrap hidden xl:table-cell">Comprimento</th>
-                <th className="text-left px-3 lg:px-4 py-3 text-xs font-semibold text-steel-400 uppercase whitespace-nowrap hidden xl:table-cell">Passageiros</th>
+                <th className="text-left px-3 lg:px-4 py-3 text-xs font-semibold text-steel-400 uppercase whitespace-nowrap">Comprimento</th>
+                <th className="text-left px-3 lg:px-4 py-3 text-xs font-semibold text-steel-400 uppercase whitespace-nowrap">Passageiros</th>
                 <th className="text-left px-3 lg:px-4 py-3 text-xs font-semibold text-steel-400 uppercase">Status</th>
                 <th className="table-actions-th px-3 lg:px-4 py-3 w-[108px]" />
               </tr>
@@ -366,12 +366,12 @@ export default function VesselsPage() {
                       </div>
                     </div>
                   </td>
-                  <td className="px-3 lg:px-4 py-3 text-steel-400 capitalize whitespace-nowrap hidden sm:table-cell">{v.vessel_type?.replace(/_/g, ' ')}</td>
+                  <td className="px-3 lg:px-4 py-3 text-steel-400 capitalize whitespace-nowrap">{v.vessel_type?.replace(/_/g, ' ')}</td>
                   <td className="px-3 lg:px-4 py-3 text-steel-400">
                     <span className="block truncate" title={v.clients?.razao_social ?? '-'}>{v.clients?.razao_social ?? '-'}</span>
                   </td>
-                  <td className="px-3 lg:px-4 py-3 text-steel-400 whitespace-nowrap hidden xl:table-cell">{v.length_total_m != null ? `${v.length_total_m} m` : '-'}</td>
-                  <td className="px-3 lg:px-4 py-3 text-steel-400 whitespace-nowrap hidden xl:table-cell">{v.passenger_capacity ?? '-'}</td>
+                  <td className="px-3 lg:px-4 py-3 text-steel-400 whitespace-nowrap">{v.length_total_m != null ? `${v.length_total_m} m` : '-'}</td>
+                  <td className="px-3 lg:px-4 py-3 text-steel-400 whitespace-nowrap">{v.passenger_capacity ?? '-'}</td>
                   <td className="px-3 lg:px-4 py-3 whitespace-nowrap"><span className={`badge ${ASSET_STATUS_COLORS[v.status]}`}>{ASSET_STATUS_LABELS[v.status]}</span></td>
                   <td className="table-actions-td px-3 lg:px-4 py-3">
                     <div className="flex items-center justify-end gap-1 flex-nowrap">

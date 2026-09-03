@@ -67,3 +67,43 @@ export async function assertMobileResponsiveList(page: Page, routeLabel: string)
   }) : false;
   expect(overlappingActions, `Botões sobrepostos no card mobile — ${routeLabel}`).toBe(false);
 }
+
+/** Notebook/tablet (≥768px): tabela completa visível, sem colunas display:none, scroll só dentro do wrapper. */
+export async function assertNotebookFullTable(page: Page, routeLabel: string, expectedHeaders: string[]) {
+  const desktop = page.getByTestId('responsive-desktop-table');
+  const mobile = page.getByTestId('responsive-mobile-list');
+  const empty = page.getByTestId('responsive-empty');
+
+  await expect(mobile).toBeHidden();
+
+  // Aguarda fim do loading: tabela com dados OU estado vazio.
+  await expect(
+    desktop.or(empty),
+    `Timeout aguardando tabela/vazio em ${routeLabel}`,
+  ).toBeVisible({ timeout: 25_000 });
+
+  const pageOverflow = await getPageOverflowX(page);
+  expect(pageOverflow, `overflow-x de página ${pageOverflow}px em ${routeLabel}`).toBeLessThanOrEqual(8);
+
+  if (await empty.isVisible().catch(() => false)) {
+    return;
+  }
+
+  await expect(desktop).toBeVisible();
+
+  for (const header of expectedHeaders) {
+    const escaped = header.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const th = desktop.locator('th', { hasText: new RegExp(`^\\s*${escaped}\\s*$`, 'i') }).first();
+    await expect(th, `Coluna "${header}" ausente em ${routeLabel}`).toBeAttached();
+    const display = await th.evaluate((el) => getComputedStyle(el).display);
+    expect(display, `Coluna "${header}" oculta via CSS em ${routeLabel}`).not.toBe('none');
+  }
+
+  const hiddenCols = await desktop.evaluate((root) => {
+    const cells = Array.from(root.querySelectorAll('th, td'));
+    return cells
+      .filter((el) => getComputedStyle(el).display === 'none')
+      .map((el) => (el.textContent || '').trim().slice(0, 40));
+  });
+  expect(hiddenCols, `Células ocultas em ${routeLabel}: ${hiddenCols.join(', ')}`).toEqual([]);
+}

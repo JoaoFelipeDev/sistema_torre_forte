@@ -16,6 +16,8 @@ import {
 
   assertMobileResponsiveList,
 
+  assertNotebookFullTable,
+
   getPageOverflowX,
 
   getWorstCardOverflow,
@@ -243,6 +245,34 @@ test.describe('Layout responsivo — overflow', () => {
 });
 
 
+
+test.describe('Layout responsivo — tabelas completas @ notebook 1240px', () => {
+  const fleetRoutes = [
+    { label: 'Veículos', heading: 'Veículos', headers: ['Placa', 'Veículo', 'Cliente', 'Ano', 'KM', 'Status'] },
+    { label: 'Embarcações', heading: 'Embarcações', headers: ['Embarcação', 'Tipo', 'Cliente', 'Comprimento', 'Passageiros', 'Status'] },
+    { label: 'Máquinas e Caminhões', heading: 'Máquinas e Caminhões', headers: ['Equipamento', 'Tipo', 'Placa', 'Cliente', 'Horas/KM', 'Status'] },
+    { label: 'Aeronaves', heading: 'Aeronaves', headers: ['Matrícula', 'Tipo', 'Aeronave', 'Cliente', 'Horas', 'Status'] },
+  ] as const;
+
+  test.beforeEach(async ({ page }) => {
+    await page.setViewportSize({ width: 1240, height: 800 });
+    await loginAsGestor(page);
+  });
+
+  for (const route of fleetRoutes) {
+    test(`${route.label} @ 1240px — todas as colunas visíveis, sem page overflow`, async ({ page }) => {
+      await navigateFrota(page, route.label);
+      await expectPageHeading(page, route.heading);
+      await assertNotebookFullTable(page, route.label, [...route.headers]);
+    });
+  }
+
+  test('Ordens de Serviço @ 1240px — tabela desktop visível sem colunas ocultas', async ({ page }) => {
+    await navigateSidebar(page, 'Ordens de Serviço');
+    await expectPageHeading(page, 'Ordens de Serviço');
+    await assertNotebookFullTable(page, 'Ordens de Serviço', ['OS', 'Título', 'Cliente', 'Status']);
+  });
+});
 
 test.describe('Layout responsivo — Frota gestor @ mobile', () => {
 

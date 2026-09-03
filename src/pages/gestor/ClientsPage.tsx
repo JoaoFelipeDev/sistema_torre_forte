@@ -243,7 +243,8 @@ export default function ClientsPage() {
             <Loader2 size={24} className="animate-spin text-brass-500" />
           </div>
         ) : (
-          <table className="w-full text-sm table-divider">
+          <div className="overflow-x-auto">
+          <table className="w-full min-w-[800px] text-sm table-divider">
             <thead>
               <tr className="bg-navy-800/50 border-b border-steel-600/20">
                 <th className="text-left px-5 py-3 text-xs font-semibold text-steel-400 uppercase tracking-wide">Razão Social</th>
@@ -286,6 +287,7 @@ export default function ClientsPage() {
               )}
             </tbody>
           </table>
+          </div>
         )}
       </div>
 

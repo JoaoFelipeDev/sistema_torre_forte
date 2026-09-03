@@ -244,14 +244,14 @@ export default function AircraftPage() {
           />
         ))}
         desktop={(
-          <table className="w-full min-w-[640px] text-sm table-divider">
+          <table className="w-full min-w-[900px] text-sm table-divider">
             <thead>
               <tr className="bg-navy-800/50 border-b border-steel-600/20">
                 <th className="text-left px-3 lg:px-4 py-3 text-xs font-semibold text-steel-400 uppercase">Matrícula</th>
-                <th className="text-left px-3 lg:px-4 py-3 text-xs font-semibold text-steel-400 uppercase hidden md:table-cell">Tipo</th>
+                <th className="text-left px-3 lg:px-4 py-3 text-xs font-semibold text-steel-400 uppercase whitespace-nowrap">Tipo</th>
                 <th className="text-left px-3 lg:px-4 py-3 text-xs font-semibold text-steel-400 uppercase">Aeronave</th>
                 <th className="text-left px-3 lg:px-4 py-3 text-xs font-semibold text-steel-400 uppercase">Cliente</th>
-                <th className="text-left px-3 lg:px-4 py-3 text-xs font-semibold text-steel-400 uppercase hidden xl:table-cell">Horas</th>
+                <th className="text-left px-3 lg:px-4 py-3 text-xs font-semibold text-steel-400 uppercase whitespace-nowrap">Horas</th>
                 <th className="text-left px-3 lg:px-4 py-3 text-xs font-semibold text-steel-400 uppercase">Status</th>
                 <th className="table-actions-th px-3 lg:px-4 py-3 w-[88px]" />
               </tr>
@@ -260,7 +260,7 @@ export default function AircraftPage() {
               {filtered.map((a) => (
                 <tr key={a.id} className="table-row-hover">
                   <td className="px-3 lg:px-4 py-3 font-mono font-semibold text-fog-100 whitespace-nowrap">{a.registration}</td>
-                  <td className="px-3 lg:px-4 py-3 text-steel-400 whitespace-nowrap hidden md:table-cell">{AIRCRAFT_TYPE_LABELS[a.aircraft_type] ?? a.aircraft_type}</td>
+                  <td className="px-3 lg:px-4 py-3 text-steel-400 whitespace-nowrap">{AIRCRAFT_TYPE_LABELS[a.aircraft_type] ?? a.aircraft_type}</td>
                   <td className="px-3 lg:px-4 py-3">
                     <div className="flex items-center gap-2 min-w-0">
                       <div className="w-7 h-7 bg-indigo-50 rounded-lg flex items-center justify-center flex-shrink-0">
@@ -270,7 +270,7 @@ export default function AircraftPage() {
                     </div>
                   </td>
                   <td className="px-3 lg:px-4 py-3 text-steel-400"><span className="block truncate" title={a.clients?.razao_social ?? '-'}>{a.clients?.razao_social ?? '-'}</span></td>
-                  <td className="px-3 lg:px-4 py-3 text-steel-400 whitespace-nowrap hidden xl:table-cell">{(a.flight_hours ?? 0).toLocaleString('pt-BR')} h</td>
+                  <td className="px-3 lg:px-4 py-3 text-steel-400 whitespace-nowrap">{(a.flight_hours ?? 0).toLocaleString('pt-BR')} h</td>
                   <td className="px-3 lg:px-4 py-3 whitespace-nowrap"><span className={`badge ${ASSET_STATUS_COLORS[a.status]}`}>{ASSET_STATUS_LABELS[a.status]}</span></td>
                   <td className="table-actions-td px-3 lg:px-4 py-3">
                     {canEdit && (

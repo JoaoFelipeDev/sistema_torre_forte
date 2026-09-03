@@ -251,14 +251,14 @@ export default function MachinesPage() {
           />
         ))}
         desktop={(
-          <table className="w-full min-w-[640px] text-sm table-divider">
+          <table className="w-full min-w-[960px] text-sm table-divider">
             <thead>
               <tr className="bg-navy-800/50 border-b border-steel-600/20">
                 <th className="text-left px-3 lg:px-4 py-3 text-xs font-semibold text-steel-400 uppercase">Equipamento</th>
-                <th className="text-left px-3 lg:px-4 py-3 text-xs font-semibold text-steel-400 uppercase hidden md:table-cell">Tipo</th>
-                <th className="text-left px-3 lg:px-4 py-3 text-xs font-semibold text-steel-400 uppercase hidden xl:table-cell">Placa</th>
+                <th className="text-left px-3 lg:px-4 py-3 text-xs font-semibold text-steel-400 uppercase whitespace-nowrap">Tipo</th>
+                <th className="text-left px-3 lg:px-4 py-3 text-xs font-semibold text-steel-400 uppercase whitespace-nowrap">Placa</th>
                 <th className="text-left px-3 lg:px-4 py-3 text-xs font-semibold text-steel-400 uppercase">Cliente</th>
-                <th className="text-left px-3 lg:px-4 py-3 text-xs font-semibold text-steel-400 uppercase whitespace-nowrap hidden xl:table-cell">Horas/KM</th>
+                <th className="text-left px-3 lg:px-4 py-3 text-xs font-semibold text-steel-400 uppercase whitespace-nowrap">Horas/KM</th>
                 <th className="text-left px-3 lg:px-4 py-3 text-xs font-semibold text-steel-400 uppercase">Status</th>
                 <th className="table-actions-th px-3 lg:px-4 py-3 w-[88px]" />
               </tr>
@@ -277,10 +277,10 @@ export default function MachinesPage() {
                       </div>
                     </div>
                   </td>
-                  <td className="px-3 lg:px-4 py-3 text-steel-400 whitespace-nowrap hidden md:table-cell">{MACHINE_TYPE_LABELS[m.machine_type] ?? m.machine_type}</td>
-                  <td className="px-3 lg:px-4 py-3 font-mono text-steel-400 whitespace-nowrap hidden xl:table-cell">{m.plate ?? '-'}</td>
+                  <td className="px-3 lg:px-4 py-3 text-steel-400 whitespace-nowrap">{MACHINE_TYPE_LABELS[m.machine_type] ?? m.machine_type}</td>
+                  <td className="px-3 lg:px-4 py-3 font-mono text-steel-400 whitespace-nowrap">{m.plate ?? '-'}</td>
                   <td className="px-3 lg:px-4 py-3 text-steel-400"><span className="block truncate" title={m.clients?.razao_social ?? '-'}>{m.clients?.razao_social ?? '-'}</span></td>
-                  <td className="px-3 lg:px-4 py-3 text-steel-400 whitespace-nowrap hidden xl:table-cell">
+                  <td className="px-3 lg:px-4 py-3 text-steel-400 whitespace-nowrap">
                     {(m.current_hours ?? 0).toLocaleString('pt-BR')} h
                     {(m.current_km ?? 0) > 0 && ` · ${m.current_km?.toLocaleString('pt-BR')} km`}
                   </td>

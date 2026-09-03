@@ -29,17 +29,20 @@ export default function ResponsiveListTable({
   if (isEmpty) {
     return (
       <div className="card overflow-hidden">
-        <p className="px-4 py-10 text-center text-steel-500 text-sm">{emptyMessage}</p>
+        <p className="px-4 py-10 text-center text-steel-500 text-sm" data-testid="responsive-empty">
+          {emptyMessage}
+        </p>
       </div>
     );
   }
 
   return (
     <div className="card overflow-hidden">
-      <div className="lg:hidden divide-y divide-steel-600/20" data-testid="responsive-mobile-list">
+      {/* Cards só no mobile (<768px). A partir de tablet/notebook: tabela completa com scroll horizontal. */}
+      <div className="md:hidden divide-y divide-steel-600/20" data-testid="responsive-mobile-list">
         {mobile}
       </div>
-      <div className="hidden lg:block overflow-x-auto" data-testid="responsive-desktop-table">
+      <div className="hidden md:block overflow-x-auto" data-testid="responsive-desktop-table">
         {desktop}
       </div>
     </div>

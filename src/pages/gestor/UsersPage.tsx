@@ -412,7 +412,8 @@ export default function UsersPage() {
         {loading ? (
           <div className="flex items-center justify-center py-16"><Loader2 size={24} className="animate-spin text-brass-500" /></div>
         ) : (
-          <table className="w-full text-sm table-divider">
+          <div className="overflow-x-auto">
+          <table className="w-full min-w-[720px] text-sm table-divider">
             <thead>
               <tr className="bg-navy-800/50 border-b border-steel-600/20">
                 <th className="text-left px-5 py-3 text-xs font-semibold text-steel-400 uppercase">Usuário</th>
@@ -475,6 +476,7 @@ export default function UsersPage() {
               )}
             </tbody>
           </table>
+          </div>
         )}
       </div>
 
