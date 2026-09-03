@@ -21,6 +21,15 @@ test.describe('Credenciado — perfil e navegação', () => {
   test('Dashboard — painel operacional', async ({ page }) => {
     await expect(page.getByRole('heading', { name: 'Meu Painel' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Atualizar' })).toBeVisible();
+    await expect(page.getByTestId('credenciado-recent-os')).toBeVisible();
+    await expect(page.getByTestId('credenciado-kpi-andamento')).toBeVisible();
+
+    await page.getByTestId('credenciado-kpi-andamento').click();
+    await expect(page.getByTestId('credenciado-kpi-andamento')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('credenciado-recent-os').getByRole('heading', { name: 'OS em Andamento' })).toBeVisible();
+
+    await page.getByTestId('credenciado-kpi-andamento').click();
+    await expect(page.getByTestId('credenciado-recent-os').getByRole('heading', { name: 'Solicitações Recentes' })).toBeVisible();
   });
 
   test('Solicitações — filtros e listagem', async ({ page }) => {

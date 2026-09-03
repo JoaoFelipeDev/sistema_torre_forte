@@ -10,6 +10,9 @@ interface KpiCardProps {
   subtitle?: string;
   format?: 'number' | 'currency' | 'percent';
   accent?: 'lime' | 'green' | 'purple' | 'steel' | 'orange';
+  onClick?: () => void;
+  selected?: boolean;
+  testId?: string;
 }
 
 const accentStyles = {
@@ -36,6 +39,9 @@ export default function KpiCard({
   subtitle,
   format = 'number',
   accent = 'lime',
+  onClick,
+  selected = false,
+  testId,
 }: KpiCardProps) {
   const ref = useRef<HTMLSpanElement>(null);
   const reduced = useReducedMotion();
@@ -61,8 +67,14 @@ export default function KpiCard({
     });
   }, [value, format, reduced]);
 
-  return (
-    <div className="kpi-card group text-ink">
+  const className = [
+    'kpi-card group text-ink',
+    onClick ? 'cursor-pointer text-left w-full' : '',
+    selected ? 'ring-2 ring-brass-500 border-brass-500/60' : '',
+  ].filter(Boolean).join(' ');
+
+  const body = (
+    <>
       <div className="absolute inset-0 bg-gradient-to-br from-brass-500/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none" />
       <div className={`w-10 h-10 rounded-xl border flex items-center justify-center flex-shrink-0 ${accentStyles[accent]}`}>
         {icon}
@@ -75,6 +87,26 @@ export default function KpiCard({
         </p>
         {subtitle && <p className="text-[10px] text-ink-muted mt-1">{subtitle}</p>}
       </div>
+    </>
+  );
+
+  if (onClick) {
+    return (
+      <button
+        type="button"
+        onClick={onClick}
+        aria-pressed={selected}
+        data-testid={testId}
+        className={className}
+      >
+        {body}
+      </button>
+    );
+  }
+
+  return (
+    <div className={className} data-testid={testId}>
+      {body}
     </div>
   );
 }

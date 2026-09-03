@@ -22,12 +22,23 @@ import {
 } from '../../lib/dashboard-charts';
 import HorizontalScrollArea from '../../components/ui/HorizontalScrollArea';
 
+type OsKpiFilter = 'all' | 'andamento' | 'orcamento' | 'concluidas' | 'aprovado';
+
+const FILTER_TITLES: Record<OsKpiFilter, string> = {
+  all: 'Solicitações Recentes',
+  andamento: 'OS em Andamento',
+  orcamento: 'Aguardando Orçamento',
+  concluidas: 'OS Concluídas',
+  aprovado: 'OS com valor aprovado',
+};
+
 export default function CredenciadoDashboard() {
   const { profile } = useAuth();
   const [orders, setOrders] = useState<ServiceOrder[]>([]);
   const [budgets, setBudgets] = useState<Budget[]>([]);
   const [loading, setLoading] = useState(true);
   const [lastUpdated, setLastUpdated] = useState<Date>(new Date());
+  const [osFilter, setOsFilter] = useState<OsKpiFilter>('all');
   const kpiRef = useRef<HTMLDivElement>(null);
   const reduced = useReducedMotion();
 
@@ -101,10 +112,35 @@ export default function CredenciadoDashboard() {
     [budgets],
   );
   const completionPct = useMemo(() => completionPercent(orders), [orders]);
-  const osEmAndamento = useMemo(
-    () => orders.filter((o) => OPEN_STATUSES.includes(o.status)).length,
+  const osEmAndamentoList = useMemo(
+    () => orders.filter((o) => OPEN_STATUSES.includes(o.status)),
     [orders],
   );
+  const osAprovadasList = useMemo(
+    () => orders.filter((o) => (o.approved_value ?? 0) > 0),
+    [orders],
+  );
+
+  const filteredOrders = useMemo(() => {
+    switch (osFilter) {
+      case 'andamento':
+        return osEmAndamentoList;
+      case 'orcamento':
+        return aguardandoOrcamento;
+      case 'concluidas':
+        return finalizadas;
+      case 'aprovado':
+        return osAprovadasList;
+      default:
+        return orders;
+    }
+  }, [osFilter, orders, osEmAndamentoList, aguardandoOrcamento, finalizadas, osAprovadasList]);
+
+  const tableOrders = osFilter === 'all' ? filteredOrders.slice(0, 12) : filteredOrders;
+
+  function toggleFilter(next: OsKpiFilter) {
+    setOsFilter((cur) => (cur === next ? 'all' : next));
+  }
 
   const panelMotion = reduced
     ? {}
@@ -182,10 +218,43 @@ export default function CredenciadoDashboard() {
       )}
 
       <div ref={kpiRef} className="grid grid-cols-2 lg:grid-cols-5 gap-3 md:gap-4">
-        <KpiCard label="OS em Andamento" value={osEmAndamento} icon={<ClipboardList size={18} />} accent="lime" />
-        <KpiCard label="Aguard. Orçamento" value={aguardandoOrcamento.length} icon={<Clock size={18} />} accent="orange" />
-        <KpiCard label="Concluídas" value={finalizadas.length} icon={<CheckCircle size={18} />} accent="green" />
-        <KpiCard label="Total Aprovado" value={totalAprovado} icon={<DollarSign size={18} />} format="currency" accent="purple" />
+        <KpiCard
+          label="OS em Andamento"
+          value={osEmAndamentoList.length}
+          icon={<ClipboardList size={18} />}
+          accent="lime"
+          onClick={() => toggleFilter('andamento')}
+          selected={osFilter === 'andamento'}
+          testId="credenciado-kpi-andamento"
+        />
+        <KpiCard
+          label="Aguard. Orçamento"
+          value={aguardandoOrcamento.length}
+          icon={<Clock size={18} />}
+          accent="orange"
+          onClick={() => toggleFilter('orcamento')}
+          selected={osFilter === 'orcamento'}
+          testId="credenciado-kpi-orcamento"
+        />
+        <KpiCard
+          label="Concluídas"
+          value={finalizadas.length}
+          icon={<CheckCircle size={18} />}
+          accent="green"
+          onClick={() => toggleFilter('concluidas')}
+          selected={osFilter === 'concluidas'}
+          testId="credenciado-kpi-concluidas"
+        />
+        <KpiCard
+          label="Total Aprovado"
+          value={totalAprovado}
+          icon={<DollarSign size={18} />}
+          format="currency"
+          accent="purple"
+          onClick={() => toggleFilter('aprovado')}
+          selected={osFilter === 'aprovado'}
+          testId="credenciado-kpi-aprovado"
+        />
         <KpiCard
           label={lead.label}
           value={lead.value}
@@ -194,6 +263,62 @@ export default function CredenciadoDashboard() {
           suffix={lead.suffix}
           accent="lime"
         />
+      </div>
+
+      <div className="dashboard-panel overflow-hidden !p-0" data-testid="credenciado-recent-os">
+        <div className="px-5 py-4 border-b border-steel-600/10 flex items-center justify-between gap-3">
+          <h3 className="text-xs font-display font-semibold text-fog-100 uppercase tracking-wider">
+            {FILTER_TITLES[osFilter]}
+          </h3>
+          <div className="flex items-center gap-3">
+            {osFilter !== 'all' && (
+              <button
+                type="button"
+                onClick={() => setOsFilter('all')}
+                className="text-xs text-brass-500 hover:underline"
+              >
+                Limpar filtro
+              </button>
+            )}
+            <span className="text-xs text-steel-500">
+              {tableOrders.length}{osFilter === 'all' && orders.length > tableOrders.length ? ` de ${orders.length}` : ''}
+            </span>
+          </div>
+        </div>
+        <HorizontalScrollArea>
+          <table className="w-full min-w-[720px] text-sm table-divider">
+            <thead>
+              <tr className="bg-navy-800 border-b border-steel-600/10">
+                <th className="text-left px-5 py-3 text-[10px] font-semibold text-steel-500 uppercase tracking-wider">OS</th>
+                <th className="text-left px-5 py-3 text-[10px] font-semibold text-steel-500 uppercase tracking-wider">Serviço</th>
+                <th className="text-left px-5 py-3 text-[10px] font-semibold text-steel-500 uppercase tracking-wider">Status</th>
+                <th className="text-left px-5 py-3 text-[10px] font-semibold text-steel-500 uppercase tracking-wider">Data</th>
+                <th className="text-right px-5 py-3 text-[10px] font-semibold text-steel-500 uppercase tracking-wider">Valor</th>
+              </tr>
+            </thead>
+            <tbody>
+              {tableOrders.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="px-5 py-10 text-center text-steel-500">
+                    {osFilter === 'all' ? 'Nenhuma solicitação ainda.' : 'Nenhuma OS neste filtro.'}
+                  </td>
+                </tr>
+              ) : (
+                tableOrders.map((o) => (
+                  <tr key={o.id} className="table-row-hover">
+                    <td className="px-5 py-3 os-ref text-xs">{o.os_number}</td>
+                    <td className="px-5 py-3 font-medium text-fog-100 max-w-xs truncate">{o.title}</td>
+                    <td className="px-5 py-3"><span className={`badge ${OS_STATUS_COLORS[o.status]}`}>{OS_STATUS_LABELS[o.status]}</span></td>
+                    <td className="px-5 py-3 text-steel-500 text-xs">{formatDate(o.opened_at)}</td>
+                    <td className="px-5 py-3 text-right font-mono font-medium text-fog-100">
+                      {(o.approved_value ?? 0) > 0 ? formatCurrency(o.approved_value) : '-'}
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </HorizontalScrollArea>
       </div>
 
       {pendentes.length > 0 && (
@@ -240,43 +365,6 @@ export default function CredenciadoDashboard() {
             centerLabel="Total"
           />
         </motion.div>
-      </div>
-
-      <div className="dashboard-panel overflow-hidden !p-0">
-        <div className="px-5 py-4 border-b border-steel-600/10 flex items-center justify-between">
-          <h3 className="text-xs font-display font-semibold text-fog-100 uppercase tracking-wider">Solicitações Recentes</h3>
-          <span className="text-xs text-steel-500">{orders.length} total</span>
-        </div>
-        <HorizontalScrollArea>
-          <table className="w-full min-w-[720px] text-sm table-divider">
-            <thead>
-              <tr className="bg-navy-800 border-b border-steel-600/10">
-                <th className="text-left px-5 py-3 text-[10px] font-semibold text-steel-500 uppercase tracking-wider">OS</th>
-                <th className="text-left px-5 py-3 text-[10px] font-semibold text-steel-500 uppercase tracking-wider">Serviço</th>
-                <th className="text-left px-5 py-3 text-[10px] font-semibold text-steel-500 uppercase tracking-wider">Status</th>
-                <th className="text-left px-5 py-3 text-[10px] font-semibold text-steel-500 uppercase tracking-wider">Data</th>
-                <th className="text-right px-5 py-3 text-[10px] font-semibold text-steel-500 uppercase tracking-wider">Valor</th>
-              </tr>
-            </thead>
-            <tbody>
-              {orders.length === 0 ? (
-                <tr><td colSpan={5} className="px-5 py-10 text-center text-steel-500">Nenhuma solicitação ainda.</td></tr>
-              ) : (
-                orders.slice(0, 8).map((o) => (
-                  <tr key={o.id} className="table-row-hover">
-                    <td className="px-5 py-3 os-ref text-xs">{o.os_number}</td>
-                    <td className="px-5 py-3 font-medium text-fog-100 max-w-xs truncate">{o.title}</td>
-                    <td className="px-5 py-3"><span className={`badge ${OS_STATUS_COLORS[o.status]}`}>{OS_STATUS_LABELS[o.status]}</span></td>
-                    <td className="px-5 py-3 text-steel-500 text-xs">{formatDate(o.opened_at)}</td>
-                    <td className="px-5 py-3 text-right font-mono font-medium text-fog-100">
-                      {(o.approved_value ?? 0) > 0 ? formatCurrency(o.approved_value) : '-'}
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </HorizontalScrollArea>
       </div>
 
       <div className="dashboard-panel overflow-hidden !p-0">
