@@ -1,4 +1,50 @@
 import { Credenciado, ServiceOrder } from '../types';
+import {
+  type ClientFinanceOrder,
+  type ClientOsBucket,
+  classifyClientOsBucket,
+  filterOrdersByClientBucket,
+} from './client-finance';
+
+export type CredenciadoOsBucket = ClientOsBucket;
+
+export const CREDENCIADO_OS_BUCKETS: {
+  key: CredenciadoOsBucket;
+  label: string;
+  subtitle: string;
+  shortLabel: string;
+}[] = [
+  { key: 'em_aberto', label: 'Em andamento', subtitle: 'Em execução', shortLabel: 'OS em andamento' },
+  {
+    key: 'aguardando_validacao',
+    label: 'Aguardando cliente',
+    subtitle: 'Confirme o serviço',
+    shortLabel: 'Aguard. cliente',
+  },
+  {
+    key: 'aguardando_nf',
+    label: 'A faturar',
+    subtitle: 'Envie a NF',
+    shortLabel: 'A faturar',
+  },
+  { key: 'faturadas', label: 'A receber', subtitle: 'Aguardando pagamento', shortLabel: 'A receber' },
+  {
+    key: 'pagamento_enviado',
+    label: 'Pagamento enviado',
+    subtitle: 'Aguardando gestor',
+    shortLabel: 'Pgto em validação',
+  },
+  { key: 'pagas', label: 'Recebidas', subtitle: 'Já quitadas', shortLabel: 'OS recebidas' },
+];
+
+export function filterOrdersByCredenciadoBucket<T extends ClientFinanceOrder>(
+  orders: T[],
+  bucket: CredenciadoOsBucket,
+): T[] {
+  return filterOrdersByClientBucket(orders, bucket);
+}
+
+export { classifyClientOsBucket as classifyCredenciadoOsBucket };
 
 export const PAYMENT_DAYS_OPTIONS = [15, 30, 45, 60] as const;
 export type PaymentDaysAfterClose = (typeof PAYMENT_DAYS_OPTIONS)[number];

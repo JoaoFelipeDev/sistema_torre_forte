@@ -38,9 +38,17 @@ test.describe('Credenciado — perfil e navegação', () => {
   test('Financeiro — resumo do credenciado', async ({ page }) => {
     await navigateSidebar(page, 'Financeiro');
     await expect(page.getByRole('heading', { name: 'Financeiro' })).toBeVisible();
-    await expect(page.getByText('A receber').first()).toBeVisible();
-    await expect(page.getByText('Total faturado').first()).toBeVisible();
-    await expect(page.getByText('Ordens de serviço')).toBeVisible();
+    await expect(page.getByTestId('credenciado-financeiro')).toBeVisible();
+    await expect(page.getByTestId('credenciado-fin-bucket-em_aberto')).toBeVisible();
+    await expect(page.getByTestId('credenciado-fin-bucket-faturadas')).toBeVisible();
+    await expect(page.getByTestId('credenciado-fin-bucket-pagas')).toBeVisible();
+    await expect(page.getByText('Líquido do período').first()).toBeVisible();
+    await expect(page.getByText('Filtrar por status')).toBeVisible();
+
+    await page.getByTestId('credenciado-fin-bucket-faturadas').click();
+    await expect(page.getByTestId('credenciado-fin-bucket-faturadas')).toHaveAttribute('aria-selected', 'true');
+    await page.getByTestId('credenciado-fin-bucket-pagas').click();
+    await expect(page.getByTestId('credenciado-fin-bucket-pagas')).toHaveAttribute('aria-selected', 'true');
   });
 
   test('Anexos OS — painel visível ao expandir solicitação', async ({ page }) => {

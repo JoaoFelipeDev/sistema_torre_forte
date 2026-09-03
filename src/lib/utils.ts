@@ -154,6 +154,16 @@ export function getOsStatusLabel(status: string, role?: string | null): string {
     };
     if (clientLabels[status]) return clientLabels[status];
   }
+  if (role === 'credenciado') {
+    const credLabels: Record<string, string> = {
+      aguardando_confirmacao_cliente: 'Aguardando o cliente',
+      finalizada: 'A faturar',
+      faturada: 'A receber',
+      aguardando_validacao_pagamento: 'Pagamento em validação',
+      paga: 'Recebida',
+    };
+    if (credLabels[status]) return credLabels[status];
+  }
   return OS_STATUS_LABELS[status] ?? status;
 }
 
