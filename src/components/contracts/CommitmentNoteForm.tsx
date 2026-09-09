@@ -4,6 +4,8 @@ import { supabase } from '../../lib/supabase';
 import { uploadContractDocument, getSignedDocumentUrl } from '../../lib/storage';
 import { Client, CommitmentNote, CommitmentNoteItem, Contract, RegisterCommitmentNoteResult } from '../../types';
 import { formatCurrency } from '../../lib/utils';
+import { toast } from '../../lib/toast';
+import type { EmpenhoNeParseResult } from '../../lib/empenho-ne-parse';
 import CurrencyInput from '../ui/CurrencyInput';
 import DecimalInput from '../ui/DecimalInput';
 import IntegerInput from '../ui/IntegerInput';
@@ -58,6 +60,7 @@ export default function CommitmentNoteForm({ contract, note, onSaved, onCancel }
   const isEdit = Boolean(note);
   const currentYear = new Date().getFullYear();
   const [saving, setSaving] = useState(false);
+  const [parsing, setParsing] = useState(false);
   const [error, setError] = useState('');
   const [pdfFile, setPdfFile] = useState<File | null>(null);
   const [items, setItems] = useState<ItemRow[]>(() => (note ? noteToItems(note) : [emptyItem()]));
@@ -114,6 +117,51 @@ export default function CommitmentNoteForm({ contract, note, onSaved, onCancel }
   function removeItem(index: number) {
     if (items.length <= 1) return;
     setItems((prev) => prev.filter((_, i) => i !== index));
+  }
+
+  function applyParsedNe(parsed: EmpenhoNeParseResult) {
+    setForm((prev) => ({
+      ...prev,
+      year: parsed.year || prev.year,
+      type: parsed.type || prev.type,
+      number: parsed.number || prev.number,
+      ug_emitente: parsed.ug_emitente || prev.ug_emitente,
+      favorecido: parsed.favorecido || prev.favorecido,
+      processo: parsed.processo || prev.processo,
+      licitacao: parsed.licitacao || prev.licitacao,
+      issue_date: parsed.issue_date || prev.issue_date,
+      ptres: parsed.ptres || prev.ptres,
+      fonte: parsed.fonte || prev.fonte,
+      natureza: parsed.natureza || prev.natureza,
+      ugr: parsed.ugr || prev.ugr,
+      plano_interno: parsed.plano_interno || prev.plano_interno,
+      delivery_location: parsed.delivery_location || prev.delivery_location,
+      complementary_info: parsed.complementary_info || prev.complementary_info,
+    }));
+    if (parsed.items.length > 0) {
+      setItems(parsed.items.map((item) => ({
+        description: item.description,
+        quantity: String(item.quantity),
+        unit_price: String(item.unit_price),
+      })));
+    }
+  }
+
+  async function handlePdfChange(file: File | null) {
+    setPdfFile(file);
+    if (!file) return;
+    setParsing(true);
+    setError('');
+    try {
+      const { parseEmpenhoNePdf } = await import('../../lib/empenho-pdf');
+      const parsed = await parseEmpenhoNePdf(file);
+      applyParsedNe(parsed);
+      toast.success(`NE ${parsed.number} lida. Confira os dados e salve — o PDF fica arquivado.`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Não consegui ler a NE. O arquivo continua anexado para você preencher.');
+    } finally {
+      setParsing(false);
+    }
   }
 
   async function handleSave() {
@@ -226,6 +274,28 @@ export default function CommitmentNoteForm({ contract, note, onSaved, onCancel }
           )}
         </div>
       )}
+
+      <section className="card p-4">
+        <h3 className="text-sm font-semibold text-ink mb-1">PDF da Nota de Empenho</h3>
+        <p className="text-xs text-ink-muted mb-3">
+          Envie o PDF da NE (Siafi/ComprasNet). O sistema preenche os campos e arquiva o arquivo no contrato.
+        </p>
+        <PdfUploadField
+          label="Anexar PDF da NE"
+          optional
+          file={pdfFile}
+          existingPath={note?.pdf_url}
+          onFileChange={(file) => void handlePdfChange(file)}
+          onViewExisting={note?.pdf_url ? () => void openCommitmentPdf(note.pdf_url!) : undefined}
+          disabled={parsing || saving}
+        />
+        {parsing && (
+          <p className="mt-2 text-xs text-brass-500 inline-flex items-center gap-1.5">
+            <Loader2 size={12} className="animate-spin" /> Lendo a nota de empenho...
+          </p>
+        )}
+      </section>
+
       {/* Cabeçalho */}
       <section className="card p-4">
         <h3 className="text-sm font-semibold text-ink mb-3">Cabeçalho</h3>
@@ -418,12 +488,6 @@ export default function CommitmentNoteForm({ contract, note, onSaved, onCancel }
               className="form-input min-h-[80px] resize-none"
             />
           </div>
-          <PdfUploadField
-            label="Anexar PDF da NE"
-            optional
-            file={pdfFile}
-            onFileChange={setPdfFile}
-          />
         </div>
       </section>
 

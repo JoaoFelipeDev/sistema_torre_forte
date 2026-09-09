@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import {
   Anchor, BarChart3, Briefcase, Calendar, Car, ChevronDown, ChevronRight, ClipboardList, DollarSign,
-  FileText, FolderOpen, Fuel, LayoutDashboard, LogOut, Map, MapPin, Package, Plane,
+  FileText, FolderOpen, Fuel, LayoutDashboard, LogOut, Map, MapPin, Megaphone, Package, Plane,
   Receipt, ShieldCheck, TrendingDown, Truck, UserCog, Users, Wrench,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
@@ -62,6 +62,7 @@ export default function Sidebar({ activeModule, onNavigate }: SidebarProps) {
       items: [
         { id: 'clients', label: 'Clientes', icon: <Users size={16} /> },
         { id: 'credenciados', label: 'Credenciados', icon: <Truck size={16} /> },
+        { id: 'prospeccao', label: 'Prospecção', icon: <Megaphone size={16} /> },
         { id: 'users', label: 'Usuários', icon: <UserCog size={16} /> },
       ],
     },

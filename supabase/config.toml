@@ -56,6 +56,9 @@ max_client_conn = 100
 # [db.vault]
 # secret_key = "env(SECRET_VALUE)"
 
+[functions.prospeccao-inbound]
+verify_jwt = false
+
 [db.migrations]
 # If disabled, migrations will be skipped during a db push or reset.
 enabled = true

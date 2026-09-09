@@ -143,3 +143,16 @@ export function consumeSuppressUrgentModal(): boolean {
   sessionStorage.removeItem(SUPPRESS_URGENT_MODAL_KEY);
   return true;
 }
+
+export const OPEN_PROSPECCAO_LEAD_KEY = 'torre_forte_open_prospeccao_lead';
+
+export function requestOpenProspeccaoLead(leadId: string) {
+  sessionStorage.setItem(OPEN_PROSPECCAO_LEAD_KEY, leadId);
+}
+
+export function consumeOpenProspeccaoLeadId(): string | null {
+  const id = sessionStorage.getItem(OPEN_PROSPECCAO_LEAD_KEY);
+  if (!id) return null;
+  sessionStorage.removeItem(OPEN_PROSPECCAO_LEAD_KEY);
+  return id;
+}

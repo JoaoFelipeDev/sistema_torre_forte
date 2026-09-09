@@ -30,6 +30,7 @@ test.describe('Menu — grupos Cadastros e Frota', () => {
     await expect(page.getByRole('button', { name: 'Frota' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Clientes', exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Credenciados', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Prospecção', exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Usuários', exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Embarcações', exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Veículos', exact: true })).toBeVisible();

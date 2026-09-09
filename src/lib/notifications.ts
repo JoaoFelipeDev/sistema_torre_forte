@@ -5,6 +5,7 @@ import {
   requestOpenContract,
   requestOpenInvoiceOs,
   requestOpenPreventivePlan,
+  requestOpenProspeccaoLead,
   requestOpenServiceOrder,
 } from '../contexts/NavigationContext';
 
@@ -29,6 +30,7 @@ export type NotificationType =
   | 'abastecimento'
   | 'contrato_alerta'
   | 'compromisso_lembrete'
+  | 'prospeccao_lead'
   | 'info';
 
 export interface AppNotification {
@@ -76,6 +78,7 @@ export function navigateToNotification(
   const serviceOrderId = metaString(meta, 'service_order_id');
   const contractId = metaString(meta, 'contract_id');
   const preventivePlanId = metaString(meta, 'preventive_plan_id');
+  const leadId = metaString(meta, 'lead_id');
 
   if (module === 'budgets' && serviceOrderId) {
     requestOpenBudgetOs(serviceOrderId);
@@ -87,12 +90,15 @@ export function navigateToNotification(
     requestOpenContract(contractId);
   } else if (preventivePlanId) {
     requestOpenPreventivePlan(preventivePlanId);
+  } else if (leadId || module === 'prospeccao') {
+    if (leadId) requestOpenProspeccaoLead(leadId);
   }
 
   if (module) onNavigate(module);
   else if (serviceOrderId) onNavigate('service-orders');
   else if (contractId) onNavigate('contracts');
   else if (preventivePlanId) onNavigate('preventive-plans');
+  else if (leadId) onNavigate('prospeccao');
 }
 
 export function getNotificationPriority(n: AppNotification): NotificationPriority {

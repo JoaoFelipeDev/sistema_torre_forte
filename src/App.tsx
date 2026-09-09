@@ -31,6 +31,7 @@ import DirectOrdersPage from './pages/gestor/DirectOrdersPage';
 import AgendaPage from './pages/gestor/AgendaPage';
 import ExpensesPage from './pages/gestor/ExpensesPage';
 import GestorFinancialPage from './pages/gestor/GestorFinancialPage';
+import ProspeccaoPage from './pages/gestor/ProspeccaoPage';
 
 // Cliente pages
 import ClienteDashboard from './pages/cliente/ClienteDashboard';
@@ -92,6 +93,7 @@ function AppContent() {
         case 'machines': return <MachinesPage />;
         case 'aircraft': return <AircraftPage />;
         case 'credenciados': return <CredenciadosPage />;
+        case 'prospeccao': return <ProspeccaoPage />;
         case 'service-orders': return <ServiceOrdersPage />;
         case 'preventive-plans': return <PreventivePlansPage />;
         case 'budgets': return <BudgetsPage />;

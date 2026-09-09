@@ -725,3 +725,107 @@ export interface PreventivePlan {
   machines?: Pick<Machine, 'name' | 'machine_type' | 'current_hours' | 'current_km' | 'contract_id'>;
   aircraft?: Pick<Aircraft, 'registration' | 'aircraft_type' | 'flight_hours' | 'contract_id'>;
 }
+
+export type ProspeccaoLeadStatus =
+  | 'novo'
+  | 'contatado'
+  | 'em_conversa'
+  | 'interessado'
+  | 'recusou'
+  | 'pronto_cadastro'
+  | 'credenciado'
+  | 'invalido';
+
+export type ProspeccaoChannel = 'email' | 'whatsapp';
+export type ProspeccaoCampaignStatus = 'draft' | 'running' | 'paused' | 'completed' | 'cancelled';
+export type ProspeccaoTargetStatus = 'pending' | 'sending' | 'sent' | 'failed' | 'skipped' | 'replied';
+
+export interface ProspeccaoLead {
+  id: string;
+  fantasia?: string | null;
+  razao_social?: string | null;
+  cnpj?: string | null;
+  inscricao_estadual?: string | null;
+  email?: string | null;
+  phone?: string | null;
+  mobile?: string | null;
+  address?: string | null;
+  address_number?: string | null;
+  neighborhood?: string | null;
+  zip?: string | null;
+  city?: string | null;
+  state?: string | null;
+  country?: string | null;
+  source: string;
+  status: ProspeccaoLeadStatus;
+  notes?: string | null;
+  ai_enabled: boolean;
+  taken_over_at?: string | null;
+  taken_over_by?: string | null;
+  credenciado_id?: string | null;
+  last_contacted_at?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ProspeccaoCampaign {
+  id: string;
+  name: string;
+  channel: ProspeccaoChannel;
+  subject?: string | null;
+  body: string;
+  variations: string[];
+  status: ProspeccaoCampaignStatus;
+  hour_start: string;
+  hour_end: string;
+  weekdays: number[];
+  daily_limit: number;
+  created_by?: string | null;
+  started_at?: string | null;
+  paused_at?: string | null;
+  completed_at?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ProspeccaoCampaignTarget {
+  id: string;
+  campaign_id: string;
+  lead_id: string;
+  status: ProspeccaoTargetStatus;
+  error_message?: string | null;
+  sent_at?: string | null;
+  created_at: string;
+  prospeccao_leads?: Pick<ProspeccaoLead, 'id' | 'fantasia' | 'email' | 'mobile' | 'phone' | 'city' | 'status'>;
+}
+
+export interface ProspeccaoMessage {
+  id: string;
+  lead_id: string;
+  campaign_id?: string | null;
+  channel: ProspeccaoChannel;
+  direction: 'outbound' | 'inbound';
+  body: string;
+  generated_by: 'ia' | 'gestor' | 'sistema';
+  created_by?: string | null;
+  created_at: string;
+}
+
+export interface ProspeccaoSettings {
+  id: string;
+  zapi_instance_id?: string | null;
+  zapi_token?: string | null;
+  zapi_client_token?: string | null;
+  email_from: string;
+  email_reply_to?: string | null;
+  resend_api_key?: string | null;
+  anthropic_api_key?: string | null;
+  ai_prompt: string;
+  daily_email_limit: number;
+  daily_whatsapp_limit: number;
+  delay_min_seconds: number;
+  delay_max_seconds: number;
+  lgpd_accepted_at?: string | null;
+  lgpd_accepted_by?: string | null;
+  updated_at: string;
+}
