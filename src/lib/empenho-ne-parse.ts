@@ -36,9 +36,10 @@ function brDate(raw: string): string {
 }
 
 function composeNeNumber(year: string, type: string, rawNumber: string): string {
+  const compact = rawNumber.replace(/\s/g, '').toUpperCase();
+  if (/^\d{4}(NE|ND|NC|OB)\d+$/.test(compact)) return compact;
   const digits = rawNumber.replace(/\D/g, '');
-  if (!year || !type || !digits) return rawNumber.trim();
-  if (/^\d{4}NE\d+$/i.test(rawNumber.replace(/\s/g, ''))) return rawNumber.replace(/\s/g, '').toUpperCase();
+  if (!year || !type || !digits) return compact || rawNumber.trim();
   return `${year}${type.toUpperCase()}${digits.padStart(6, '0')}`;
 }
 
@@ -51,9 +52,48 @@ function isNoiseLine(line: string): boolean {
   );
 }
 
-export function parseEmpenhoNeLines(lines: string[]): EmpenhoNeParseResult {
-  const joined = lines.join('\n');
-  if (!/nota de empenho/i.test(joined)) {
+function flatten(lines: string[]): string[] {
+  return lines.map((l) => l.replace(/\s+/g, ' ').trim()).filter(Boolean);
+}
+
+function windowText(lines: string[], from: number, size: number): string {
+  return lines.slice(from, from + size).join(' ');
+}
+
+function takeHeader(text: string): { year: string; type: string; number: string } | null {
+  const compact = text.match(/\b(20\d{2})\s*(NE|ND|NC|OB)\s*0*(\d{1,8})\b/i);
+  if (compact) {
+    return {
+      year: compact[1],
+      type: compact[2].toUpperCase(),
+      number: composeNeNumber(compact[1], compact[2], compact[3]),
+    };
+  }
+  return null;
+}
+
+function isClockLine(line: string): boolean {
+  return /\d{2}\/\d{2}\/\d{4}\s+\d{1,2}:\d{2}/.test(line);
+}
+
+function takeIssueDate(text: string): string {
+  const withKind = text.match(
+    /(\d{2}\/\d{2}\/\d{4})\s+(Estimativo|Ordin[aá]rio|Global|Estimativa)/i,
+  );
+  if (withKind) return brDate(withKind[1]);
+  return '';
+}
+
+function takeProcesso(text: string): string {
+  const m = text.match(/\b(\d{1,6}\.\d{4,6}\s*\/\s*\d{4}-\d{2})\b/);
+  return m ? m[1].replace(/\s/g, '') : '';
+}
+
+export function parseEmpenhoNeLines(lines: string[], fileName?: string): EmpenhoNeParseResult {
+  const normalized = flatten(lines);
+  const blob = normalized.join(' ');
+
+  if (!/nota de empenho|empenho/i.test(blob)) {
     throw new Error('Não reconheci uma Nota de Empenho neste PDF. Envie o PDF da NE (Siafi/ComprasNet).');
   }
 
@@ -74,21 +114,46 @@ export function parseEmpenhoNeLines(lines: string[]): EmpenhoNeParseResult {
   const descParts: string[] = [];
   const items: EmpenhoNeItemParse[] = [];
 
-  for (let i = 0; i < lines.length; i += 1) {
-    const line = lines[i].replace(/\s+/g, ' ').trim();
+  const header = takeHeader(blob);
+  if (header) {
+    year = header.year;
+    type = header.type;
+    number = header.number;
+  }
 
-    const header = line.match(/^(\d{4})\s+(NE|ND|NC|OB)\s+(\d+)$/i);
-    if (header) {
-      year = header[1];
-      type = header[2].toUpperCase();
-      number = composeNeNumber(year, type, header[3]);
-      continue;
+  const fileHint = (fileName ?? '').toUpperCase().match(/(20\d{2})(NE|ND|NC|OB)(\d{3,8})/);
+  if (!number && fileHint) {
+    year = year || fileHint[1];
+    type = fileHint[2];
+    number = composeNeNumber(fileHint[1], fileHint[2], fileHint[3]);
+  }
+
+  issue_date = takeIssueDate(blob);
+  processo = takeProcesso(blob);
+
+  if (!issue_date) {
+    const afterLabel = blob.match(/Data de Emiss[aã]o[\s\S]{0,80}?(\d{2}\/\d{2}\/\d{4})/i);
+    if (afterLabel && !isClockLine(afterLabel[0])) issue_date = brDate(afterLabel[1]);
+  }
+
+  if (!issue_date) {
+    for (const line of normalized) {
+      if (isClockLine(line) || /consulta|vers[aã]o/i.test(line)) continue;
+      const onlyDate = line.match(/^(\d{2}\/\d{2}\/\d{4})(?:\s|$)/);
+      if (onlyDate) {
+        issue_date = brDate(onlyDate[1]);
+        break;
+      }
     }
+  }
 
-    const ug = line.match(/^(\d{5,6})\s+(.+?)\s+REAL\b/i);
-    if (ug) {
+  for (let i = 0; i < normalized.length; i += 1) {
+    const line = normalized[i];
+    const around = windowText(normalized, i, 3);
+
+    const ug = around.match(/(\d{5,6})\s+(.+?)\s+REAL\b/i);
+    if (ug && !ug_emitente) {
       ug_emitente = `${ug[1]} — ${ug[2].trim()}`;
-      continue;
     }
 
     const celula = line.match(/^(\d)\s+(\d{4,7})\s+(\d{6,12})\s+(\d{6})\s+[-–]?\s*(\S+)?$/);
@@ -98,55 +163,36 @@ export function parseEmpenhoNeLines(lines: string[]): EmpenhoNeParseResult {
       natureza = celula[4];
       const tail = (celula[5] ?? '').replace(/^[-–]$/, '');
       if (/^[A-Z0-9]+$/i.test(tail) && tail.length >= 4) plano_interno = tail;
-      continue;
-    }
-
-    const emissao = line.match(
-      /^(\d{2}\/\d{2}\/\d{4})\s+\S+\s+(\d[\d.]*\/\d{4}-\d{2})\s+[\d,.]+\s+([\d.]+,\d{2})$/,
-    );
-    if (emissao) {
-      issue_date = brDate(emissao[1]);
-      processo = emissao[2];
-      continue;
     }
 
     const credor = line.match(/^(\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2})\s+(.+)$/);
     if (credor && !favorecido) {
       favorecido = `${credor[2].trim()} (${credor[1]})`;
-      continue;
     }
 
     if (/CEP:\s*\d{5}-?\d{3}/i.test(line) && !delivery_location) {
       delivery_location = line;
-      continue;
     }
 
-    if (/DISPENSA DE LICITAC/i.test(line) || /PREGAO|PREGÃO|CONCORRENCIA|INEXIGIBILIDADE/i.test(line)) {
+    if (!licitacao && (/DISPENSA DE LICITAC/i.test(line) || /PREG[AÃ]O|CONCORR[EÊ]NCIA|INEXIGIBILIDADE/i.test(line))) {
       const modality = line.replace(/^\d+\s+/, '').trim();
-      const lei = lines.slice(i, i + 6).find((l) => /LEI\s+\d+/i.test(l));
-      const inciso = lines.slice(i, i + 5).find((l) => /^\d+\s*-\s*[IVX]+/i.test(l.replace(/\s+/g, ' ').trim()));
-      licitacao = [modality, lei?.replace(/\s+/g, ' ').trim(), inciso?.replace(/\s+/g, ' ').trim()]
-        .filter(Boolean)
-        .join(' · ');
-      continue;
+      const lei = normalized.slice(i, i + 6).find((l) => /LEI\s+\d+/i.test(l));
+      const inciso = normalized.slice(i, i + 5).find((l) => /^\d+\s*-\s*[IVX]+/i.test(l));
+      licitacao = [modality, lei, inciso].filter(Boolean).join(' · ');
     }
 
     const itemCompra = line.match(/Item compra:\s*\d+\s*-\s*(.+)$/i);
     if (itemCompra) {
       let description = itemCompra[1].replace(/\s*-\s*$/, '').trim();
-      const next = (lines[i + 1] ?? '').replace(/\s+/g, ' ').trim();
+      const next = normalized[i + 1] ?? '';
       if (next && !/Data\s+Opera/i.test(next) && !/^\d{2}\/\d{2}\/\d{4}/.test(next) && next.length < 120) {
-        if (!description.toLowerCase().includes(next.toLowerCase())) {
-          description = `${description} ${next}`.trim();
-        } else {
-          description = next;
-        }
+        description = description.toLowerCase().includes(next.toLowerCase()) ? next : `${description} ${next}`.trim();
       }
       let quantity = 1;
       let unit_price = 0;
-      for (let j = i + 1; j < Math.min(i + 6, lines.length); j += 1) {
-        const qty = lines[j].replace(/\s+/g, ' ').trim().match(
-          /^\d{2}\/\d{2}\/\d{4}\s+\S+\s+([\d.]+,\d+)\s+([\d.]+,\d+)\s+([\d.]+,\d{2})$/,
+      for (let j = i + 1; j < Math.min(i + 8, normalized.length); j += 1) {
+        const qty = normalized[j].match(
+          /\d{2}\/\d{2}\/\d{4}\s+\S+\s+([\d.]+,\d+)\s+([\d.]+,\d+)\s+([\d.]+,\d{2})/,
         );
         if (qty) {
           quantity = brNumber(qty[1]);
@@ -155,7 +201,6 @@ export function parseEmpenhoNeLines(lines: string[]): EmpenhoNeParseResult {
         }
       }
       if (description) items.push({ description, quantity: quantity || 1, unit_price });
-      continue;
     }
 
     if (
@@ -163,27 +208,30 @@ export function parseEmpenhoNeLines(lines: string[]): EmpenhoNeParseResult {
       && !delivery_location
       && !isNoiseLine(line)
       && !/^\d{2}\.\d{3}\.\d{3}\//.test(line)
-      && !/UASG|COMPRASNET|LEI\s+\d+|DISPENSA|PREGAO/i.test(line)
+      && !/UASG|COMPRASNET|LEI\s+\d+|DISPENSA|PREG[AÃ]O/i.test(line)
       && line.length > 20
     ) {
       descParts.push(line);
     }
   }
 
-  if (!number) {
-    const fileLike = joined.match(/\b(20\d{2}NE\d{4,})\b/i);
-    if (fileLike) number = fileLike[1].toUpperCase();
+  if (!natureza) {
+    const nat = blob.match(/\b(3\d{5})\s*-\s*OUTROS SERVICOS/i) || blob.match(/\bNatureza de Despesa\s+(3\d{5})\b/i);
+    if (nat) natureza = nat[1];
   }
+
   if (!year && number) {
     const y = number.match(/^(20\d{2})/);
     if (y) year = y[1];
   }
 
-  if (!number || !issue_date) {
+  const filled = [number, issue_date, favorecido, processo, ug_emitente].filter(Boolean).length;
+  if (filled === 0) {
+    throw new Error('Não consegui ler os dados desta NE. Confira se o PDF tem texto selecionável (não é só imagem).');
+  }
+  if (!number && !issue_date) {
     throw new Error('Não encontrei número e data de emissão neste PDF. Confira se é a Nota de Empenho completa.');
   }
-
-  const complementary_info = descParts.join(' ').replace(/\s+/g, ' ').trim();
 
   return {
     year: year || String(new Date().getFullYear()),
@@ -200,7 +248,19 @@ export function parseEmpenhoNeLines(lines: string[]): EmpenhoNeParseResult {
     ugr,
     plano_interno,
     delivery_location,
-    complementary_info,
+    complementary_info: descParts.join(' ').replace(/\s+/g, ' ').trim(),
     items,
   };
+}
+
+export function scoreEmpenhoParse(parsed: EmpenhoNeParseResult): number {
+  return [
+    parsed.number,
+    parsed.issue_date,
+    parsed.favorecido,
+    parsed.processo,
+    parsed.ug_emitente,
+    parsed.natureza,
+    parsed.items.length > 0 ? '1' : '',
+  ].filter(Boolean).length;
 }

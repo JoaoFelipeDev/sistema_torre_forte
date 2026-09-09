@@ -156,7 +156,11 @@ export default function CommitmentNoteForm({ contract, note, onSaved, onCancel }
       const { parseEmpenhoNePdf } = await import('../../lib/empenho-pdf');
       const parsed = await parseEmpenhoNePdf(file);
       applyParsedNe(parsed);
-      toast.success(`NE ${parsed.number} lida. Confira os dados e salve — o PDF fica arquivado.`);
+      if (parsed.number && parsed.issue_date) {
+        toast.success(`NE ${parsed.number} lida. Confira os dados e salve — o PDF fica arquivado.`);
+      } else {
+        toast.success('Li parte da NE. Confira número e data de emissão antes de salvar — o PDF fica arquivado.');
+      }
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Não consegui ler a NE. O arquivo continua anexado para você preencher.');
     } finally {

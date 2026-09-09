@@ -7,7 +7,7 @@ pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 export type { CnpjCardParseResult } from './cnpj-card-parse';
 
 /** Extrai as linhas de texto de um PDF (agrupando itens pela posição vertical). */
-export async function extractPdfTextLines(data: Uint8Array): Promise<string[]> {
+export async function extractPdfTextLines(data: Uint8Array, yTolerance = 2): Promise<string[]> {
   const doc = await pdfjs.getDocument({ data }).promise;
   const lines: string[] = [];
   for (let p = 1; p <= doc.numPages; p++) {
@@ -18,7 +18,7 @@ export async function extractPdfTextLines(data: Uint8Array): Promise<string[]> {
     for (const item of content.items) {
       if (!('str' in item)) continue;
       const y = (item as { transform?: number[] }).transform?.[5] ?? null;
-      if (lastY !== null && y !== null && Math.abs(y - lastY) > 2 && current.trim()) {
+      if (lastY !== null && y !== null && Math.abs(y - lastY) > yTolerance && current.trim()) {
         lines.push(current.trim());
         current = '';
       }
