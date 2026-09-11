@@ -123,6 +123,7 @@ export default function ProspeccaoCampaignsTab() {
       const { data, error: leadErr } = await supabase
         .from('prospeccao_leads')
         .select('id, email, mobile, phone')
+        .eq('is_sandbox', false)
         .in('status', ['novo', 'contatado'])
         .range(from, from + 999);
       if (leadErr) {

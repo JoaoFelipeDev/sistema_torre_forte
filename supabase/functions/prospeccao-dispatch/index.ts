@@ -197,6 +197,10 @@ Deno.serve(async (req) => {
       await admin.from("prospeccao_campaign_targets").update({ status: "skipped", error_message: "Lead ausente" }).eq("id", target.id);
       continue;
     }
+    if (lead.is_sandbox) {
+      await admin.from("prospeccao_campaign_targets").update({ status: "skipped", error_message: "Lead sandbox" }).eq("id", target.id);
+      continue;
+    }
     const text = personalize(campaign.body, lead);
     try {
       if (campaign.channel === "email") {

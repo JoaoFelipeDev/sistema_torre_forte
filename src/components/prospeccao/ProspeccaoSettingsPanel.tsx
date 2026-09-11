@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { ExternalLink } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../contexts/AuthContext';
 import { ProspeccaoSettings } from '../../types';
@@ -123,7 +124,20 @@ export default function ProspeccaoSettingsPanel() {
 
       <div className="card p-4 space-y-3">
         <h3 className="font-semibold text-ink">IA (Claude / Anthropic)</h3>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <label htmlFor="anthropic-api-key" className="text-sm font-medium text-ink">Chave da API</label>
+          <a
+            href="https://console.anthropic.com/settings/keys"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1 text-xs font-medium text-brass-500 hover:underline"
+          >
+            Gerar chave no console da Anthropic
+            <ExternalLink size={12} aria-hidden />
+          </a>
+        </div>
         <input
+          id="anthropic-api-key"
           className="form-input"
           type="password"
           autoComplete="off"
@@ -132,7 +146,8 @@ export default function ProspeccaoSettingsPanel() {
           onChange={(e) => setForm({ ...form, anthropic_api_key: e.target.value })}
         />
         <p className="text-xs text-ink-muted">
-          Só o gestor vê esta chave. Sem ela, a IA não responde no inbox — o disparo da campanha continua normal.
+          Só o gestor vê esta chave. Cole a chave gerada (começa com sk-ant-) e salve.
+          Sem ela, a IA não responde no inbox — o disparo da campanha continua normal.
         </p>
         <label className="text-sm font-medium text-ink">Prompt
           <textarea className="form-input min-h-48 mt-1" value={form.ai_prompt ?? ''} onChange={(e) => setForm({ ...form, ai_prompt: e.target.value })} />

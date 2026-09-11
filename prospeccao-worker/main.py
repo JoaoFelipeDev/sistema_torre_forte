@@ -32,6 +32,44 @@ def sb():
     return create_client(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
 
 
+def _phone_matches(row: dict, phone: str, tail: str) -> bool:
+    mobile = re.sub(r"\D", "", row.get("mobile") or "")
+    land = re.sub(r"\D", "", row.get("phone") or "")
+    return bool(
+        (mobile and (mobile.endswith(tail) or phone.endswith(mobile)))
+        or (land and (land.endswith(tail) or phone.endswith(land)))
+    )
+
+
+def pick_lead_by_phone(rows: list | None, phone: str) -> dict | None:
+    tail = phone[-11:]
+    matched = [row for row in (rows or []) if _phone_matches(row, phone, tail)]
+    if not matched:
+        return None
+    active_sandbox = [
+        row for row in matched
+        if row.get("is_sandbox")
+        and row.get("ai_enabled")
+        and row.get("status") not in ("invalido", "credenciado")
+    ]
+    pool = active_sandbox or [row for row in matched if not row.get("is_sandbox")] or matched
+    return sorted(pool, key=lambda row: row.get("updated_at") or "", reverse=True)[0]
+
+
+def classify_inbound(body: str, sandbox: bool) -> str:
+    low = body.lower()
+    digits_body = re.sub(r"\D", "", body)
+    if re.search(r"não tenho interesse|nao tenho interesse|parar|stop|remover", low):
+        return "recusou"
+    if sandbox and (len(digits_body) >= 14 or "cnpj" in low):
+        return "pronto_cadastro"
+    if ("cnpj" in low or len(digits_body) >= 14) and re.search(r"quero|aceito|cadastr", low):
+        return "pronto_cadastro"
+    if re.search(r"tenho interesse|pode ser|vamos|quero entrar", low):
+        return "interessado"
+    return "em_conversa"
+
+
 @app.get("/health")
 async def health():
     return {"ok": True}
@@ -57,14 +95,17 @@ async def zapi_webhook(request: Request):
 
     client = sb()
     tail = phone[-11:]
-    leads = client.table("prospeccao_leads").select("*").or_(f"mobile.ilike.%{tail},phone.ilike.%{tail}").execute()
-    lead = None
-    for row in leads.data or []:
-        mobile = re.sub(r"\D", "", row.get("mobile") or "")
-        land = re.sub(r"\D", "", row.get("phone") or "")
-        if mobile.endswith(tail) or land.endswith(tail) or phone.endswith(mobile) or phone.endswith(land):
-            lead = row
-            break
+    sandbox_rows = (
+        client.table("prospeccao_leads")
+        .select("*")
+        .eq("is_sandbox", True)
+        .or_(f"mobile.ilike.%{tail},phone.ilike.%{tail}")
+        .execute()
+    )
+    lead = pick_lead_by_phone(sandbox_rows.data, phone)
+    if not lead:
+        leads = client.table("prospeccao_leads").select("*").or_(f"mobile.ilike.%{tail},phone.ilike.%{tail}").execute()
+        lead = pick_lead_by_phone(leads.data, phone)
     if not lead:
         return {"unmatched": True}
 
@@ -76,15 +117,7 @@ async def zapi_webhook(request: Request):
         "generated_by": "sistema",
     }).execute()
 
-    low = body.lower()
-    status = "em_conversa"
-    if re.search(r"não tenho interesse|nao tenho interesse|parar|stop|remover", low):
-        status = "recusou"
-    elif "cnpj" in low or re.search(r"\d{14}", low):
-        if re.search(r"quero|aceito|cadastr", low):
-            status = "pronto_cadastro"
-    elif re.search(r"tenho interesse|pode ser|vamos|quero entrar", low):
-        status = "interessado"
+    status = classify_inbound(body, bool(lead.get("is_sandbox")))
 
     client.table("prospeccao_leads").update({
         "status": status,

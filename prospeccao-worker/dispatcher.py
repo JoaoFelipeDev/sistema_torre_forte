@@ -111,6 +111,9 @@ async def process_campaign(campaign: dict[str, Any], settings: dict[str, Any]) -
         if not lead:
             client.table("prospeccao_campaign_targets").update({"status": "skipped", "error_message": "Lead ausente"}).eq("id", target["id"]).execute()
             continue
+        if lead.get("is_sandbox"):
+            client.table("prospeccao_campaign_targets").update({"status": "skipped", "error_message": "Lead sandbox"}).eq("id", target["id"]).execute()
+            continue
         text = personalize(campaign["body"], lead)
         try:
             if campaign["channel"] == "email":

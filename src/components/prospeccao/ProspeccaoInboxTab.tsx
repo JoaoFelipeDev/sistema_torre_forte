@@ -24,6 +24,7 @@ export default function ProspeccaoInboxTab({ initialLeadId }: Props) {
     const { data } = await supabase
       .from('prospeccao_leads')
       .select('*')
+      .eq('is_sandbox', false)
       .in('status', ['contatado', 'em_conversa', 'interessado', 'pronto_cadastro', 'recusou'])
       .order('updated_at', { ascending: false })
       .limit(200);

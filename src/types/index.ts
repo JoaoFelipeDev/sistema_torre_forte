@@ -764,6 +764,7 @@ export interface ProspeccaoLead {
   taken_over_by?: string | null;
   credenciado_id?: string | null;
   last_contacted_at?: string | null;
+  is_sandbox: boolean;
   created_at: string;
   updated_at: string;
 }

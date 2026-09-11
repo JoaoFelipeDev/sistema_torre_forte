@@ -20,7 +20,8 @@
     "supabase:deploy:create-user": "supabase functions deploy create-user",
     "supabase:deploy:delete-user": "supabase functions deploy delete-user",
     "supabase:deploy:prospeccao-dispatch": "supabase functions deploy prospeccao-dispatch",
-    "supabase:deploy:prospeccao-inbound": "supabase functions deploy prospeccao-inbound"
+    "supabase:deploy:prospeccao-inbound": "supabase functions deploy prospeccao-inbound",
+    "supabase:deploy:prospeccao-sandbox": "supabase functions deploy prospeccao-sandbox"
   },
   "dependencies": {
     "@fontsource/inter": "^5.3.0",

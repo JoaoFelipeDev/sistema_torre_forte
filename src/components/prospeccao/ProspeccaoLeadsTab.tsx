@@ -25,6 +25,7 @@ export default function ProspeccaoLeadsTab() {
     let q = supabase
       .from('prospeccao_leads')
       .select('*', { count: 'exact' })
+      .eq('is_sandbox', false)
       .order('created_at', { ascending: false })
       .range(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE - 1);
     if (status !== 'all') q = q.eq('status', status);

@@ -59,6 +59,9 @@ max_client_conn = 100
 [functions.prospeccao-inbound]
 verify_jwt = false
 
+[functions.prospeccao-sandbox]
+verify_jwt = true
+
 [db.migrations]
 # If disabled, migrations will be skipped during a db push or reset.
 enabled = true

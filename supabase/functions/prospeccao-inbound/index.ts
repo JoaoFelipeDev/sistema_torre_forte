@@ -26,12 +26,36 @@ function extractInbound(payload: Record<string, unknown>) {
   return { fromMe, phone, body, type };
 }
 
-function classifyReply(text: string): "recusou" | "pronto_cadastro" | "interessado" | "em_conversa" {
+function classifyReply(text: string, sandbox = false): "recusou" | "pronto_cadastro" | "interessado" | "em_conversa" {
   const t = text.toLowerCase();
+  const digitsOnly = t.replace(/\D/g, "");
   if (/(não tenho interesse|nao tenho interesse|parar|stop|remover|não quero|nao quero)/.test(t)) return "recusou";
-  if (/\d{14}|cnpj/.test(t) && /(quero|pode cadastrar|vamos|aceito|tenho interesse)/.test(t)) return "pronto_cadastro";
+  if (sandbox && (digitsOnly.length >= 14 || /\bcnpj\b/.test(t))) return "pronto_cadastro";
+  if ((/\d{14}/.test(digitsOnly) || /\bcnpj\b/.test(t)) && /(quero|pode cadastrar|vamos|aceito|tenho interesse)/.test(t)) return "pronto_cadastro";
   if (/(tenho interesse|pode ser|vamos|quero participar|quero entrar)/.test(t)) return "interessado";
   return "em_conversa";
+}
+
+function phoneMatches(row: { mobile?: string | null; phone?: string | null }, inboundPhone: string, tail: string) {
+  const mobile = digits(row.mobile);
+  const phone = digits(row.phone);
+  return Boolean(
+    (mobile && (mobile.endsWith(tail) || inboundPhone.endsWith(mobile)))
+    || (phone && (phone.endsWith(tail) || inboundPhone.endsWith(phone))),
+  );
+}
+
+function pickLeadByPhone<T extends { is_sandbox?: boolean; ai_enabled?: boolean; status?: string; updated_at?: string; mobile?: string | null; phone?: string | null }>(
+  rows: T[] | null | undefined,
+  inboundPhone: string,
+) {
+  const tail = inboundPhone.slice(-11);
+  const matched = (rows ?? []).filter((row) => phoneMatches(row, inboundPhone, tail));
+  if (matched.length === 0) return null;
+  const sandbox = matched.filter((row) => row.is_sandbox && row.ai_enabled && row.status !== "invalido" && row.status !== "credenciado");
+  const pool = sandbox.length ? sandbox : matched.filter((row) => !row.is_sandbox);
+  const chosen = (pool.length ? pool : matched).sort((a, b) => String(b.updated_at ?? "").localeCompare(String(a.updated_at ?? "")));
+  return chosen[0] ?? null;
 }
 
 async function generateReply(
@@ -105,11 +129,18 @@ Deno.serve(async (req) => {
     ?? "",
   ).replace(/<[^>]+>/g, " ").trim();
   if (emailFrom && emailBody && !payload.phone && !payload.fromMe) {
-    const { data: emailLead } = await admin
+    const { data: sandboxEmail } = await admin
       .from("prospeccao_leads")
       .select("*")
+      .eq("is_sandbox", true)
+      .eq("ai_enabled", true)
       .ilike("email", emailFrom)
+      .order("updated_at", { ascending: false })
+      .limit(1)
       .maybeSingle();
+    const { data: emailLead } = sandboxEmail
+      ? { data: sandboxEmail }
+      : await admin.from("prospeccao_leads").select("*").ilike("email", emailFrom).maybeSingle();
     if (!emailLead) {
       return new Response(JSON.stringify({ unmatched: true }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
@@ -120,7 +151,7 @@ Deno.serve(async (req) => {
       body: emailBody,
       generated_by: "sistema",
     });
-    const nextStatus = classifyReply(emailBody);
+    const nextStatus = classifyReply(emailBody, Boolean(emailLead.is_sandbox));
     await admin.from("prospeccao_leads").update({
       status: nextStatus === "em_conversa" && emailLead.status === "novo" ? "em_conversa" : nextStatus,
       updated_at: new Date().toISOString(),
@@ -136,15 +167,19 @@ Deno.serve(async (req) => {
   }
 
   const phoneTail = inbound.phone.slice(-11);
-  const { data: leads } = await admin
+  const { data: sandboxLeads } = await admin
     .from("prospeccao_leads")
     .select("*")
+    .eq("is_sandbox", true)
     .or(`mobile.ilike.%${phoneTail},phone.ilike.%${phoneTail}`);
-  const lead = (leads ?? []).find((row) => {
-    const mobile = digits(row.mobile);
-    const phone = digits(row.phone);
-    return mobile.endsWith(phoneTail) || phone.endsWith(phoneTail) || inbound.phone.endsWith(mobile) || inbound.phone.endsWith(phone);
-  });
+  let lead = pickLeadByPhone(sandboxLeads, inbound.phone);
+  if (!lead) {
+    const { data: leads } = await admin
+      .from("prospeccao_leads")
+      .select("*")
+      .or(`mobile.ilike.%${phoneTail},phone.ilike.%${phoneTail}`);
+    lead = pickLeadByPhone(leads, inbound.phone);
+  }
   if (!lead) {
     return new Response(JSON.stringify({ unmatched: true }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
   }
@@ -157,7 +192,7 @@ Deno.serve(async (req) => {
     generated_by: "sistema",
   });
 
-  const nextStatus = classifyReply(inbound.body);
+  const nextStatus = classifyReply(inbound.body, Boolean(lead.is_sandbox));
   await admin.from("prospeccao_leads").update({
     status: nextStatus === "em_conversa" && lead.status === "novo" ? "em_conversa" : nextStatus,
     updated_at: new Date().toISOString(),

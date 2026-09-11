@@ -17,6 +17,7 @@ export default function ProspeccaoApprovalTab() {
     const { data, error } = await supabase
       .from('prospeccao_leads')
       .select('*')
+      .eq('is_sandbox', false)
       .eq('status', 'pronto_cadastro')
       .order('updated_at', { ascending: false });
     if (error) toast.error(error.message);

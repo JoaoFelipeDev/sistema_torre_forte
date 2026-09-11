@@ -1,19 +1,21 @@
 import { useEffect, useState } from 'react';
-import { Inbox, ListChecks, Megaphone, Settings, Users } from 'lucide-react';
+import { FlaskConical, Inbox, ListChecks, Megaphone, Settings, Users } from 'lucide-react';
 import ProspeccaoLeadsTab from '../../components/prospeccao/ProspeccaoLeadsTab';
 import ProspeccaoCampaignsTab from '../../components/prospeccao/ProspeccaoCampaignsTab';
 import ProspeccaoInboxTab from '../../components/prospeccao/ProspeccaoInboxTab';
 import ProspeccaoApprovalTab from '../../components/prospeccao/ProspeccaoApprovalTab';
 import ProspeccaoSettingsPanel from '../../components/prospeccao/ProspeccaoSettingsPanel';
+import ProspeccaoSandboxTab from '../../components/prospeccao/ProspeccaoSandboxTab';
 import { consumeOpenProspeccaoLeadId } from '../../contexts/NavigationContext';
 
-type Tab = 'leads' | 'campanhas' | 'inbox' | 'aprovacao' | 'config';
+type Tab = 'leads' | 'campanhas' | 'inbox' | 'aprovacao' | 'sandbox' | 'config';
 
 const TABS: { id: Tab; label: string; icon: typeof Users }[] = [
   { id: 'leads', label: 'Leads', icon: Users },
   { id: 'campanhas', label: 'Campanhas', icon: Megaphone },
   { id: 'inbox', label: 'Inbox', icon: Inbox },
   { id: 'aprovacao', label: 'Fila de aprovação', icon: ListChecks },
+  { id: 'sandbox', label: 'Sandbox', icon: FlaskConical },
   { id: 'config', label: 'Configurações', icon: Settings },
 ];
 
@@ -67,6 +69,7 @@ export default function ProspeccaoPage() {
       {tab === 'campanhas' && <ProspeccaoCampaignsTab />}
       {tab === 'inbox' && <ProspeccaoInboxTab initialLeadId={focusLeadId} />}
       {tab === 'aprovacao' && <ProspeccaoApprovalTab />}
+      {tab === 'sandbox' && <ProspeccaoSandboxTab />}
       {tab === 'config' && <ProspeccaoSettingsPanel />}
     </div>
   );
