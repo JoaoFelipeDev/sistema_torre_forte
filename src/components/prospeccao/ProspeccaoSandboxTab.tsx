@@ -4,6 +4,7 @@ import { supabase } from '../../lib/supabase';
 import { ProspeccaoLead, ProspeccaoMessage } from '../../types';
 import { toast } from '../../lib/toast';
 import { LEAD_STATUS_COLORS, LEAD_STATUS_LABELS } from '../../lib/prospeccao';
+import { replySandbox, startSandbox, stopSandbox, validateSandboxStart } from '../../lib/prospeccao-sandbox';
 
 export default function ProspeccaoSandboxTab() {
   const [email, setEmail] = useState('');
@@ -58,31 +59,34 @@ export default function ProspeccaoSandboxTab() {
 
   async function startTest() {
     const channels = [
-      ...(useEmail ? ['email'] : []),
-      ...(useWhatsapp ? ['whatsapp'] : []),
+      ...(useEmail ? ['email' as const] : []),
+      ...(useWhatsapp ? ['whatsapp' as const] : []),
     ];
-    if (channels.length === 0) {
-      toast.error('Marque e-mail e/ou WhatsApp.');
+    const invalid = validateSandboxStart({
+      channels,
+      email: email.trim(),
+      mobile: mobile.trim(),
+      fantasia: fantasia.trim(),
+      city: city.trim(),
+    });
+    if (invalid) {
+      toast.error(invalid);
       return;
     }
     setStarting(true);
-    const { data, error } = await supabase.functions.invoke('prospeccao-sandbox', {
-      body: {
-        action: 'start',
-        channels,
-        email: email.trim(),
-        mobile: mobile.trim(),
-        fantasia: fantasia.trim(),
-        city: city.trim(),
-      },
+    const payload = await startSandbox({
+      channels,
+      email: email.trim(),
+      mobile: mobile.trim(),
+      fantasia: fantasia.trim(),
+      city: city.trim(),
     });
     setStarting(false);
-    const payload = data as { error?: string; lead_id?: string; sent?: string[]; errors?: string[] } | null;
-    if (error || payload?.error) {
-      toast.error(payload?.error || error?.message || 'Não foi possível iniciar o sandbox.');
+    if (payload.error) {
+      toast.error(payload.error);
       return;
     }
-    if (payload?.errors?.length) toast.error(payload.errors.join(' '));
+    if (payload.errors?.length) toast.error(payload.errors.join(' '));
     else toast.success(`Teste iniciado (${(payload.sent ?? []).join(' e ')}).`);
     if (payload.lead_id) {
       await loadLead(payload.lead_id);
@@ -96,22 +100,13 @@ export default function ProspeccaoSandboxTab() {
     const channel = messages[messages.length - 1]?.channel
       ?? (lead.mobile ? 'whatsapp' : 'email');
     setReplying(true);
-    const { data, error } = await supabase.functions.invoke('prospeccao-sandbox', {
-      body: {
-        action: 'reply',
-        lead_id: lead.id,
-        body: draft.trim(),
-        channel,
-      },
-    });
+    const payload = await replySandbox(lead.id, draft.trim(), channel, lead.mobile || lead.phone, lead.email);
     setReplying(false);
-    if (error) {
-      toast.error(error.message || 'Falha ao responder.');
+    if (payload.error) {
+      toast.error(payload.error);
       return;
     }
-    const payload = data as { error?: string; warning?: string; status?: string };
-    if (payload?.error) toast.error(payload.error);
-    if (payload?.warning) toast.error(payload.warning);
+    if (payload.warning) toast.error(payload.warning);
     setDraft('');
     await loadLead(lead.id);
     await loadMessages(lead.id);
@@ -120,12 +115,10 @@ export default function ProspeccaoSandboxTab() {
   async function stopTest() {
     if (!lead) return;
     setStopping(true);
-    const { error } = await supabase.functions.invoke('prospeccao-sandbox', {
-      body: { action: 'stop', lead_id: lead.id },
-    });
+    const payload = await stopSandbox(lead.id);
     setStopping(false);
-    if (error) {
-      toast.error(error.message || 'Não foi possível encerrar.');
+    if (payload.error) {
+      toast.error(payload.error);
       return;
     }
     toast.success('Sandbox encerrado. Esse número/e-mail não intercepta mais o webhook.');
@@ -173,7 +166,7 @@ export default function ProspeccaoSandboxTab() {
           />
           <label className="text-sm text-ink space-y-1">
             <span className="flex items-center gap-2">
-              <input type="checkbox" checked={useEmail} onChange={(e) => setUseEmail(e.target.checked)} />
+              <input type="checkbox" checked={useEmail} data-testid="prospeccao-sandbox-use-email" onChange={(e) => setUseEmail(e.target.checked)} />
               E-mail que vai receber o teste
             </span>
             <input
@@ -181,19 +174,21 @@ export default function ProspeccaoSandboxTab() {
               type="email"
               placeholder="voce@empresa.com"
               value={email}
+              data-testid="prospeccao-sandbox-email"
               onChange={(e) => setEmail(e.target.value)}
               disabled={!useEmail}
             />
           </label>
           <label className="text-sm text-ink space-y-1">
             <span className="flex items-center gap-2">
-              <input type="checkbox" checked={useWhatsapp} onChange={(e) => setUseWhatsapp(e.target.checked)} />
+              <input type="checkbox" checked={useWhatsapp} data-testid="prospeccao-sandbox-use-whatsapp" onChange={(e) => setUseWhatsapp(e.target.checked)} />
               WhatsApp que vai receber o teste
             </span>
             <input
               className="form-input"
               placeholder="(11) 99999-0000"
               value={mobile}
+              data-testid="prospeccao-sandbox-mobile"
               onChange={(e) => setMobile(e.target.value)}
               disabled={!useWhatsapp}
             />
@@ -201,7 +196,13 @@ export default function ProspeccaoSandboxTab() {
         </div>
 
         <div className="flex flex-wrap justify-end gap-2">
-          <button type="button" className="btn-primary" disabled={starting} onClick={() => void startTest()}>
+          <button
+            type="button"
+            className="btn-primary"
+            data-testid="prospeccao-sandbox-start"
+            disabled={starting}
+            onClick={() => void startTest()}
+          >
             {starting ? 'Enviando...' : 'Iniciar teste'}
           </button>
         </div>
@@ -227,7 +228,7 @@ export default function ProspeccaoSandboxTab() {
       )}
 
       {lead && (
-        <div className="card flex flex-col !p-0 min-h-[480px]">
+        <div className="card flex flex-col !p-0 min-h-[480px]" data-testid="prospeccao-sandbox-thread">
           <div className="px-4 py-3 border-b border-accent-gray flex items-center justify-between gap-3 flex-wrap">
             <div>
               <p className="font-semibold text-ink">{lead.fantasia}</p>
@@ -236,7 +237,7 @@ export default function ProspeccaoSandboxTab() {
                 <span className="badge bg-brass-500/15 text-brass-500">Sandbox</span>
               </div>
             </div>
-            <button type="button" className="btn-secondary text-xs" disabled={stopping} onClick={() => void stopTest()}>
+            <button type="button" className="btn-secondary text-xs" data-testid="prospeccao-sandbox-stop" disabled={stopping} onClick={() => void stopTest()}>
               {stopping ? 'Encerrando...' : 'Encerrar teste'}
             </button>
           </div>
@@ -272,12 +273,14 @@ export default function ProspeccaoSandboxTab() {
                 className="form-input min-h-[72px]"
                 placeholder="Ex.: Tenho interesse. Meu CNPJ é 12.345.678/0001-90"
                 value={draft}
+                data-testid="prospeccao-sandbox-draft"
                 onChange={(e) => setDraft(e.target.value)}
                 disabled={!lead.ai_enabled}
               />
               <button
                 type="button"
                 className="btn-primary self-end gap-1"
+                data-testid="prospeccao-sandbox-reply"
                 disabled={replying || !lead.ai_enabled}
                 onClick={() => void replyAsLead()}
               >
