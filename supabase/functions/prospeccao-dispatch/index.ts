@@ -1,6 +1,8 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
+import { renderProspeccaoEmail } from "../_shared/prospeccao-email.ts";
+
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
@@ -38,6 +40,7 @@ async function sendEmail(
   body: string,
   replyTo?: string | null,
   apiKey?: string | null,
+  kind: "outreach" | "reply" = "outreach",
 ) {
   const key = apiKey || Deno.env.get("RESEND_API_KEY");
   if (!key) throw new Error("RESEND_API_KEY não configurada");
@@ -49,6 +52,7 @@ async function sendEmail(
       to: [to],
       subject,
       text: body,
+      html: renderProspeccaoEmail(body, kind),
       reply_to: replyTo || undefined,
     }),
   });
@@ -118,7 +122,15 @@ Deno.serve(async (req) => {
     try {
       if (channel === "email") {
         if (!lead.email) throw new Error("Lead sem e-mail");
-        await sendEmail(settings.email_from, lead.email, body.subject || "Torre Forte", body.body, settings.email_reply_to, settings.resend_api_key);
+        await sendEmail(
+          settings.email_from,
+          lead.email,
+          body.subject || "Torre Forte",
+          body.body,
+          settings.email_reply_to,
+          settings.resend_api_key,
+          body.kind === "reply" ? "reply" : "outreach",
+        );
       } else {
         const phone = waPhone(lead.mobile || lead.phone);
         if (!phone) throw new Error("Lead sem telefone");

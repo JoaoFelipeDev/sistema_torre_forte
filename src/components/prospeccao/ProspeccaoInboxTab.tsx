@@ -82,6 +82,7 @@ export default function ProspeccaoInboxTab({ initialLeadId }: Props) {
         channel,
         body: draft.trim(),
         generated_by: 'gestor',
+        kind: 'reply',
       },
     });
     setSending(false);

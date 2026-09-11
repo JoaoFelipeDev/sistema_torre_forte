@@ -10,6 +10,7 @@ import httpx
 from supabase import create_client
 
 from config import ANTHROPIC_API_KEY, RESEND_API_KEY, SUPABASE_SERVICE_ROLE_KEY, SUPABASE_URL
+from email_template import render_prospeccao_email
 from zapi_client import ZAPIClient, ZAPIError
 
 zapi = ZAPIClient()
@@ -71,6 +72,7 @@ async def send_email(settings: dict[str, Any], to: str, subject: str, body: str)
                 "to": [to],
                 "subject": subject or "Torre Forte",
                 "text": body,
+                "html": render_prospeccao_email(body, "outreach"),
                 "reply_to": settings.get("email_reply_to") or None,
             },
         )
