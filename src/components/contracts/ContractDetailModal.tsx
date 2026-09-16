@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Loader2, Save } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
-import { Client, ClientSummary, Contract, ContractStatus } from '../../types';
+import { ClientSummary, Contract, ContractStatus } from '../../types';
 import { CONTRACT_STATUS_LABELS, addMonthsToDateInput, CONTRACT_DURATION_OPTIONS, formatCurrency, formatDate } from '../../lib/utils';
 import Modal from '../Modal';
 import ContractAttachmentsPanel from './ContractAttachmentsPanel';
@@ -18,14 +18,10 @@ import {
 } from '../../lib/contract-objective';
 import { getContractFinancials } from '../../lib/finance';
 
-interface ContractWithClient extends Contract {
-  clients: Client;
-}
-
 interface ContractDetailModalProps {
   open: boolean;
   onClose: () => void;
-  contract: ContractWithClient | null;
+  contract: Contract | null;
   clients: ClientSummary[];
   canEdit: boolean;
   onUpdated: () => void;
@@ -44,7 +40,7 @@ export default function ContractDetailModal({
   const [tab, setTab] = useState<Tab>('contrato');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-  const [localContract, setLocalContract] = useState<ContractWithClient | null>(null);
+  const [localContract, setLocalContract] = useState<Contract | null>(null);
   const [durationMonths, setDurationMonths] = useState(0);
   const [form, setForm] = useState({
     contract_number: '',

@@ -149,7 +149,7 @@ export default function CredenciadoContractPage() {
         <div className="card p-4">
           <p className="text-xs text-steel-400">Manutenção de cadastro</p>
           <p className="text-xl font-bold text-fog-100 mt-1">{formatCurrency(cadastro)}</p>
-          <p className="text-[11px] text-steel-500 mt-1">Descontada no extrato do mês com movimento.</p>
+          <p className="text-[11px] text-steel-500 mt-1">1× no mês com serviço faturado. Sem movimento, não cobra e não acumula.</p>
         </div>
         <div className="card p-4">
           <p className="text-xs text-steel-400">Retenção impostos federais</p>

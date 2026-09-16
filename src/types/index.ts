@@ -21,7 +21,7 @@ export type OsStatus =
   | 'reprovada';
 export type BudgetStatus = 'pendente' | 'aprovado' | 'reprovado' | 'ajuste_solicitado';
 export type CredenciadoType = 'oficina_mecanica' | 'empresa_nautica' | 'estaleiro' | 'prestador';
-export type MaintenanceType = 'preventiva' | 'corretiva';
+export type MaintenanceType = 'preventiva' | 'corretiva' | 'outros';
 export type AssetType = 'veiculo' | 'embarcacao';
 export type PreventiveAssetType = 'veiculo' | 'embarcacao' | 'maquina' | 'aeronave';
 export type PreventiveIntervalType = 'km' | 'horas' | 'dias';

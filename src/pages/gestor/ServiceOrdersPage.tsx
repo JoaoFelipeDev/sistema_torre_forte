@@ -10,7 +10,7 @@ import FleetMobileCard from '../../components/ui/FleetMobileCard';
 import DecimalInput from '../../components/ui/DecimalInput';
 import ResponsiveListTable from '../../components/ui/ResponsiveListTable';
 import type { ExportColumn, ExportSummaryItem } from '../../lib/export';
-import { OS_STATUS_COLORS, OS_STATUS_LABELS, formatCurrency, formatDate, formatDatetime, getOsStatusLabel } from '../../lib/utils';
+import { OS_STATUS_COLORS, OS_STATUS_LABELS, formatCurrency, formatDate, formatDatetime, getMaintenanceTypeBadgeClass, getMaintenanceTypeLabel, getOsStatusLabel } from '../../lib/utils';
 import { PREVENTIVE_INTERVAL_LABELS } from '../../lib/preventive';
 import { toast } from '../../lib/toast';
 import { resolveNotificationsForServiceOrder } from '../../lib/notifications';
@@ -868,7 +868,7 @@ export default function ServiceOrdersPage() {
     os_number: o.os_number,
     title: o.title,
     client: o.clients?.razao_social ?? '-',
-    type: o.maintenance_type === 'preventiva' ? 'Preventiva' : 'Corretiva',
+    type: getMaintenanceTypeLabel(o.maintenance_type),
     status: OS_STATUS_LABELS[o.status] ?? o.status,
     opened: formatDate(o.opened_at),
     value: o.approved_value,
@@ -1062,8 +1062,8 @@ export default function ServiceOrdersPage() {
               {
                 label: 'Tipo',
                 value: (
-                  <span className={`badge ${o.maintenance_type === 'preventiva' ? 'bg-brass-500/15 text-brass-500' : 'bg-accent-orange/15 text-accent-orange'}`}>
-                    {o.maintenance_type === 'preventiva' ? 'Preventiva' : 'Corretiva'}
+                  <span className={`badge ${getMaintenanceTypeBadgeClass(o.maintenance_type)}`}>
+                    {getMaintenanceTypeLabel(o.maintenance_type)}
                   </span>
                 ),
               },
@@ -1109,8 +1109,8 @@ export default function ServiceOrdersPage() {
                     <span className="block truncate" title={o.clients?.razao_social ?? '-'}>{o.clients?.razao_social ?? '-'}</span>
                   </td>
                   <td className="px-3 lg:px-4 py-3 whitespace-nowrap">
-                    <span className={`badge ${o.maintenance_type === 'preventiva' ? 'bg-brass-500/15 text-brass-500' : 'bg-accent-orange/15 text-accent-orange'}`}>
-                      {o.maintenance_type === 'preventiva' ? 'Preventiva' : 'Corretiva'}
+                    <span className={`badge ${getMaintenanceTypeBadgeClass(o.maintenance_type)}`}>
+                      {getMaintenanceTypeLabel(o.maintenance_type)}
                     </span>
                   </td>
                   <td className="px-3 lg:px-4 py-3">
@@ -1188,6 +1188,7 @@ export default function ServiceOrdersPage() {
               <select value={form.maintenance_type} onChange={f('maintenance_type')} className="form-select">
                 <option value="corretiva">Corretiva</option>
                 <option value="preventiva">Preventiva</option>
+                <option value="outros">Outros</option>
               </select>
             </div>
             <div>
@@ -1373,7 +1374,7 @@ export default function ServiceOrdersPage() {
           <div className="space-y-4">
             <div className="flex items-center gap-2 flex-wrap">
               {renderOsStatusBadge(selectedOS)}
-              <span className={`badge ${selectedOS.maintenance_type === 'preventiva' ? 'bg-brass-500/15 text-brass-500' : 'bg-accent-orange/15 text-accent-orange'}`}>{selectedOS.maintenance_type === 'preventiva' ? 'Preventiva' : 'Corretiva'}</span>
+              <span className={`badge ${getMaintenanceTypeBadgeClass(selectedOS.maintenance_type)}`}>{getMaintenanceTypeLabel(selectedOS.maintenance_type)}</span>
               <span className={`badge ${selectedOS.priority === 'urgente' ? 'bg-signal-red-600/10 text-red-400' : selectedOS.priority === 'alta' ? 'bg-orange-500/15 text-orange-400' : 'bg-navy-800 text-steel-400'}`}>Prioridade: {selectedOS.priority}</span>
             </div>
 

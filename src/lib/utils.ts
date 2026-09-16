@@ -167,6 +167,28 @@ export function getOsStatusLabel(status: string, role?: string | null): string {
   return OS_STATUS_LABELS[status] ?? status;
 }
 
+export const MAINTENANCE_TYPE_LABELS: Record<string, string> = {
+  corretiva: 'Corretiva',
+  preventiva: 'Preventiva',
+  outros: 'Outros',
+};
+
+export const MAINTENANCE_TYPE_COLORS: Record<string, string> = {
+  corretiva: 'bg-accent-orange/15 text-accent-orange',
+  preventiva: 'bg-brass-500/15 text-brass-500',
+  outros: 'bg-accent-purple/15 text-accent-purple',
+};
+
+export function getMaintenanceTypeLabel(type?: string | null): string {
+  if (!type) return '—';
+  return MAINTENANCE_TYPE_LABELS[type] ?? type;
+}
+
+export function getMaintenanceTypeBadgeClass(type?: string | null): string {
+  if (!type) return 'bg-navy-800 text-steel-400';
+  return MAINTENANCE_TYPE_COLORS[type] ?? 'bg-navy-800 text-steel-400';
+}
+
 export const OS_STATUS_COLORS: Record<string, string> = {
   aberta: 'bg-accent-gray/60 text-ink',
   em_analise: 'bg-accent-gray/50 text-ink-muted',

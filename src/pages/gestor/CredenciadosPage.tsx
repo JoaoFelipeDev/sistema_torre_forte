@@ -7,7 +7,7 @@ import CredenciadoAttachmentsPanel from '../../components/credenciados/Credencia
 import ExportModal from '../../components/ExportModal';
 import type { ExportColumn } from '../../lib/export';
 import { CREDENCIADO_TYPE_LABELS } from '../../lib/utils';
-import { DEFAULT_TAX_WITHHOLDING_PERCENT, PAYMENT_DAYS_OPTIONS } from '../../lib/credenciado-finance';
+import { DEFAULT_CADASTRO_FEE, DEFAULT_TAX_WITHHOLDING_PERCENT, PAYMENT_DAYS_OPTIONS } from '../../lib/credenciado-finance';
 import { useConfirm } from '../../components/ConfirmDialog';
 import { toast, getDeleteErrorMessage } from '../../lib/toast';
 import CnpjLookupField from '../../components/CnpjLookupField';
@@ -20,7 +20,7 @@ const EMPTY: Partial<Credenciado> = {
   razao_social: '', cnpj: '', type: 'oficina_mecanica', email: '', phone: '', address: '',
   city: '', state: '', contact_name: '', specialties: '', status: 'ativo', notes: '',
   payment_methods: '', pix_key: '', bank_name: '', bank_agency: '', bank_account: '', bank_account_type: '',
-  torre_fee_percent: 0, payment_days_after_close: 45, cadastro_fee: 0,
+  torre_fee_percent: 0, payment_days_after_close: 45, cadastro_fee: DEFAULT_CADASTRO_FEE,
   parts_discount_percent: 0, services_discount_percent: 0,
   simples_nacional: false, tax_withholding_percent: DEFAULT_TAX_WITHHOLDING_PERCENT,
 };
@@ -320,7 +320,9 @@ export default function CredenciadosPage() {
                 value={form.cadastro_fee ?? 0}
                 onChange={(v) => setForm((prev) => ({ ...prev, cadastro_fee: v }))}
               />
-              <p className="text-[11px] text-steel-500 mt-1">Descontada no extrato do mês em que houver movimento. Texto jurídico: pendente.</p>
+              <p className="text-[11px] text-steel-500 mt-1">
+                Padrão R$ 169,99. Cobra 1 vez no mês com OS faturada. Sem serviço, não cobra e não acumula — não é assinatura.
+              </p>
             </div>
             <div className="col-span-2 flex items-start gap-3 rounded-lg border border-steel-600/20 bg-navy-800/30 px-3 py-2.5">
               <input

@@ -1,4 +1,4 @@
-import { BUDGET_STATUS_LABELS, OS_STATUS_LABELS } from './utils';
+import { BUDGET_STATUS_LABELS, OS_STATUS_LABELS, getMaintenanceTypeLabel } from './utils';
 
 const FINANCIAL_KEYS = new Set([
   'total_value',
@@ -199,7 +199,7 @@ function formatVal(key: string, val: unknown): string {
     return OS_STATUS_LABELS[val] ?? BUDGET_STATUS_LABELS[val] ?? val;
   }
   if (key === 'maintenance_type' && typeof val === 'string') {
-    return val === 'preventiva' ? 'Preventiva' : val === 'corretiva' ? 'Corretiva' : val;
+    return getMaintenanceTypeLabel(val);
   }
   if (key === 'role' && typeof val === 'string') {
     return auditRoleLabel(val);

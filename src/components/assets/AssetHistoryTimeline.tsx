@@ -6,7 +6,7 @@ import {
   fetchAssetServiceHistory,
   sumApprovedValue,
 } from '../../lib/asset-history';
-import { formatCurrency, formatDate, OS_STATUS_COLORS } from '../../lib/utils';
+import { formatCurrency, formatDate, getMaintenanceTypeLabel, OS_STATUS_COLORS } from '../../lib/utils';
 
 interface AssetHistoryTimelineProps {
   kind: AssetHistoryKind;
@@ -76,7 +76,7 @@ export default function AssetHistoryTimeline({ kind, assetId }: AssetHistoryTime
                   <span className={`badge ${OS_STATUS_COLORS[entry.status] ?? 'bg-navy-800 text-steel-400'}`}>
                     {entry.statusLabel}
                   </span>
-                  <span className="text-[10px] text-steel-500 capitalize">{entry.maintenance_type}</span>
+                  <span className="text-[10px] text-steel-500">{getMaintenanceTypeLabel(entry.maintenance_type)}</span>
                 </div>
                 <p className="text-sm font-medium text-fog-100 mt-1 truncate">{entry.title}</p>
                 <p className="text-xs text-steel-500 mt-0.5">

@@ -7,13 +7,15 @@ import { motion } from 'motion/react';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../contexts/AuthContext';
 import { requestOpenChamado, useNavigation } from '../../contexts/NavigationContext';
-import { Aircraft, Contract, Machine, PreventivePlan, ServiceOrder, Vehicle, Vessel } from '../../types';
+import { Aircraft, ClientSummary, Contract, Machine, PreventivePlan, ServiceOrder, Vehicle, Vessel } from '../../types';
 import { formatCurrency, formatDate, OS_STATUS_COLORS, getOsStatusLabel } from '../../lib/utils';
 import {
   formatDueSummary, getPlanAssetLabel, getPlanCurrentMeter, getPreventiveUrgency, urgencyBadgeClass, urgencyLabel,
   countByUrgency,
 } from '../../lib/preventive';
 import ClientContractSummary from '../../components/financial/ClientContractSummary';
+import ContractOverviewCard from '../../components/contracts/ContractOverviewCard';
+import ContractDetailModal from '../../components/contracts/ContractDetailModal';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import KpiCard from '../../components/dashboard/KpiCard';
 import DonutChart from '../../components/dashboard/DonutChart';
@@ -28,7 +30,9 @@ const RECENT_OS_PAGE_SIZE = 10;
 export default function ClienteDashboard() {
   const { profile } = useAuth();
   const navigate = useNavigation();
-  const [contract, setContract] = useState<Contract | null>(null);
+  const [contracts, setContracts] = useState<Contract[]>([]);
+  const [selectedContractId, setSelectedContractId] = useState<string | null>(null);
+  const [detailOpen, setDetailOpen] = useState(false);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [vessels, setVessels] = useState<Vessel[]>([]);
   const [machines, setMachines] = useState<Machine[]>([]);
@@ -62,7 +66,7 @@ export default function ClienteDashboard() {
     setLoading(true);
     const clientId = profile!.client_id!;
     const [ct, v, ve, mc, ac, os, pp] = await Promise.all([
-      supabase.from('contracts').select('*').eq('client_id', clientId).eq('status', 'ativo').order('total_value', { ascending: false }).limit(1).maybeSingle(),
+      supabase.from('contracts').select('*, clients(*)').eq('client_id', clientId).eq('status', 'ativo').order('total_value', { ascending: false }),
       supabase.from('vehicles').select('*').eq('client_id', clientId).order('created_at', { ascending: false }),
       supabase.from('vessels').select('*').eq('client_id', clientId).order('created_at', { ascending: false }),
       supabase.from('machines').select('*').eq('client_id', clientId).order('created_at', { ascending: false }),
@@ -76,7 +80,9 @@ export default function ClienteDashboard() {
         aircraft(registration, aircraft_type, flight_hours)
       `).eq('client_id', clientId).eq('active', true),
     ]);
-    setContract(ct.data as Contract | null);
+    const loaded = (ct.data ?? []) as Contract[];
+    setContracts(loaded);
+    setSelectedContractId((prev) => (prev && loaded.some((c) => c.id === prev) ? prev : loaded[0]?.id ?? null));
     setVehicles(v.data ?? []);
     setVessels(ve.data ?? []);
     setMachines(mc.data ?? []);
@@ -134,6 +140,26 @@ export default function ClienteDashboard() {
     [orders, recentOsPageSafe],
   );
 
+  const selectedContract = useMemo(
+    () => contracts.find((c) => c.id === selectedContractId) ?? contracts[0] ?? null,
+    [contracts, selectedContractId],
+  );
+
+  const summaryOrders = useMemo(
+    () => (selectedContract ? orders.filter((o) => o.contract_id === selectedContract.id) : []),
+    [orders, selectedContract],
+  );
+
+  const clientSummaries = useMemo<ClientSummary[]>(() => {
+    const map = new Map<string, ClientSummary>();
+    for (const c of contracts) {
+      if (c.clients?.razao_social) {
+        map.set(c.client_id, { id: c.client_id, razao_social: c.clients.razao_social });
+      }
+    }
+    return [...map.values()];
+  }, [contracts]);
+
   const panelMotion = reduced
     ? {}
     : { initial: { opacity: 0, y: 16 }, animate: { opacity: 1, y: 0 }, transition: { duration: 0.45 } };
@@ -182,21 +208,38 @@ export default function ClienteDashboard() {
         </button>
       </div>
 
-      {contract ? (
-        <motion.div {...panelMotion} className="dashboard-panel">
-          <div className="mb-5 flex flex-wrap items-center gap-2 border-b border-accent-gray/60 pb-4">
-            <FileText size={16} className="text-brass-500" />
-            <h3 className="text-xs font-display font-semibold uppercase tracking-wider text-fog-100">
-              Resumo do contrato
-            </h3>
-            <span className="font-mono text-sm font-semibold text-brass-500">{contract.contract_number}</span>
-            <span className="badge bg-signal-green-600/10 text-signal-green-600">Ativo</span>
-            <span className="ml-auto text-xs text-steel-500">
-              {formatDate(contract.start_date)} — {formatDate(contract.end_date)}
-            </span>
+      {contracts.length > 0 ? (
+        <>
+          <div className="space-y-3" data-testid="cliente-dashboard-contracts">
+            {contracts.map((c) => (
+              <ContractOverviewCard
+                key={c.id}
+                contract={c}
+                selected={selectedContract?.id === c.id && contracts.length > 1}
+                onOpen={() => {
+                  setSelectedContractId(c.id);
+                  setDetailOpen(true);
+                }}
+              />
+            ))}
           </div>
-          <ClientContractSummary contract={contract} orders={orders} />
-        </motion.div>
+          {selectedContract && (
+            <motion.div {...panelMotion} className="dashboard-panel">
+              <div className="mb-5 flex flex-wrap items-center gap-2 border-b border-accent-gray/60 pb-4">
+                <FileText size={16} className="text-brass-500" />
+                <h3 className="text-xs font-display font-semibold uppercase tracking-wider text-fog-100">
+                  Resumo do contrato
+                </h3>
+                <span className="font-mono text-sm font-semibold text-brass-500">{selectedContract.contract_number}</span>
+                <span className="badge bg-signal-green-600/10 text-signal-green-600">Ativo</span>
+                <span className="ml-auto text-xs text-steel-500">
+                  {formatDate(selectedContract.start_date)} — {formatDate(selectedContract.end_date)}
+                </span>
+              </div>
+              <ClientContractSummary contract={selectedContract} orders={summaryOrders} />
+            </motion.div>
+          )}
+        </>
       ) : (
         <div className="dashboard-panel py-10 text-center text-sm text-steel-500">
           Nenhum contrato ativo. Cadastre o primeiro contrato com o gestor.
@@ -385,6 +428,15 @@ export default function ClienteDashboard() {
           </p>
         </motion.div>
       </div>
+
+      <ContractDetailModal
+        open={detailOpen}
+        onClose={() => setDetailOpen(false)}
+        contract={selectedContract}
+        clients={clientSummaries}
+        canEdit={false}
+        onUpdated={loadData}
+      />
     </div>
   );
 }

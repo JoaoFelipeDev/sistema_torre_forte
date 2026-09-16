@@ -5,7 +5,7 @@ import {
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../contexts/AuthContext';
 import { OsStatus } from '../../types';
-import { OS_STATUS_COLORS, OS_STATUS_LABELS, formatCurrency, formatDate, formatDatetime, formatCurrencyInput, formatDecimalInput, parseCurrencyInput, parseDecimalInput } from '../../lib/utils';
+import { OS_STATUS_COLORS, OS_STATUS_LABELS, formatCurrency, formatDate, formatDatetime, formatCurrencyInput, formatDecimalInput, getMaintenanceTypeLabel, parseCurrencyInput, parseDecimalInput } from '../../lib/utils';
 import Modal from '../../components/Modal';
 import OsAttachmentsPanel from '../../components/service-orders/OsAttachmentsPanel';
 import { notifyPropostaEnviada, notifyOsStatusChange } from '../../lib/os-workflow';
@@ -146,7 +146,7 @@ function ReceiveEstimate({
       </div>
       {showCadastroNote && (
         <p className="text-[11px] text-steel-500">
-          Taxa de manutenção de cadastro ({formatCurrency(cadastroFee)}) é cobrada 1× no mês com movimento, no extrato financeiro — não por OS.
+          Taxa de manutenção de cadastro ({formatCurrency(cadastroFee)}) é cobrada 1× no mês com serviço faturado, no relatório de pagamentos — não por OS e não acumula.
         </p>
       )}
     </div>
@@ -713,7 +713,7 @@ export default function CredenciadoServiceOrders() {
                     <div className="grid grid-cols-2 lg:grid-cols-3 gap-4 text-sm">
                       <div>
                         <p className="text-xs text-steel-500 uppercase font-semibold mb-1">Tipo de Manutenção</p>
-                        <p className="text-fog-200 capitalize">{os.maintenance_type}</p>
+                        <p className="text-fog-200">{getMaintenanceTypeLabel(os.maintenance_type)}</p>
                       </div>
                       <div>
                         <p className="text-xs text-steel-500 uppercase font-semibold mb-1">Abertura</p>
@@ -900,7 +900,7 @@ export default function CredenciadoServiceOrders() {
               </div>
               <div>
                 <dt className="text-steel-500 uppercase tracking-wide text-[10px] font-semibold">Tipo</dt>
-                <dd className="text-ink mt-0.5 capitalize">{budgetModalOS?.maintenance_type ?? '—'}</dd>
+                <dd className="text-ink mt-0.5">{getMaintenanceTypeLabel(budgetModalOS?.maintenance_type)}</dd>
               </div>
               <div>
                 <dt className="text-steel-500 uppercase tracking-wide text-[10px] font-semibold">Prioridade</dt>

@@ -48,11 +48,13 @@ test.describe('Credenciado — perfil e navegação', () => {
     await navigateSidebar(page, 'Financeiro');
     await expect(page.getByRole('heading', { name: 'Financeiro' })).toBeVisible();
     await expect(page.getByTestId('credenciado-financeiro')).toBeVisible();
+    await expect(page.getByTestId('credenciado-pagamentos-tabela')).toBeVisible();
     await expect(page.getByTestId('credenciado-fin-bucket-em_aberto')).toBeVisible();
     await expect(page.getByTestId('credenciado-fin-bucket-faturadas')).toBeVisible();
     await expect(page.getByTestId('credenciado-fin-bucket-pagas')).toBeVisible();
     await expect(page.getByText('Líquido do período').first()).toBeVisible();
-    await expect(page.getByText('Filtrar por status')).toBeVisible();
+    await expect(page.getByText('Pagamentos do estabelecimento').first()).toBeVisible();
+    await expect(page.getByText('Acompanhar OS por status')).toBeVisible();
 
     await page.getByTestId('credenciado-fin-bucket-faturadas').click();
     await expect(page.getByTestId('credenciado-fin-bucket-faturadas')).toHaveAttribute('aria-selected', 'true');

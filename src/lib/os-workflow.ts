@@ -1,5 +1,5 @@
 import { AssetType, MaintenanceType, OsStatus, ServiceOrder } from '../types';
-import { OS_STATUS_LABELS, formatDatetime } from './utils';
+import { OS_STATUS_LABELS, formatDatetime, getMaintenanceTypeLabel } from './utils';
 import { computePaymentDueDate } from './credenciado-finance';
 import { notifyClientUsers, notifyCredenciadoUsers, notifyGestores } from './notifications';
 import { supabase } from './supabase';
@@ -51,9 +51,9 @@ function truncate(text: string, max: number): string {
 }
 
 function maintenanceLabel(type?: string): string {
-  if (type === 'preventiva') return 'Preventiva';
-  if (type === 'corretiva') return 'Corretiva';
-  return type ? type.charAt(0).toUpperCase() + type.slice(1) : '';
+  if (!type) return '';
+  const label = getMaintenanceTypeLabel(type);
+  return label === '—' ? '' : label;
 }
 
 function priorityLabel(priority?: string): string | null {

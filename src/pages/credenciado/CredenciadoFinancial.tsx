@@ -14,14 +14,16 @@ import FleetMobileCard from '../../components/ui/FleetMobileCard';
 import {
   CREDENCIADO_OS_BUCKETS,
   DEFAULT_TAX_WITHHOLDING_PERCENT,
-  cadastroForMonths,
+  buildMonthlySettlements,
   computePaymentDueDate,
   filterOrdersByCredenciadoBucket,
+  formatISODateBR,
   monthKeyFromDate,
   osLineFinance,
-  statementForOrders,
+  sumSettlements,
   type CredenciadoOsBucket,
 } from '../../lib/credenciado-finance';
+import CredenciadoPaymentReport from '../../components/financial/CredenciadoPaymentReport';
 
 type OsFinancial = ServiceOrder & {
   clients?: { razao_social: string };
@@ -60,6 +62,7 @@ export default function CredenciadoFinancial() {
   const [period, setPeriod] = useState<string>('all');
   const [activeBucket, setActiveBucket] = useState<CredenciadoOsBucket>('em_aberto');
   const [search, setSearch] = useState('');
+  const [expandedSettlement, setExpandedSettlement] = useState<string | null>(null);
 
   useEffect(() => {
     if (!profile) return;
@@ -136,20 +139,26 @@ export default function CredenciadoFinancial() {
     [periodOrders],
   );
 
-  const statement = useMemo(
-    () => statementForOrders(billedOrders, {
+  const settlements = useMemo(
+    () => buildMonthlySettlements(billedOrders, {
       torre_fee_percent: feePct,
       cadastro_fee: cadastroFee,
       tax_withholding_percent: withholdingPct,
       simples_nacional: simplesNacional,
+      payment_days_after_close: paymentDays,
     }),
-    [billedOrders, feePct, cadastroFee, withholdingPct, simplesNacional],
+    [billedOrders, feePct, cadastroFee, withholdingPct, simplesNacional, paymentDays],
   );
 
-  const cadastroMonths = useMemo(
-    () => cadastroForMonths(billedOrders, cadastroFee),
-    [billedOrders, cadastroFee],
-  );
+  const settlementTotals = useMemo(() => sumSettlements(settlements), [settlements]);
+
+  const ordersByPeriod = useMemo(() => {
+    const map: Record<string, OsFinancial[]> = {};
+    for (const row of settlements) {
+      map[row.periodKey] = billedOrders.filter((o) => row.osIds.includes(o.id));
+    }
+    return map;
+  }, [settlements, billedOrders]);
 
   const bucketStats = useMemo(() => {
     const stats = { ...EMPTY_BUCKET_STATS };
@@ -230,45 +239,49 @@ export default function CredenciadoFinancial() {
   }
 
   const exportColumns: ExportColumn[] = [
-    { key: 'os', label: 'OS' },
-    { key: 'cliente', label: 'Cliente' },
-    { key: 'servico', label: 'Serviço' },
-    { key: 'status', label: 'Status' },
-    { key: 'nf', label: 'NF' },
-    { key: 'previsao', label: 'Previsão pgto' },
-    { key: 'bruto', label: 'Bruto', currency: true },
-    { key: 'taxa_pct', label: 'Desc. gestor %', numeric: true },
-    { key: 'taxa', label: 'Desconto gestor', currency: true },
+    { key: 'codigo', label: 'Código da fatura' },
+    { key: 'parcela', label: 'Parcela', numeric: true },
+    { key: 'inicio', label: 'Data inicial' },
+    { key: 'fim', label: 'Data final' },
+    { key: 'previsao', label: 'Data prevista pagamento' },
+    { key: 'os', label: 'Qtd. OS', numeric: true },
+    { key: 'bruto', label: 'Valor bruto', currency: true },
+    { key: 'taxa_pct', label: 'Taxa ADM (%)', numeric: true },
+    { key: 'taxa', label: 'Taxa ADM', currency: true },
+    { key: 'total_apos_taxa', label: 'Total após taxa', currency: true },
+    { key: 'retencao_pct', label: 'Retenção (%)', numeric: true },
     { key: 'retencao', label: 'Retenção', currency: true },
-    { key: 'liquido', label: 'Líquido OS', currency: true },
+    { key: 'cadastro', label: 'Tarifa manutenção de cadastro', currency: true },
+    { key: 'liquido', label: 'Valor líquido a receber', currency: true },
   ];
 
-  const exportRows = filtered.map((o) => {
-    const line = lineOf(o);
-    return {
-      os: o.os_number,
-      cliente: o.clients?.razao_social ?? '—',
-      servico: o.title,
-      status: getOsStatusLabel(o.status, 'credenciado'),
-      nf: o.invoice_number ?? (nfOsIds.has(o.id) ? 'Anexada' : '—'),
-      previsao: dueDateFor(o) ? formatDate(dueDateFor(o)) : '—',
-      bruto: line.gross,
-      taxa_pct: feePct,
-      taxa: line.fee,
-      retencao: line.withholding,
-      liquido: line.net,
-    };
-  });
+  const exportRows = settlements.map((row) => ({
+    codigo: row.invoiceCode,
+    parcela: row.parcel,
+    inicio: formatISODateBR(row.startDate),
+    fim: formatISODateBR(row.endDate),
+    previsao: formatISODateBR(row.paymentDue),
+    os: row.osCount,
+    bruto: row.gross,
+    taxa_pct: row.feePct,
+    taxa: -row.fee,
+    total_apos_taxa: row.afterFee,
+    retencao_pct: simplesNacional ? 0 : row.withholdingPct,
+    retencao: simplesNacional ? 0 : -row.withholding,
+    cadastro: -row.cadastro,
+    liquido: row.net,
+  }));
 
   const exportSummary: ExportSummaryItem[] = [
-    { label: 'Bruto do período', value: formatCurrency(statement.gross) },
-    { label: `Desconto Gestor × Credenciado (${feePct.toLocaleString('pt-BR')}%)`, value: formatCurrency(statement.fee) },
+    { label: 'Total valor bruto', value: formatCurrency(settlementTotals.gross) },
+    { label: `Total taxa ADM (${feePct.toLocaleString('pt-BR')}%)`, value: formatCurrency(settlementTotals.fee) },
     {
-      label: simplesNacional ? 'Retenção (Simples Nacional)' : `Retenção impostos federais (${withholdingPct.toLocaleString('pt-BR')}%)`,
-      value: simplesNacional ? 'Isento' : formatCurrency(statement.withholding),
+      label: simplesNacional ? 'Total retenção (Simples Nacional)' : `Total retenção (${withholdingPct.toLocaleString('pt-BR')}%)`,
+      value: simplesNacional ? 'Isento' : formatCurrency(settlementTotals.withholding),
     },
-    { label: 'Cadastro', value: formatCurrency(statement.cadastro) },
-    { label: 'Líquido do período', value: formatCurrency(statement.net) },
+    { label: 'Total manutenção de cadastro', value: formatCurrency(settlementTotals.cadastro) },
+    { label: 'Total de descontos', value: formatCurrency(settlementTotals.discounts) },
+    { label: 'Total valor líquido a receber', value: formatCurrency(settlementTotals.net) },
   ];
 
   if (!profile?.credenciado_id) {
@@ -289,7 +302,7 @@ export default function CredenciadoFinancial() {
           <div>
             <h1 className="text-2xl font-bold text-fog-100">Financeiro</h1>
             <p className="text-steel-400 text-sm mt-0.5">
-              Acompanhe o que você recebe em cada etapa. Fechamento no último dia do mês + {paymentDays} dias.
+              Pagamentos do estabelecimento: bruto, taxas e o que você recebe no final. Fechamento no último dia do mês + {paymentDays} dias.
             </p>
           </div>
         </div>
@@ -309,8 +322,12 @@ export default function CredenciadoFinancial() {
 
       <div className="card p-4 grid grid-cols-2 sm:grid-cols-5 gap-3 text-sm">
         <div>
+          <p className="text-xs text-steel-400">Valor bruto</p>
+          <p className="font-semibold text-fog-100">{formatCurrency(settlementTotals.gross)}</p>
+        </div>
+        <div>
           <p className="text-xs text-steel-400">Desconto Gestor × Credenciado</p>
-          <p className="font-semibold text-fog-100">{feePct.toLocaleString('pt-BR')}% · {formatCurrency(statement.fee)}</p>
+          <p className="font-semibold text-fog-100">{feePct.toLocaleString('pt-BR')}% · {formatCurrency(settlementTotals.fee)}</p>
         </div>
         <div>
           <p className="text-xs text-steel-400">Retenção impostos federais</p>
@@ -320,31 +337,41 @@ export default function CredenciadoFinancial() {
               <p className="text-[11px] text-steel-500 mt-0.5">Simples Nacional</p>
             </>
           ) : (
-            <p className="font-semibold text-fog-100">{withholdingPct.toLocaleString('pt-BR')}% · {formatCurrency(statement.withholding)}</p>
+            <p className="font-semibold text-fog-100">{withholdingPct.toLocaleString('pt-BR')}% · {formatCurrency(settlementTotals.withholding)}</p>
           )}
         </div>
         <div>
           <p className="text-xs text-steel-400">Manutenção de cadastro</p>
-          <p className="font-semibold text-fog-100">{formatCurrency(statement.cadastro)}</p>
+          <p className="font-semibold text-fog-100">{formatCurrency(settlementTotals.cadastro)}</p>
           <p className="text-[11px] text-steel-500 mt-0.5">
-            {cadastroMonths.months.length > 0
-              ? `${cadastroMonths.months.length} mês(es) com movimento × ${formatCurrency(cadastroFee)}`
-              : 'Só incide no mês com NF'}
+            {settlements.filter((row) => row.cadastro > 0).length > 0
+              ? `${settlements.filter((row) => row.cadastro > 0).length} competência(s) × ${formatCurrency(cadastroFee)}`
+              : 'Só no mês com serviço faturado'}
           </p>
         </div>
         <div>
           <p className="text-xs text-steel-400">Líquido do período</p>
-          <p className="font-bold text-fog-100">{formatCurrency(statement.net)}</p>
-        </div>
-        <div>
-          <p className="text-xs text-steel-400">Prazo após fechamento</p>
-          <p className="font-semibold text-fog-100">{paymentDays} dias corridos</p>
+          <p className="font-bold text-fog-100">{formatCurrency(settlementTotals.net)}</p>
         </div>
       </div>
 
+      <CredenciadoPaymentReport
+        credName={cred?.razao_social ?? 'Estabelecimento'}
+        credCnpj={cred?.cnpj}
+        cadastroFee={cadastroFee}
+        feePct={feePct}
+        withholdingPct={withholdingPct}
+        simplesNacional={simplesNacional}
+        rows={settlements}
+        totals={settlementTotals}
+        ordersByPeriod={ordersByPeriod}
+        expandedKey={expandedSettlement}
+        onToggle={(key) => setExpandedSettlement((prev) => (prev === key ? null : key))}
+      />
+
       <div className="space-y-3">
         <p className="text-xs font-semibold uppercase tracking-wide text-steel-400">
-          Filtrar por status
+          Acompanhar OS por status
         </p>
         <div
           className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6 gap-3"
@@ -546,18 +573,18 @@ export default function CredenciadoFinancial() {
       <ExportModal
         open={exportOpen}
         onClose={() => setExportOpen(false)}
-        title="Extrato financeiro da oficina"
-        subtitle="Torre Forte — bruto, desconto gestor, retenção e líquido"
+        title="Pagamentos do estabelecimento"
+        subtitle={`${cred?.razao_social ?? 'Oficina'} — competências, taxas e líquido a receber`}
         columns={exportColumns}
         rows={exportRows}
         filters={{
           Período: period === 'all' ? 'Todos' : period,
-          Status: activeBucketMeta.shortLabel,
           'Desconto gestor': `${feePct}%`,
           Retenção: simplesNacional ? 'Isento (Simples Nacional)' : `${withholdingPct}%`,
+          'Manutenção de cadastro': formatCurrency(cadastroFee),
         }}
         summary={exportSummary}
-        filename="extrato-financeiro-oficina"
+        filename="pagamentos-estabelecimento"
       />
     </div>
   );

@@ -85,7 +85,7 @@ export default function ClientContractSummary({ contract, orders }: ClientContra
         <div className="rounded-xl border border-accent-orange/30 bg-accent-orange/10 px-4 py-3 text-xs text-accent-orange leading-relaxed">
           Há <strong>{formatCurrency(approvalBalance.contractHeadroom)}</strong> de saldo contratual,
           mas apenas <strong>{formatCurrency(approvalBalance.availableForApproval)}</strong> liberados
-          para novas propostas via empenho (NE). Solicite novo empenho ao gestor se precisar de mais.
+          para novas propostas via empenho (NE).
         </div>
       )}
 
