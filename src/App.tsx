@@ -43,6 +43,7 @@ import CredenciadoDashboard from './pages/credenciado/CredenciadoDashboard';
 import CredenciadoServiceOrders from './pages/credenciado/CredenciadoServiceOrders';
 import CredenciadoFinancial from './pages/credenciado/CredenciadoFinancial';
 import CredenciadoContractPage from './pages/credenciado/CredenciadoContractPage';
+import { getCredenciadoViewMode } from './lib/credenciado-view-mode';
 
 function AppContent() {
   const { user, profile, loading, verifyingLogin } = useAuth();
@@ -50,12 +51,22 @@ function AppContent() {
   const [activeModule, setActiveModule] = useState('dashboard');
   const [showLogin, setShowLogin] = useState(false);
 
+  const credenciadoFinanceOnly =
+    profile?.role === 'credenciado' && getCredenciadoViewMode() === 'finance';
+
   useEffect(() => {
     if (profile?.role !== 'cliente' || !clientFleetAccess || clientFleetAccess.loading) return;
     if (!isFleetModuleAllowed(activeModule, clientFleetAccess)) {
       setActiveModule('dashboard');
     }
   }, [profile?.role, clientFleetAccess, activeModule]);
+
+  useEffect(() => {
+    if (!credenciadoFinanceOnly) return;
+    if (activeModule !== 'financial') {
+      setActiveModule('financial');
+    }
+  }, [credenciadoFinanceOnly, activeModule]);
 
   if (loading) {
     return (
@@ -129,6 +140,9 @@ function AppContent() {
     }
 
     if (profile?.role === 'credenciado') {
+      if (credenciadoFinanceOnly) {
+        return <CredenciadoFinancial />;
+      }
       switch (activeModule) {
         case 'dashboard': return <CredenciadoDashboard />;
         case 'service-orders': return <CredenciadoServiceOrders />;

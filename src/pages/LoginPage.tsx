@@ -1,8 +1,13 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, Building2, Eye, EyeOff, Loader2, Shield, Store, type LucideIcon } from 'lucide-react';
+import { ArrowLeft, Building2, Eye, EyeOff, Loader2, Shield, Store, Wallet, type LucideIcon } from 'lucide-react';
 import BrandLogo from '../components/BrandLogo';
 import { useAuth } from '../contexts/AuthContext';
 import { toast } from '../lib/toast';
+import {
+  clearCredenciadoViewMode,
+  setCredenciadoViewMode,
+  type CredenciadoViewMode,
+} from '../lib/credenciado-view-mode';
 import { UserRole } from '../types';
 
 interface LoginPageProps {
@@ -10,6 +15,7 @@ interface LoginPageProps {
 }
 
 const LOGIN_ROLES: {
+  tileId: string;
   role: UserRole;
   title: string;
   description: string;
@@ -21,8 +27,10 @@ const LOGIN_ROLES: {
   accentText: string;
   accentBar: string;
   accentBtn: string;
+  viewMode?: CredenciadoViewMode;
 }[] = [
   {
+    tileId: 'cliente',
     role: 'cliente',
     title: 'Empresa Cliente',
     description: 'Empresas e frota sob contrato',
@@ -34,6 +42,7 @@ const LOGIN_ROLES: {
     accentBtn: 'bg-brass-500 hover:bg-brass-400 border-brass-500',
   },
   {
+    tileId: 'credenciado',
     role: 'credenciado',
     title: 'Oficina Credenciado',
     description: 'Oficinas e rede de serviços',
@@ -45,6 +54,20 @@ const LOGIN_ROLES: {
     accentBtn: 'bg-accent-orange hover:bg-[#d4621a] border-accent-orange',
   },
   {
+    tileId: 'credenciado-financeiro',
+    role: 'credenciado',
+    title: 'Finanças Credenciado',
+    description: 'Só pagamentos e taxas do estabelecimento',
+    icon: Wallet,
+    tileClass: 'bg-signal-green-600',
+    hoverClass: 'hover:bg-[#1a7a4c]',
+    accentText: 'text-signal-green-600',
+    accentBar: 'bg-signal-green-600',
+    accentBtn: 'bg-signal-green-600 hover:bg-[#1a7a4c] border-signal-green-600',
+    viewMode: 'finance',
+  },
+  {
+    tileId: 'gestor',
     role: 'gestor',
     title: 'Gestor',
     description: 'Operação da plataforma',
@@ -57,10 +80,17 @@ const LOGIN_ROLES: {
   },
 ];
 
+function tileForRole(role: UserRole, viewMode: CredenciadoViewMode = 'full') {
+  return LOGIN_ROLES.find((r) =>
+    r.role === role && (viewMode === 'finance' ? r.viewMode === 'finance' : r.viewMode !== 'finance'),
+  );
+}
+
 export default function LoginPage({ onBack }: LoginPageProps) {
   const { signIn, signUp, inactiveAccountError, clearInactiveError } = useAuth();
   const [step, setStep] = useState<'role' | 'auth'>('role');
   const [selectedRole, setSelectedRole] = useState<UserRole | null>(null);
+  const [selectedTileId, setSelectedTileId] = useState<string | null>(null);
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -71,7 +101,8 @@ export default function LoginPage({ onBack }: LoginPageProps) {
   const [success, setSuccess] = useState('');
   const [roleNotice, setRoleNotice] = useState('');
 
-  const roleMeta = LOGIN_ROLES.find((r) => r.role === selectedRole);
+  const roleMeta = LOGIN_ROLES.find((r) => r.tileId === selectedTileId);
+  const financeOnly = roleMeta?.viewMode === 'finance';
 
   useEffect(() => {
     if (inactiveAccountError) {
@@ -79,8 +110,10 @@ export default function LoginPage({ onBack }: LoginPageProps) {
     }
   }, [inactiveAccountError]);
 
-  function selectRole(role: UserRole, notice = '') {
+  function selectRole(role: UserRole, notice = '', viewMode: CredenciadoViewMode = 'full') {
+    const tile = tileForRole(role, viewMode);
     setSelectedRole(role);
+    setSelectedTileId(tile?.tileId ?? role);
     setStep('auth');
     setMode('login');
     setError('');
@@ -88,11 +121,17 @@ export default function LoginPage({ onBack }: LoginPageProps) {
     setRoleNotice(notice);
     setPassword('');
     clearInactiveError();
+    if (role === 'credenciado') {
+      setCredenciadoViewMode(viewMode);
+    } else {
+      clearCredenciadoViewMode();
+    }
   }
 
   function backToRoles() {
     setStep('role');
     setSelectedRole(null);
+    setSelectedTileId(null);
     setError('');
     setSuccess('');
     setRoleNotice('');
@@ -112,8 +151,8 @@ export default function LoginPage({ onBack }: LoginPageProps) {
     if (mode === 'login') {
       const { error: signInError, roleMismatch } = await signIn(email, password, selectedRole);
       if (roleMismatch) {
-        const correct = LOGIN_ROLES.find((r) => r.role === roleMismatch);
-        const wrong = LOGIN_ROLES.find((r) => r.role === selectedRole);
+        const correct = tileForRole(roleMismatch);
+        const wrong = roleMeta ?? tileForRole(selectedRole);
         const msg =
           signInError?.message ??
           `Esta conta é de ${correct?.title}. Abrimos o login correto para você.`;
@@ -129,6 +168,10 @@ export default function LoginPage({ onBack }: LoginPageProps) {
         setError(signInError.message);
       }
     } else {
+      if (financeOnly) {
+        setLoading(false);
+        return;
+      }
       if (!fullName.trim()) {
         setError('Informe o nome completo.');
         setLoading(false);
@@ -192,13 +235,13 @@ export default function LoginPage({ onBack }: LoginPageProps) {
             </p>
           </div>
 
-          <div className="grid flex-1 grid-cols-1 sm:grid-cols-3">
-            {LOGIN_ROLES.map(({ role, title, description, icon: Icon, tileClass, hoverClass }) => (
+          <div className="grid flex-1 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
+            {LOGIN_ROLES.map(({ tileId, role, title, description, icon: Icon, tileClass, hoverClass, viewMode }) => (
               <button
-                key={role}
+                key={tileId}
                 type="button"
-                data-testid={`login-role-${role}`}
-                onClick={() => selectRole(role)}
+                data-testid={`login-role-${tileId}`}
+                onClick={() => selectRole(role, '', viewMode ?? 'full')}
                 className={`group relative flex min-h-[220px] flex-col items-center justify-center gap-4 border border-white/10 px-6 py-10 text-center transition-colors duration-300 sm:min-h-0 ${tileClass} ${hoverClass}`}
               >
                 {role === 'gestor' && (
@@ -371,19 +414,21 @@ export default function LoginPage({ onBack }: LoginPageProps) {
               </button>
             </form>
 
-            <div className="mt-5 text-center">
-              <button
-                type="button"
-                onClick={() => {
-                  setMode(mode === 'login' ? 'register' : 'login');
-                  setError('');
-                  setRoleNotice('');
-                }}
-                className={`text-sm font-medium transition-colors ${roleMeta?.accentText ?? 'text-brass-500'} hover:opacity-80`}
-              >
-                {mode === 'login' ? 'Não tem conta? Cadastre-se' : 'Já tem conta? Faça login'}
-              </button>
-            </div>
+            {!financeOnly && (
+              <div className="mt-5 text-center">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode(mode === 'login' ? 'register' : 'login');
+                    setError('');
+                    setRoleNotice('');
+                  }}
+                  className={`text-sm font-medium transition-colors ${roleMeta?.accentText ?? 'text-brass-500'} hover:opacity-80`}
+                >
+                  {mode === 'login' ? 'Não tem conta? Cadastre-se' : 'Já tem conta? Faça login'}
+                </button>
+              </div>
+            )}
           </div>
         </div>
       </div>

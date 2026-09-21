@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { useClientFleetAccess, type ClientFleetAccess } from '../hooks/useClientFleetAccess';
+import { getCredenciadoViewMode } from '../lib/credenciado-view-mode';
 
 interface NavItem {
   id: string;
@@ -121,13 +122,17 @@ export default function Sidebar({ activeModule, onNavigate }: SidebarProps) {
     { id: 'fuel-supplies', label: 'Abastecimentos', icon: <Fuel size={18} /> },
   ];
 
-  const credenciadoNav: NavItem[] = [
-    { id: 'dashboard', label: 'Dashboard', icon: <LayoutDashboard size={18} /> },
-    { id: 'service-orders', label: 'Solicitações', icon: <ClipboardList size={18} /> },
-    { id: 'budgets', label: 'Meus Orçamentos', icon: <DollarSign size={18} /> },
-    { id: 'financial', label: 'Financeiro', icon: <BarChart3 size={18} /> },
-    { id: 'contracts', label: 'Contrato', icon: <FileText size={18} /> },
-  ];
+  const financeOnly = profile?.role === 'credenciado' && getCredenciadoViewMode() === 'finance';
+
+  const credenciadoNav: NavItem[] = financeOnly
+    ? [{ id: 'financial', label: 'Financeiro', icon: <BarChart3 size={18} /> }]
+    : [
+        { id: 'dashboard', label: 'Dashboard', icon: <LayoutDashboard size={18} /> },
+        { id: 'service-orders', label: 'Solicitações', icon: <ClipboardList size={18} /> },
+        { id: 'budgets', label: 'Meus Orçamentos', icon: <DollarSign size={18} /> },
+        { id: 'financial', label: 'Financeiro', icon: <BarChart3 size={18} /> },
+        { id: 'contracts', label: 'Contrato', icon: <FileText size={18} /> },
+      ];
 
   const navEntries: NavEntry[] = useMemo(() => {
     const base =
@@ -135,7 +140,7 @@ export default function Sidebar({ activeModule, onNavigate }: SidebarProps) {
       : profile?.role === 'cliente' ? clienteNav
       : credenciadoNav;
     return profile?.role === 'cliente' ? filterFleetNav(base, clientFleetAccess) : base;
-  }, [profile?.role, clientFleetAccess]);
+  }, [profile?.role, clientFleetAccess, financeOnly]);
 
   const [expanded, setExpanded] = useState<Record<string, boolean>>({ cadastros: true, frota: true, 'meu-negocio': true });
 
@@ -150,6 +155,7 @@ export default function Sidebar({ activeModule, onNavigate }: SidebarProps) {
   const roleLabel =
     profile?.role === 'gestor' ? 'Gestor'
     : profile?.role === 'cliente' ? 'Cliente'
+    : financeOnly ? 'Finanças Credenciado'
     : 'Credenciado';
 
   const roleColor =

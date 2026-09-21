@@ -35,6 +35,7 @@ test.describe('Institucional — conteúdo do produto', () => {
     await openLogin(page);
     await expect(page.getByTestId('login-role-cliente')).toBeVisible();
     await expect(page.getByTestId('login-role-credenciado')).toBeVisible();
+    await expect(page.getByTestId('login-role-credenciado-financeiro')).toBeVisible();
     await expect(page.getByTestId('login-role-gestor')).toBeVisible();
     await page.getByTestId('login-role-gestor').click();
     await expect(page.getByRole('heading', { name: 'Entrar' })).toBeVisible();

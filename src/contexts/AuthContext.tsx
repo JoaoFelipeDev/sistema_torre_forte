@@ -3,6 +3,7 @@ import { User, Session, AuthError } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
 import { Profile, UserRole } from '../types';
 import { getAuthErrorMessage } from '../lib/auth-errors';
+import { clearCredenciadoViewMode } from '../lib/credenciado-view-mode';
 
 const ROLE_LOGIN_LABELS: Record<UserRole, string> = {
   gestor: 'Gestor',
@@ -187,6 +188,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   async function signOut() {
     await supabase.auth.signOut();
+    clearCredenciadoViewMode();
     setProfile(null);
     setUser(null);
     setSession(null);
