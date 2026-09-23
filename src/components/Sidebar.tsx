@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import {
-  Anchor, BarChart3, Briefcase, Calendar, Car, ChevronDown, ChevronRight, ClipboardList, DollarSign,
+  Anchor, BarChart3, Briefcase, Calendar, Car, ChevronDown, ChevronRight, ClipboardCheck, ClipboardList, DollarSign,
   FileText, FolderOpen, Fuel, LayoutDashboard, LogOut, Map, MapPin, Megaphone, Package, Plane,
   Receipt, ShieldCheck, TrendingDown, Truck, UserCog, Users, Wrench,
 } from 'lucide-react';
@@ -92,6 +92,7 @@ export default function Sidebar({ activeModule, onNavigate }: SidebarProps) {
         { id: 'direct-orders', label: 'Pedidos Avulsos', icon: <Receipt size={16} /> },
         { id: 'catalog', label: 'Catálogo', icon: <Package size={16} /> },
         { id: 'expenses', label: 'Despesas', icon: <TrendingDown size={16} /> },
+        { id: 'vessel-inspections', label: 'Checklist Embarcação', icon: <ClipboardCheck size={16} /> },
       ],
     },
     { id: 'fuel-supplies', label: 'Abastecimentos', icon: <Fuel size={18} /> },

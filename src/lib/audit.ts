@@ -89,6 +89,8 @@ export const AUDIT_TABLE_LABELS: Record<string, string> = {
   service_order_attachments: 'Anexos da OS',
   business_expenses: 'Despesas',
   catalog_items: 'Catálogo',
+  vessel_inspections: 'Inspeções de embarcação',
+  vessel_inspection_items: 'Itens de inspeção',
 };
 
 export const AUDIT_ROLE_LABELS: Record<string, string> = {

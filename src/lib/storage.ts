@@ -5,6 +5,7 @@ const OS_BUCKET = 'os-attachments';
 const CREDENCIADO_BUCKET = 'credenciado-documents';
 const CLIENT_BUCKET = 'client-documents';
 const ASSET_PHOTO_BUCKET = 'asset-photos';
+const INSPECTION_BUCKET = 'vessel-inspection-attachments';
 
 const OS_ALLOWED_TYPES = [
   'image/jpeg',
@@ -276,6 +277,41 @@ export async function getSignedAssetPhotoUrl(path: string): Promise<string | nul
 
 export async function deleteAssetPhotoFile(path: string): Promise<{ error?: string }> {
   const { error } = await supabase.storage.from(ASSET_PHOTO_BUCKET).remove([path]);
+  if (error) return { error: error.message };
+  return {};
+}
+
+export async function uploadInspectionItemPhoto(
+  inspectionId: string,
+  itemKey: string,
+  file: File,
+): Promise<{ path: string; mimeType: string } | { error: string }> {
+  const mimeType = resolveAssetPhotoMime(file);
+  if (!mimeType) {
+    return { error: 'Formato não permitido. Use JPG, PNG ou WebP.' };
+  }
+  if (file.size > ASSET_PHOTO_MAX_BYTES) {
+    return { error: 'A foto deve ter no máximo 5 MB.' };
+  }
+
+  const ext = extensionForMime(mimeType);
+  const fileName = `${inspectionId}/${itemKey}-${crypto.randomUUID()}.${ext}`;
+  const { error: uploadError } = await supabase.storage
+    .from(INSPECTION_BUCKET)
+    .upload(fileName, file, { upsert: false, contentType: mimeType });
+
+  if (uploadError) return { error: uploadError.message };
+  return { path: fileName, mimeType };
+}
+
+export async function getSignedInspectionPhotoUrl(path: string): Promise<string | null> {
+  const { data, error } = await supabase.storage.from(INSPECTION_BUCKET).createSignedUrl(path, 3600);
+  if (error || !data?.signedUrl) return null;
+  return data.signedUrl;
+}
+
+export async function deleteInspectionPhotoFile(path: string): Promise<{ error?: string }> {
+  const { error } = await supabase.storage.from(INSPECTION_BUCKET).remove([path]);
   if (error) return { error: error.message };
   return {};
 }

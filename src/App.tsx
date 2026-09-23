@@ -30,6 +30,7 @@ import CatalogPage from './pages/gestor/CatalogPage';
 import DirectOrdersPage from './pages/gestor/DirectOrdersPage';
 import AgendaPage from './pages/gestor/AgendaPage';
 import ExpensesPage from './pages/gestor/ExpensesPage';
+import VesselInspectionsPage from './pages/gestor/VesselInspectionsPage';
 import GestorFinancialPage from './pages/gestor/GestorFinancialPage';
 import ProspeccaoPage from './pages/gestor/ProspeccaoPage';
 
@@ -118,6 +119,7 @@ function AppContent() {
         case 'direct-orders': return <DirectOrdersPage />;
         case 'catalog': return <CatalogPage />;
         case 'expenses': return <ExpensesPage />;
+        case 'vessel-inspections': return <VesselInspectionsPage />;
         default: return <GestorDashboard />;
       }
     }

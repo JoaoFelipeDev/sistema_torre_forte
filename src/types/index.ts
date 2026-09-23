@@ -830,3 +830,46 @@ export interface ProspeccaoSettings {
   lgpd_accepted_by?: string | null;
   updated_at: string;
 }
+
+export type InspectionItemStatus = 'ok' | 'nok' | 'na';
+export type InspectionFinalResult = 'aprovada' | 'aprovada_ressalvas' | 'reprovada';
+export type InspectionRecordStatus = 'rascunho' | 'finalizada';
+
+export interface VesselInspectionItem {
+  id: string;
+  inspection_id: string;
+  category_key: string;
+  category_label: string;
+  item_key: string;
+  item_label: string;
+  sort_order: number;
+  status: InspectionItemStatus | null;
+  observation?: string | null;
+  photo_path?: string | null;
+  created_at: string;
+  updated_at?: string;
+}
+
+export interface VesselInspection {
+  id: string;
+  vessel_id: string;
+  inspector_id?: string | null;
+  inspector_name: string;
+  inspection_date: string;
+  inspection_time: string;
+  location?: string | null;
+  hour_meter?: number | null;
+  previous_inspection_date?: string | null;
+  vessel_name: string;
+  registration_number?: string | null;
+  vessel_type?: string | null;
+  owner_name?: string | null;
+  status: InspectionRecordStatus;
+  final_result?: InspectionFinalResult | null;
+  general_observation?: string | null;
+  finalized_at?: string | null;
+  created_at: string;
+  updated_at?: string;
+  vessels?: Pick<Vessel, 'id' | 'name' | 'registration_number' | 'vessel_type'>;
+  vessel_inspection_items?: VesselInspectionItem[];
+}

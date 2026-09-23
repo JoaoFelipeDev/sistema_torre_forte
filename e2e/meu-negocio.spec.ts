@@ -46,6 +46,7 @@ test.describe('Meu Negócio — menu e dashboard', () => {
     await expect(page.getByRole('button', { name: 'Pedidos Avulsos', exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Catálogo', exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Despesas', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Checklist Embarcação', exact: true })).toBeVisible();
   });
 
   test('grupo Meu Negócio colapsa e expande', async ({ page }) => {
