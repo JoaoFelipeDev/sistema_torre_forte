@@ -333,10 +333,18 @@ export async function notifyOsStatusChange(
   await Promise.all(tasks);
 }
 
+function appendProposalNotes(message: string, notes?: string | null): string {
+  const trimmed = notes?.trim();
+  if (!trimmed) return message;
+  const snippet = trimmed.length > 160 ? `${trimmed.slice(0, 157)}…` : trimmed;
+  return `${message} Obs. da oficina: ${snippet}`;
+}
+
 export async function notifyOrcamentoEnviadoParaCliente(
   source: OsNotifySource,
   valor: string,
   credenciadoNome?: string,
+  proposalNotes?: string | null,
 ) {
   const os = buildOsNotifyContext(source);
   const when = whenLabel();
@@ -346,6 +354,7 @@ export async function notifyOrcamentoEnviadoParaCliente(
   let message = `Proposta de ${valor}${cred} recebida em ${when}`;
   if (contextLine) message += ` — ${contextLine}`;
   message += '. Compare as opções em Cotações.';
+  message = appendProposalNotes(message, proposalNotes);
 
   await notifyClientUsers(
     os.client_id,
@@ -362,6 +371,7 @@ export async function notifyPropostaEnviada(
   source: OsNotifySource,
   valor: string,
   credenciadoNome?: string,
+  proposalNotes?: string | null,
 ) {
   const os = buildOsNotifyContext(source);
   const when = whenLabel();
@@ -371,6 +381,7 @@ export async function notifyPropostaEnviada(
   let gestorMessage = `${cred} enviou proposta de ${valor} em ${when}`;
   if (contextLine) gestorMessage += ` — ${contextLine}`;
   gestorMessage += '. Aguardando escolha do cliente.';
+  gestorMessage = appendProposalNotes(gestorMessage, proposalNotes);
 
   await Promise.all([
     notifyGestores(
@@ -380,7 +391,7 @@ export async function notifyPropostaEnviada(
       'budgets',
       osMetadata(os),
     ),
-    notifyOrcamentoEnviadoParaCliente(source, valor, credenciadoNome),
+    notifyOrcamentoEnviadoParaCliente(source, valor, credenciadoNome, proposalNotes),
   ]);
 }
 

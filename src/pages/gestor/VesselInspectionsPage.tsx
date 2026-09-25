@@ -62,10 +62,31 @@ export default function VesselInspectionsPage() {
         .select('id, name, registration_number, vessel_type, hour_meter, operation_location, responsible_person, clients(razao_social)')
         .order('name'),
     ]);
+    if (inspectionsRes.error) {
+      console.error(inspectionsRes.error);
+      toast.error(
+        inspectionsRes.error.code === '42P01'
+          ? 'Tabela de inspeções não encontrada. Aplique a migration do checklist no Supabase.'
+          : 'Não foi possível carregar as inspeções.',
+      );
+    }
+    if (vesselsRes.error) {
+      console.error(vesselsRes.error);
+      toast.error('Não foi possível carregar a frota de embarcações.');
+    }
     setInspections((inspectionsRes.data as VesselInspection[]) ?? []);
     setVessels((vesselsRes.data as VesselOption[]) ?? []);
     setLoading(false);
   }, []);
+
+  function clearListFilters() {
+    setSearch('');
+    setVesselFilter('all');
+    setResultFilter('all');
+    setFromDate('');
+    setToDate('');
+    setInspectorFilter('all');
+  }
 
   useEffect(() => { void load(); }, [load]);
 
@@ -80,11 +101,14 @@ export default function VesselInspectionsPage() {
     if (inspectorFilter !== 'all' && inspection.inspector_name !== inspectorFilter) return false;
     if (fromDate && inspection.inspection_date < fromDate) return false;
     if (toDate && inspection.inspection_date > toDate) return false;
-    const query = search.toLowerCase();
+    if (!search.trim()) return true;
+    const query = search.toLowerCase().trim();
     return (
       inspection.vessel_name.toLowerCase().includes(query)
       || inspection.inspector_name.toLowerCase().includes(query)
       || (inspection.registration_number ?? '').toLowerCase().includes(query)
+      || (inspection.location ?? '').toLowerCase().includes(query)
+      || (inspection.owner_name ?? '').toLowerCase().includes(query)
     );
   }), [inspections, vesselFilter, resultFilter, inspectorFilter, fromDate, toDate, search]);
 
@@ -139,17 +163,20 @@ export default function VesselInspectionsPage() {
           items={selectedItems}
           onCancel={() => setView(selected ? 'detail' : 'list')}
           onSaved={async (id) => {
+            clearListFilters();
             await load();
-            const { data } = await supabase
+            const { data, error } = await supabase
               .from('vessel_inspections')
               .select('*, vessels(id, name, registration_number, vessel_type), vessel_inspection_items(id, status)')
               .eq('id', id)
               .single();
-            if (data) {
-              await openRecord(data as VesselInspection, 'detail');
-            } else {
+            if (error || !data) {
+              console.error(error);
+              toast.error('Inspeção gravada, mas não foi possível abrir o detalhe. Confira na listagem.');
               setView('list');
+              return;
             }
+            await openRecord(data as VesselInspection, 'detail');
           }}
         />
       </div>
@@ -193,7 +220,7 @@ export default function VesselInspectionsPage() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="form-input pl-9"
-            placeholder="Buscar por embarcação, registro ou responsável..."
+            placeholder="Buscar por embarcação, local, registro ou responsável..."
           />
         </div>
         <select value={vesselFilter} onChange={(e) => setVesselFilter(e.target.value)} className="form-input w-auto">
@@ -225,7 +252,11 @@ export default function VesselInspectionsPage() {
       <ResponsiveListTable
         loading={loading}
         isEmpty={filtered.length === 0}
-        emptyMessage="Nenhuma inspeção registrada."
+        emptyMessage={
+          inspections.length > 0
+            ? 'Nenhuma inspeção com os filtros atuais. Rascunhos sem resultado final somem se você filtrar por “Aprovada/Reprovada” — limpe os filtros.'
+            : 'Nenhuma inspeção registrada.'
+        }
         mobile={filtered.map((inspection) => {
           const nok = countNokItems(inspection.vessel_inspection_items ?? []);
           return (

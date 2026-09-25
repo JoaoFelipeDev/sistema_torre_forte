@@ -5,6 +5,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { ApproveBudgetResult, Budget, BudgetItem, Contract, Credenciado, ServiceOrder } from '../../types';
 import Modal from '../../components/Modal';
 import BudgetApprovalModal from '../../components/financial/BudgetApprovalModal';
+import BudgetProposalNotes from '../../components/financial/BudgetProposalNotes';
 import { BUDGET_STATUS_COLORS, BUDGET_STATUS_LABELS, formatCurrency, formatDate } from '../../lib/utils';
 import { resolveNotificationsForServiceOrder } from '../../lib/notifications';
 import {
@@ -284,9 +285,10 @@ export default function ClienteBudgetsPage() {
                           <tbody className="divide-y">
                             {group.budgets.map((b, idx) => (
                               <tr key={b.id} className={idx === 0 && group.budgets.length > 1 ? 'bg-emerald-500/10' : ''}>
-                                <td className="py-3">
+                                <td className="py-3 max-w-[240px]">
                                   {idx === 0 && group.budgets.length > 1 && <Award size={14} className="inline text-emerald-400 mr-1" />}
                                   {b.credenciados?.razao_social}
+                                  <BudgetProposalNotes notes={b.notes} compact />
                                 </td>
                                 <td className="py-3 text-right font-bold">{formatCurrency(budgetNetTotal(b))}</td>
                                 <td className="py-3 text-xs text-steel-400">{formatDate(b.submitted_at)}</td>
@@ -352,6 +354,12 @@ export default function ClienteBudgetsPage() {
                 líquido {formatCurrency(budgetNetTotal(selectedBudget))}
               </p>
             )}
+            {selectedBudget.delivery_days != null && selectedBudget.delivery_days > 0 && (
+              <p className="text-xs text-steel-400">
+                Prazo informado pela oficina: <strong className="text-fog-200">{selectedBudget.delivery_days} dia(s)</strong>
+              </p>
+            )}
+            <BudgetProposalNotes notes={selectedBudget.notes} />
             <p className="text-sm font-bold text-right">Você paga: {formatCurrency(budgetNetTotal(selectedBudget))}</p>
             {selectedBudget.status === 'pendente' && (
               <div className="flex gap-3">

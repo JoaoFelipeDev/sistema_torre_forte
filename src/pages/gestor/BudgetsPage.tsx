@@ -663,6 +663,20 @@ export default function BudgetsPage() {
               </p>
             )}
 
+            {selectedBudget.delivery_days != null && selectedBudget.delivery_days > 0 && (
+              <p className="text-xs text-steel-400">
+                Prazo informado: <strong className="text-fog-200">{selectedBudget.delivery_days} dia(s)</strong>
+              </p>
+            )}
+            {selectedBudget.notes?.trim() && (
+              <div className="rounded-lg border border-steel-600/25 bg-navy-800/30 px-3 py-2.5">
+                <p className="text-[10px] font-semibold uppercase tracking-wide text-steel-500 mb-1">
+                  Observações para o cliente
+                </p>
+                <p className="text-sm text-fog-100 whitespace-pre-wrap">{selectedBudget.notes}</p>
+              </div>
+            )}
+
             {selectedBudget.rejection_reason && (
               <div className="bg-signal-red-600/10 rounded-lg p-3">
                 <p className="text-xs font-semibold text-red-600 mb-1">Motivo da Reprovação</p>

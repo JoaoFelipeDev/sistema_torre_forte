@@ -108,11 +108,20 @@ export default function VesselInspectionForm({ vessels, inspection, items, onCan
   const selectedVessel = vessels.find((vessel) => vessel.id === vesselId) ?? null;
 
   useEffect(() => {
+    if (!inspection && profile?.full_name && !inspectorName.trim()) {
+      setInspectorName(profile.full_name);
+    }
+  }, [profile?.full_name, inspection, inspectorName]);
+
+  useEffect(() => {
     if (inspection || !vesselId) return;
     const vessel = vessels.find((item) => item.id === vesselId);
     if (!vessel) return;
     setHourMeter(vessel.hour_meter ?? '');
     if (!location) setLocation(vessel.operation_location ?? '');
+    if (!inspectorName.trim() && vessel.responsible_person) {
+      setInspectorName(vessel.responsible_person);
+    }
     void loadPreviousDate(vessel.id);
   }, [vesselId]);
 
@@ -155,7 +164,8 @@ export default function VesselInspectionForm({ vessels, inspection, items, onCan
       ? validateInspectionForFinalize(headerDraft, itemDrafts)
       : validateInspectionDraft(headerDraft);
     if (errors.length) {
-      setError(errors[0]);
+      const message = errors.join(' ');
+      setError(message);
       toast.error(errors[0]);
       return;
     }
@@ -215,8 +225,15 @@ export default function VesselInspectionForm({ vessels, inspection, items, onCan
         .single();
       if (insertError || !data) {
         setSaving(false);
-        setError(insertError?.message ?? 'Erro ao criar inspeção.');
-        toast.error('Não foi possível criar a inspeção.');
+        const message = insertError?.message ?? 'Erro ao criar inspeção.';
+        setError(message);
+        toast.error(
+          insertError?.code === '42P01'
+            ? 'Tabela de inspeções não existe no banco. Aplique a migration do checklist.'
+            : insertError?.code === '42501'
+              ? 'Sem permissão para salvar. Entre como gestor.'
+              : 'Não foi possível criar a inspeção.',
+        );
         return;
       }
       inspectionId = data.id;
@@ -235,7 +252,6 @@ export default function VesselInspectionForm({ vessels, inspection, items, onCan
     }
 
     const itemRows = nextItems.map((item) => ({
-      ...(item.id ? { id: item.id } : {}),
       inspection_id: inspectionId,
       category_key: item.categoryKey,
       category_label: item.categoryLabel,
@@ -254,7 +270,19 @@ export default function VesselInspectionForm({ vessels, inspection, items, onCan
     if (itemsError) {
       setSaving(false);
       setError(itemsError.message);
-      toast.error('Inspeção salva, mas houve erro nos itens.');
+      toast.error(`Itens do checklist não foram gravados: ${itemsError.message}`);
+      return;
+    }
+
+    const { count: savedItemCount, error: countError } = await supabase
+      .from('vessel_inspection_items')
+      .select('id', { count: 'exact', head: true })
+      .eq('inspection_id', inspectionId);
+    if (countError || !savedItemCount) {
+      setSaving(false);
+      const message = countError?.message ?? 'Nenhum item foi encontrado após salvar.';
+      setError(message);
+      toast.error('A inspeção foi criada, mas os itens do checklist não foram gravados.');
       return;
     }
 
@@ -280,7 +308,13 @@ export default function VesselInspectionForm({ vessels, inspection, items, onCan
           <ArrowLeft size={16} /> Voltar
         </button>
         <div className="flex items-center gap-2">
-          <button type="button" disabled={saving} onClick={() => void persist(false)} className="btn-secondary gap-2">
+          <button
+            type="button"
+            disabled={saving}
+            onClick={() => void persist(false)}
+            className="btn-secondary gap-2"
+            data-testid="inspection-save-draft"
+          >
             {saving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
             Salvar rascunho
           </button>

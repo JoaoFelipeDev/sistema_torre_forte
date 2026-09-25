@@ -9,6 +9,7 @@ import { supabase } from '../../lib/supabase';
 import { budgetNetTotal } from '../../lib/credenciado-finance';
 import { BUDGET_ITEM_TYPE_LABELS } from '../../lib/budget-item-types';
 import AnimatedCurrency from './AnimatedCurrency';
+import BudgetProposalNotes from './BudgetProposalNotes';
 
 interface BudgetApprovalModalProps {
   open: boolean;
@@ -194,6 +195,18 @@ export default function BudgetApprovalModal({
                 </div>
               </div>
             </div>
+
+            {(budget.delivery_days != null && budget.delivery_days > 0) || budget.notes?.trim() ? (
+              <div className="space-y-2">
+                {budget.delivery_days != null && budget.delivery_days > 0 && (
+                  <p className="text-xs text-steel-500">
+                    Prazo de entrega informado:{' '}
+                    <strong className="text-fog-200">{budget.delivery_days} dia(s)</strong>
+                  </p>
+                )}
+                <BudgetProposalNotes notes={budget.notes} />
+              </div>
+            ) : null}
 
             {approvalBalance && (
               <div className="panel p-4 grid grid-cols-2 sm:grid-cols-4 gap-4 text-center">

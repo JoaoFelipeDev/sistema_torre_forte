@@ -561,6 +561,8 @@ export default function CredenciadoServiceOrders() {
     await notifyPropostaEnviada(
       budgetModalOS,
       formatCurrency(netTotal),
+      undefined,
+      budgetForm.notes,
     );
 
     await resolveNotificationsForServiceOrder(budgetModalOS.id, ['os_encaminhada', 'orcamento_reprovado']);
@@ -918,16 +920,29 @@ export default function CredenciadoServiceOrders() {
             </p>
           </div>
 
-          <div className="max-w-xs">
-            <label className="form-label">Prazo de entrega (dias)</label>
-            <input
-              className="form-input"
-              type="text"
-              inputMode="numeric"
-              placeholder="Ex: 5"
-              value={budgetForm.delivery_days}
-              onChange={(e) => setBudgetForm((f) => ({ ...f, delivery_days: e.target.value.replace(/\D/g, '') }))}
-            />
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="max-w-xs">
+              <label className="form-label">Prazo de entrega (dias)</label>
+              <input
+                className="form-input"
+                type="text"
+                inputMode="numeric"
+                placeholder="Ex: 5"
+                value={budgetForm.delivery_days}
+                onChange={(e) => setBudgetForm((f) => ({ ...f, delivery_days: e.target.value.replace(/\D/g, '') }))}
+              />
+            </div>
+            <div className="md:col-span-2">
+              <label className="form-label">Observações para o cliente</label>
+              <textarea
+                className="form-input min-h-[88px] resize-y"
+                rows={3}
+                value={budgetForm.notes}
+                onChange={(e) => setBudgetForm((f) => ({ ...f, notes: e.target.value }))}
+                placeholder="Condições, prazos, detalhes técnicos — o cliente verá ao comparar propostas."
+                data-testid="proposal-notes"
+              />
+            </div>
           </div>
 
           <div className="rounded-lg border border-steel-600/25 bg-navy-800/30 px-3 py-2 text-xs text-steel-400">
@@ -1144,17 +1159,6 @@ export default function CredenciadoServiceOrders() {
                 showGross={false}
               />
             </div>
-          </div>
-
-          <div>
-            <label className="form-label">Observações</label>
-            <textarea
-              className="form-input"
-              rows={3}
-              value={budgetForm.notes}
-              onChange={(e) => setBudgetForm((f) => ({ ...f, notes: e.target.value }))}
-              placeholder="Condições, observações técnicas..."
-            />
           </div>
 
           <div className="flex justify-end gap-3 pt-2">
