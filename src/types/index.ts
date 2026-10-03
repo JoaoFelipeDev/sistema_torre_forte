@@ -474,6 +474,21 @@ export interface ServiceOrder {
   title: string;
   description?: string;
   diagnosis?: string;
+  proposal_suggestions?: {
+    items: Array<{
+      item_type: 'peca' | 'servico' | 'mao_de_obra';
+      description: string;
+      quantity: number;
+      unit_price: number;
+      brand?: string | null;
+      origin?: 'original' | 'genuino' | null;
+      confidence?: number;
+    }>;
+    notes_suggestion?: string | null;
+  } | null;
+  proposal_suggestions_hash?: string | null;
+  proposal_suggestions_at?: string | null;
+  proposal_suggestions_source?: string | null;
   approved_value: number;
   status: OsStatus;
   priority: string;
@@ -769,6 +784,11 @@ export interface ProspeccaoLead {
   updated_at: string;
 }
 
+export interface ProspeccaoAudienceFilter {
+  states: string[];
+  city?: string | null;
+}
+
 export interface ProspeccaoCampaign {
   id: string;
   name: string;
@@ -781,6 +801,7 @@ export interface ProspeccaoCampaign {
   hour_end: string;
   weekdays: number[];
   daily_limit: number;
+  audience_filter?: ProspeccaoAudienceFilter;
   created_by?: string | null;
   started_at?: string | null;
   paused_at?: string | null;
@@ -797,7 +818,7 @@ export interface ProspeccaoCampaignTarget {
   error_message?: string | null;
   sent_at?: string | null;
   created_at: string;
-  prospeccao_leads?: Pick<ProspeccaoLead, 'id' | 'fantasia' | 'email' | 'mobile' | 'phone' | 'city' | 'status'>;
+  prospeccao_leads?: Pick<ProspeccaoLead, 'id' | 'fantasia' | 'email' | 'mobile' | 'phone' | 'city' | 'state' | 'status'>;
 }
 
 export interface ProspeccaoMessage {

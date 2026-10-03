@@ -7,6 +7,7 @@ import ResponsiveListTable from '../ui/ResponsiveListTable';
 import FleetMobileCard from '../ui/FleetMobileCard';
 import { LEAD_STATUS_COLORS, LEAD_STATUS_LABELS, formatPhoneBr } from '../../lib/prospeccao';
 import { chunkRows, parseFornecedoresWorkbook } from '../../lib/prospeccao-import';
+import { BRAZIL_UFS, applyAudienceLeadFilters } from '../../lib/prospeccao-audience';
 
 const PAGE_SIZE = 50;
 
@@ -18,6 +19,8 @@ export default function ProspeccaoLeadsTab() {
   const [importProgress, setImportProgress] = useState('');
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState<ProspeccaoLeadStatus | 'all'>('all');
+  const [stateFilter, setStateFilter] = useState('all');
+  const [cityFilter, setCityFilter] = useState('');
   const [page, setPage] = useState(0);
 
   const load = useCallback(async () => {
@@ -29,6 +32,10 @@ export default function ProspeccaoLeadsTab() {
       .order('created_at', { ascending: false })
       .range(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE - 1);
     if (status !== 'all') q = q.eq('status', status);
+    q = applyAudienceLeadFilters(q, {
+      states: stateFilter === 'all' ? [] : [stateFilter],
+      city: cityFilter.trim() || null,
+    });
     const term = search.trim();
     if (term) {
       q = q.or(`fantasia.ilike.%${term}%,email.ilike.%${term}%,cnpj.ilike.%${term}%,city.ilike.%${term}%`);
@@ -38,7 +45,7 @@ export default function ProspeccaoLeadsTab() {
     setLeads((data ?? []) as ProspeccaoLead[]);
     setTotal(count ?? 0);
     setLoading(false);
-  }, [page, search, status]);
+  }, [page, search, status, stateFilter, cityFilter]);
 
   useEffect(() => { void load(); }, [load]);
 
@@ -105,6 +112,22 @@ export default function ProspeccaoLeadsTab() {
             <option key={key} value={key}>{label}</option>
           ))}
         </select>
+        <select
+          className="form-select w-auto"
+          value={stateFilter}
+          onChange={(e) => { setPage(0); setStateFilter(e.target.value); }}
+        >
+          <option value="all">Todas as UFs</option>
+          {BRAZIL_UFS.map((uf) => (
+            <option key={uf} value={uf}>{uf}</option>
+          ))}
+        </select>
+        <input
+          className="form-input w-40"
+          placeholder="Cidade"
+          value={cityFilter}
+          onChange={(e) => { setPage(0); setCityFilter(e.target.value); }}
+        />
         <label className="btn-secondary gap-2 cursor-pointer" data-testid="prospeccao-import">
           <Upload size={16} />
           {importing ? 'Importando...' : 'Importar planilha'}

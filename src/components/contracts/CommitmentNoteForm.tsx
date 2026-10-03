@@ -5,7 +5,8 @@ import { uploadContractDocument, getSignedDocumentUrl } from '../../lib/storage'
 import { Client, CommitmentNote, CommitmentNoteItem, Contract, RegisterCommitmentNoteResult } from '../../types';
 import { formatCurrency } from '../../lib/utils';
 import { toast } from '../../lib/toast';
-import type { EmpenhoNeParseResult } from '../../lib/empenho-ne-parse';
+import type { EmpenhoAiReason, EmpenhoNeParseResult } from '../../lib/empenho-ne-parse';
+import { shouldUseEmpenhoAi, sumEmpenhoItems } from '../../lib/empenho-ne-parse';
 import CurrencyInput from '../ui/CurrencyInput';
 import DecimalInput from '../ui/DecimalInput';
 import IntegerInput from '../ui/IntegerInput';
@@ -64,6 +65,10 @@ export default function CommitmentNoteForm({ contract, note, onSaved, onCancel }
   const [error, setError] = useState('');
   const [pdfFile, setPdfFile] = useState<File | null>(null);
   const [items, setItems] = useState<ItemRow[]>(() => (note ? noteToItems(note) : [emptyItem()]));
+  const [pdfDeclaredTotal, setPdfDeclaredTotal] = useState<number | null>(null);
+  const [aiHint, setAiHint] = useState<EmpenhoAiReason>(null);
+  const [extractedText, setExtractedText] = useState('');
+  const [aiReading, setAiReading] = useState(false);
   const [form, setForm] = useState(() =>
     note
       ? noteToForm(note)
@@ -92,6 +97,9 @@ export default function CommitmentNoteForm({ contract, note, onSaved, onCancel }
     setForm(noteToForm(note));
     setItems(noteToItems(note));
     setPdfFile(null);
+    setPdfDeclaredTotal(null);
+    setAiHint(null);
+    setExtractedText('');
     setError('');
   }, [note?.id]);
 
@@ -138,25 +146,63 @@ export default function CommitmentNoteForm({ contract, note, onSaved, onCancel }
       delivery_location: parsed.delivery_location || prev.delivery_location,
       complementary_info: parsed.complementary_info || prev.complementary_info,
     }));
+    setPdfDeclaredTotal(parsed.declared_total > 0 ? parsed.declared_total : null);
+
     if (parsed.items.length > 0) {
       setItems(parsed.items.map((item) => ({
         description: item.description,
         quantity: String(item.quantity),
         unit_price: String(item.unit_price),
       })));
+      if (parsed.declared_total > 0) {
+        const sum = sumEmpenhoItems(parsed.items);
+        if (Math.abs(sum - parsed.declared_total) > 0.05) {
+          toast.error(
+            `Itens somam ${formatCurrency(sum)}, mas o PDF indica ${formatCurrency(parsed.declared_total)}. Revise quantidades e valores.`,
+          );
+        }
+      }
+    } else if (parsed.declared_total > 0) {
+      setItems([{
+        description: 'Valor global da NE (itens não lidos automaticamente — ajuste ou inclua linhas)',
+        quantity: '1',
+        unit_price: String(parsed.declared_total),
+      }]);
+      toast.error('Não li a lista de itens deste PDF. Usei o valor global da NE — confira antes de salvar.');
     }
   }
 
   async function handlePdfChange(file: File | null) {
     setPdfFile(file);
-    if (!file) return;
+    if (!file) {
+      setPdfDeclaredTotal(null);
+      setAiHint(null);
+      setExtractedText('');
+      return;
+    }
     setParsing(true);
     setError('');
+    setAiHint(null);
     try {
-      const { parseEmpenhoNePdf } = await import('../../lib/empenho-pdf');
-      const parsed = await parseEmpenhoNePdf(file);
-      applyParsedNe(parsed);
-      if (parsed.number && parsed.issue_date) {
+      const { extractEmpenhoText, parseEmpenhoNePdf } = await import('../../lib/empenho-pdf');
+      const text = await extractEmpenhoText(file);
+      setExtractedText(text);
+      let parsed: EmpenhoNeParseResult | null = null;
+      try {
+        parsed = await parseEmpenhoNePdf(file);
+        applyParsedNe(parsed);
+      } catch {
+        parsed = null;
+      }
+      const decision = shouldUseEmpenhoAi(parsed, text);
+      if (decision.use) {
+        setAiHint(decision.reason);
+        if (decision.reason === 'sem_texto') {
+          toast.error('PDF sem texto selecionável. Use um PDF da NE com texto, não só imagem.');
+        } else if (!parsed) {
+          toast.error('Não consegui ler este PDF automaticamente. Você pode tentar a leitura inteligente.');
+        }
+      } else if (parsed?.number && parsed.issue_date) {
         toast.success(`NE ${parsed.number} lida. Confira os dados e salve — o PDF fica arquivado.`);
       } else {
         toast.success('Li parte da NE. Confira número e data de emissão antes de salvar — o PDF fica arquivado.');
@@ -165,6 +211,25 @@ export default function CommitmentNoteForm({ contract, note, onSaved, onCancel }
       toast.error(err instanceof Error ? err.message : 'Não consegui ler a NE. O arquivo continua anexado para você preencher.');
     } finally {
       setParsing(false);
+    }
+  }
+
+  async function handleAiParse() {
+    if (!extractedText.trim()) {
+      toast.error('PDF sem texto selecionável. Use um PDF da NE com texto, não só imagem.');
+      return;
+    }
+    setAiReading(true);
+    try {
+      const { parseEmpenhoNeWithAi } = await import('../../lib/empenho-pdf');
+      const parsed = await parseEmpenhoNeWithAi(extractedText, pdfFile?.name);
+      applyParsedNe(parsed);
+      setAiHint(null);
+      toast.success('Li com apoio de IA. Confira número, data e total antes de salvar.');
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Não consegui ler a NE com IA.');
+    } finally {
+      setAiReading(false);
     }
   }
 
@@ -297,6 +362,20 @@ export default function CommitmentNoteForm({ contract, note, onSaved, onCancel }
           <p className="mt-2 text-xs text-brass-500 inline-flex items-center gap-1.5">
             <Loader2 size={12} className="animate-spin" /> Lendo a nota de empenho...
           </p>
+        )}
+        {aiHint && (
+          <div className="mt-3 rounded-lg border border-accent-orange/30 bg-accent-orange/5 px-3 py-2 text-xs text-fog-200 flex flex-wrap items-center justify-between gap-2">
+            <span>
+              {aiHint === 'sem_texto'
+                ? 'Este PDF parece ser só imagem. A leitura inteligente precisa de texto selecionável.'
+                : 'A leitura automática ficou incompleta ou o total não fechou.'}
+            </span>
+            {aiHint !== 'sem_texto' && (
+              <button type="button" className="btn-secondary text-xs py-1" disabled={aiReading} onClick={() => void handleAiParse()}>
+                {aiReading ? 'Lendo…' : 'Tentar leitura inteligente'}
+              </button>
+            )}
+          </div>
         )}
       </section>
 
@@ -470,6 +549,11 @@ export default function CommitmentNoteForm({ contract, note, onSaved, onCancel }
         </button>
         <div className="flex justify-end mt-4 pt-3 border-t border-steel-600/20">
           <div className="text-right">
+            {pdfDeclaredTotal != null && Math.abs(totalGeral - pdfDeclaredTotal) > 0.05 && (
+              <p className="text-xs text-accent-orange mb-1">
+                Total no PDF: {formatCurrency(pdfDeclaredTotal)}
+              </p>
+            )}
             <p className="text-xs text-steel-400">Total Geral</p>
             <p className="text-xl font-bold text-ink">{formatCurrency(totalGeral)}</p>
           </div>

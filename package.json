@@ -21,7 +21,9 @@
     "supabase:deploy:delete-user": "supabase functions deploy delete-user",
     "supabase:deploy:prospeccao-dispatch": "supabase functions deploy prospeccao-dispatch",
     "supabase:deploy:prospeccao-inbound": "supabase functions deploy prospeccao-inbound",
-    "supabase:deploy:prospeccao-sandbox": "supabase functions deploy prospeccao-sandbox"
+    "supabase:deploy:prospeccao-sandbox": "supabase functions deploy prospeccao-sandbox",
+    "supabase:deploy:suggest-os-proposal-items": "supabase functions deploy suggest-os-proposal-items",
+    "supabase:deploy:parse-empenho-ne-ai": "supabase functions deploy parse-empenho-ne-ai"
   },
   "dependencies": {
     "@fontsource/inter": "^5.3.0",

@@ -17,6 +17,15 @@ import {
   DEFAULT_WHATSAPP_BODY,
   TARGET_STATUS_LABELS,
 } from '../../lib/prospeccao';
+import {
+  BRAZIL_REGIONS,
+  BRAZIL_UFS,
+  applyAudienceLeadFilters,
+  emptyAudienceFilter,
+  formatAudienceBadge,
+  sanitizeAudienceFilter,
+  type AudienceFilter,
+} from '../../lib/prospeccao-audience';
 import ResponsiveListTable from '../ui/ResponsiveListTable';
 
 export default function ProspeccaoCampaignsTab() {
@@ -37,7 +46,10 @@ export default function ProspeccaoCampaignsTab() {
     body: DEFAULT_EMAIL_BODY,
     daily_limit: 80,
     only_with_contact: true,
+    audience: emptyAudienceFilter() as AudienceFilter,
   });
+  const [previewCount, setPreviewCount] = useState<number | null>(null);
+  const [previewing, setPreviewing] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -57,7 +69,7 @@ export default function ProspeccaoCampaignsTab() {
     const [{ data }, ...counts] = await Promise.all([
       supabase
         .from('prospeccao_campaign_targets')
-        .select('*, prospeccao_leads(id, fantasia, email, mobile, phone, city, status)')
+        .select('*, prospeccao_leads(id, fantasia, email, mobile, phone, city, state, status)')
         .eq('campaign_id', campaignId)
         .order('created_at', { ascending: false })
         .limit(80),
@@ -89,6 +101,53 @@ export default function ProspeccaoCampaignsTab() {
   }, [selected?.id, selected?.status]);
 
   const targetStats = queueStats;
+  const audience = sanitizeAudienceFilter(form.audience);
+
+  function eligibleLeadsQuery() {
+    let query = supabase
+      .from('prospeccao_leads')
+      .select('id, email, mobile, phone, city, state')
+      .eq('is_sandbox', false)
+      .in('status', ['novo', 'contatado']);
+    query = applyAudienceLeadFilters(query, audience);
+    if (form.only_with_contact) {
+      query = form.channel === 'email'
+        ? query.not('email', 'is', null)
+        : query.or('mobile.not.is.null,phone.not.is.null');
+    }
+    return query;
+  }
+
+  useEffect(() => {
+    if (!modalOpen) return;
+    let cancelled = false;
+    const filter = sanitizeAudienceFilter(form.audience);
+    async function loadPreview() {
+      setPreviewing(true);
+      let query = supabase
+        .from('prospeccao_leads')
+        .select('id', { count: 'exact', head: true })
+        .eq('is_sandbox', false)
+        .in('status', ['novo', 'contatado']);
+      if (filter.states.length) query = query.in('state', filter.states);
+      if (filter.city) query = query.ilike('city', `%${filter.city}%`);
+      if (form.only_with_contact) {
+        query = form.channel === 'email'
+          ? query.not('email', 'is', null)
+          : query.or('mobile.not.is.null,phone.not.is.null');
+      }
+      const { count, error } = await query;
+      if (cancelled) return;
+      if (error) {
+        setPreviewCount(null);
+      } else {
+        setPreviewCount(count ?? 0);
+      }
+      setPreviewing(false);
+    }
+    void loadPreview();
+    return () => { cancelled = true; };
+  }, [modalOpen, form.channel, form.only_with_contact, audience.states.join(','), audience.city]);
 
   async function createCampaign() {
     if (!form.name.trim() || !form.body.trim()) {
@@ -97,6 +156,10 @@ export default function ProspeccaoCampaignsTab() {
     }
     if (!settings?.lgpd_accepted_at) {
       toast.error('Aceite o termo LGPD em Configurações antes de criar campanha.');
+      return;
+    }
+    if (previewCount === 0) {
+      toast.error('Nenhum lead elegível para este filtro. Ajuste UF/cidade ou o canal.');
       return;
     }
     setSaving(true);
@@ -108,6 +171,7 @@ export default function ProspeccaoCampaignsTab() {
         subject: form.channel === 'email' ? form.subject : null,
         body: form.body,
         daily_limit: form.daily_limit,
+        audience_filter: audience,
         created_by: user?.id ?? null,
       })
       .select('*')
@@ -120,11 +184,7 @@ export default function ProspeccaoCampaignsTab() {
 
     const leadRows: { id: string; email: string | null; mobile: string | null; phone: string | null }[] = [];
     for (let from = 0; ; from += 1000) {
-      const { data, error: leadErr } = await supabase
-        .from('prospeccao_leads')
-        .select('id, email, mobile, phone')
-        .eq('is_sandbox', false)
-        .in('status', ['novo', 'contatado'])
+      const { data, error: leadErr } = await eligibleLeadsQuery()
         .range(from, from + 999);
       if (leadErr) {
         setSaving(false);
@@ -136,8 +196,8 @@ export default function ProspeccaoCampaignsTab() {
     }
     const eligible = leadRows.filter((lead) => {
       if (!form.only_with_contact) return true;
-      if (form.channel === 'email') return Boolean(lead.email);
-      return Boolean(lead.mobile || lead.phone);
+      if (form.channel === 'email') return Boolean(lead.email?.trim());
+      return Boolean(lead.mobile?.trim() || lead.phone?.trim());
     });
     if (eligible.length === 0) {
       setSaving(false);
@@ -197,7 +257,15 @@ export default function ProspeccaoCampaignsTab() {
   return (
     <div className="space-y-4">
       <div className="flex justify-end">
-        <button type="button" className="btn-primary gap-2" onClick={() => setModalOpen(true)}>
+        <button
+          type="button"
+          className="btn-primary gap-2"
+          onClick={() => {
+            setForm((current) => ({ ...current, audience: emptyAudienceFilter() }));
+            setPreviewCount(null);
+            setModalOpen(true);
+          }}
+        >
           <Plus size={16} /> Nova campanha
         </button>
       </div>
@@ -210,6 +278,9 @@ export default function ProspeccaoCampaignsTab() {
           <button key={c.id} type="button" className="w-full text-left p-4 border-b border-accent-gray" onClick={() => setSelected(c)}>
             <p className="font-medium text-ink">{c.name}</p>
             <p className="text-xs text-ink-muted mt-1">{c.channel} · {CAMPAIGN_STATUS_LABELS[c.status]}</p>
+            {formatAudienceBadge(c.audience_filter) && (
+              <p className="text-[11px] text-ink-muted mt-0.5">{formatAudienceBadge(c.audience_filter)}</p>
+            )}
           </button>
         ))}
         desktop={(
@@ -230,6 +301,9 @@ export default function ProspeccaoCampaignsTab() {
                     <button type="button" className="text-ink font-medium hover:underline" onClick={() => setSelected(c)}>
                       {c.name}
                     </button>
+                    {formatAudienceBadge(c.audience_filter) && (
+                      <p className="text-[11px] text-ink-muted mt-0.5">{formatAudienceBadge(c.audience_filter)}</p>
+                    )}
                   </td>
                   <td className="px-4 py-3 text-ink-muted capitalize">{c.channel}</td>
                   <td className="px-4 py-3 text-ink-muted">{CAMPAIGN_STATUS_LABELS[c.status]}</td>
@@ -266,7 +340,12 @@ export default function ProspeccaoCampaignsTab() {
       {selected && (
         <div className="card p-4 space-y-3" data-testid="prospeccao-campaign-dashboard">
           <div className="flex items-center justify-between gap-3 flex-wrap">
-            <h3 className="font-semibold text-ink">{selected.name}</h3>
+            <div>
+              <h3 className="font-semibold text-ink">{selected.name}</h3>
+              {formatAudienceBadge(selected.audience_filter) && (
+                <p className="text-xs text-ink-muted mt-0.5">{formatAudienceBadge(selected.audience_filter)}</p>
+              )}
+            </div>
             <p className="text-xs text-ink-muted">
               Fila {targetStats.pending} · Enviando {targetStats.sending} · Enviados {targetStats.sent} ·
               Respostas {targetStats.replied} · Falhas {targetStats.failed} · Ignorados {targetStats.skipped}
@@ -332,9 +411,76 @@ export default function ProspeccaoCampaignsTab() {
             <input type="checkbox" checked={form.only_with_contact} onChange={(e) => setForm({ ...form, only_with_contact: e.target.checked })} />
             Só leads com {form.channel === 'email' ? 'e-mail' : 'telefone'}
           </label>
+          <div className="space-y-2">
+            <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Filtro geográfico</p>
+            <div className="flex flex-wrap gap-1.5">
+              {Object.entries(BRAZIL_REGIONS).map(([region, ufs]) => {
+                const active = ufs.every((uf) => audience.states.includes(uf));
+                return (
+                  <button
+                    key={region}
+                    type="button"
+                    className={`px-2 py-1 rounded text-xs border ${active ? 'bg-brass-500 text-white border-brass-500' : 'border-steel-600/30 text-steel-400'}`}
+                    onClick={() => setForm((current) => {
+                      const currentStates = new Set(current.audience.states);
+                      if (active) ufs.forEach((uf) => currentStates.delete(uf));
+                      else ufs.forEach((uf) => currentStates.add(uf));
+                      return { ...current, audience: { ...current.audience, states: [...currentStates] } };
+                    })}
+                  >
+                    {region}
+                  </button>
+                );
+              })}
+            </div>
+            <div className="flex flex-wrap gap-1">
+              {BRAZIL_UFS.map((uf) => {
+                const active = audience.states.includes(uf);
+                return (
+                  <button
+                    key={uf}
+                    type="button"
+                    data-testid={`audience-uf-${uf}`}
+                    className={`px-1.5 py-0.5 rounded text-[11px] font-semibold border ${
+                      active ? 'bg-brass-500 text-white border-brass-500' : 'border-steel-600/30 text-steel-400'
+                    }`}
+                    onClick={() => setForm((current) => ({
+                      ...current,
+                      audience: {
+                        ...current.audience,
+                        states: active
+                          ? current.audience.states.filter((item) => item !== uf)
+                          : [...current.audience.states, uf],
+                      },
+                    }))}
+                  >
+                    {uf}
+                  </button>
+                );
+              })}
+            </div>
+            <input
+              className="form-input"
+              placeholder="Cidade (opcional)"
+              value={form.audience.city ?? ''}
+              onChange={(e) => setForm({ ...form, audience: { ...form.audience, city: e.target.value } })}
+            />
+            <p className="text-xs text-ink-muted" data-testid="audience-preview">
+              {previewing
+                ? 'Contando leads elegíveis…'
+                : previewCount == null
+                  ? 'Selecione UF ou cidade para recortar a fila.'
+                  : `${previewCount} lead${previewCount === 1 ? '' : 's'} elegíveis${audience.states.length ? ` em ${audience.states.join(', ')}` : ''}${form.only_with_contact ? ` com ${form.channel === 'email' ? 'e-mail' : 'telefone'}` : ''}.`}
+            </p>
+          </div>
           <div className="flex justify-end gap-2">
             <button type="button" className="btn-secondary" onClick={() => setModalOpen(false)}>Cancelar</button>
-            <button type="button" className="btn-primary" disabled={saving} onClick={() => void createCampaign()}>
+            <button
+              type="button"
+              className="btn-primary"
+              disabled={saving || previewCount === 0}
+              onClick={() => void createCampaign()}
+            >
               {saving ? 'Criando...' : 'Criar e enfileirar'}
             </button>
           </div>

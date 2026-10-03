@@ -20,6 +20,8 @@ export interface EmpenhoNeParseResult {
   plano_interno: string;
   delivery_location: string;
   complementary_info: string;
+  /** Valor global da NE no cabeçalho / total da lista (ComprasNet). */
+  declared_total: number;
   items: EmpenhoNeItemParse[];
 }
 
@@ -84,6 +86,110 @@ function takeIssueDate(text: string): string {
   return '';
 }
 
+function takeDeclaredTotal(normalized: string[]): number {
+  let total = 0;
+  for (const line of normalized) {
+    const header = line.match(
+      /\d{2}\/\d{2}\/\d{4}\s+(?:Estimativo|Ordin[aá]rio|Global|Estimativa)\s+\S+\s+[\d.,]+\s+([\d.]+,\d{2})\s*$/i,
+    );
+    if (header) total = Math.max(total, brNumber(header[1]));
+    const listTotal = line.match(/339030\s*-\s*MATERIAL DE CONSUMO\s+([\d.]+,\d{2})/i)
+      ?? line.match(/Total da Lista\s+([\d.]+,\d{2})/i);
+    if (listTotal) total = Math.max(total, brNumber(listTotal[1]));
+  }
+  return total;
+}
+
+const QTY_LINE =
+  /(\d{2}\/\d{2}\/\d{4})\s+\S+\s+([\d.]+,\d+)\s+([\d.]+,\d+)\s+([\d.]+,\d{2})/;
+
+function parseItemsFromNeLines(normalized: string[]): EmpenhoNeItemParse[] {
+  const items: EmpenhoNeItemParse[] = [];
+  const seenCompra = new Set<string>();
+
+  for (let i = 0; i < normalized.length; i += 1) {
+    const line = normalized[i];
+
+    const withValue = line.match(
+      /^(\d{3})\s+([\d.]+,\d{2})\s+Item compra:\s*(\d+)\s*-\s*(.+)$/i,
+    );
+    const plainItem = !withValue && line.match(/^Item compra:\s*(\d+)\s*-\s*(.+)$/i);
+
+    let compraId: string | null = null;
+    let seqTotal = 0;
+    let description = '';
+
+    if (withValue) {
+      seqTotal = brNumber(withValue[2]);
+      compraId = withValue[3];
+      description = withValue[4].trim();
+    } else if (plainItem) {
+      compraId = plainItem[1];
+      description = plainItem[2].trim();
+    } else {
+      const cont = line.match(/^(\d{3})\s+([\d.]+,\d{2})\s+(?!Item compra:)(.+)$/i);
+      if (cont && items.length > 0 && cont[3].trim().length > 3) {
+        const tail = cont[3].trim();
+        const last = items[items.length - 1];
+        if (!last.description.toLowerCase().includes(tail.slice(0, 24).toLowerCase())) {
+          last.description = `${last.description} ${tail}`.replace(/\s+/g, ' ').trim();
+        }
+      }
+      continue;
+    }
+
+    if (!compraId || seenCompra.has(compraId)) continue;
+
+    let quantity = 1;
+    let unit_price = 0;
+    let lineTotal = seqTotal;
+
+    for (let j = i + 1; j < Math.min(i + 12, normalized.length); j += 1) {
+      const next = normalized[j];
+      if (/^Item compra:/i.test(next) || /^(\d{3})\s+[\d.]+\s+Item compra:/i.test(next)) break;
+
+      const qty = next.match(QTY_LINE);
+      if (qty) {
+        quantity = brNumber(qty[2]) || 1;
+        unit_price = brNumber(qty[3]);
+        lineTotal = brNumber(qty[4]) || seqTotal;
+        break;
+      }
+
+      if (
+        next
+        && !isNoiseLine(next)
+        && !/^\d{2}\/\d{2}\/\d{4}/.test(next)
+        && !/^(\d{3})\s+[\d.]+\s+Item compra:/i.test(next)
+        && next.length < 140
+      ) {
+        if (!description.toLowerCase().includes(next.toLowerCase())) {
+          description = `${description} ${next}`.replace(/\s+/g, ' ').trim();
+        }
+      }
+    }
+
+    if (lineTotal > 0 && quantity > 0) {
+      const fromUnit = quantity * unit_price;
+      if (Math.abs(fromUnit - lineTotal) > 0.05) {
+        unit_price = lineTotal / quantity;
+      }
+    } else if (seqTotal > 0 && quantity > 0) {
+      unit_price = seqTotal / quantity;
+    }
+
+    if (!description) continue;
+    seenCompra.add(compraId);
+    items.push({
+      description,
+      quantity: quantity || 1,
+      unit_price: unit_price || seqTotal,
+    });
+  }
+
+  return items;
+}
+
 function takeProcesso(text: string): string {
   const m = text.match(/\b(\d{1,6}\.\d{4,6}\s*\/\s*\d{4}-\d{2})\b/);
   return m ? m[1].replace(/\s/g, '') : '';
@@ -112,7 +218,7 @@ export function parseEmpenhoNeLines(lines: string[], fileName?: string): Empenho
   let plano_interno = '';
   let delivery_location = '';
   const descParts: string[] = [];
-  const items: EmpenhoNeItemParse[] = [];
+  const declared_total = takeDeclaredTotal(normalized);
 
   const header = takeHeader(blob);
   if (header) {
@@ -157,12 +263,19 @@ export function parseEmpenhoNeLines(lines: string[], fileName?: string): Empenho
     }
 
     const celula = line.match(/^(\d)\s+(\d{4,7})\s+(\d{6,12})\s+(\d{6})\s+[-–]?\s*(\S+)?$/);
+    const celulaCompras = line.match(/^(\d)\s+(\d{4,7})\s+(\d{10})\s+(3\d{5})\s*-\s*(\S+)/);
     if (celula && !ugr) {
       ugr = celula[2];
       ptres = celula[3];
       natureza = celula[4];
       const tail = (celula[5] ?? '').replace(/^[-–]$/, '');
       if (/^[A-Z0-9]+$/i.test(tail) && tail.length >= 4) plano_interno = tail;
+    }
+    if (celulaCompras && !ugr) {
+      ugr = celulaCompras[2];
+      ptres = celulaCompras[3];
+      natureza = celulaCompras[4];
+      plano_interno = celulaCompras[5];
     }
 
     const credor = line.match(/^(\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2})\s+(.+)$/);
@@ -179,28 +292,6 @@ export function parseEmpenhoNeLines(lines: string[], fileName?: string): Empenho
       const lei = normalized.slice(i, i + 6).find((l) => /LEI\s+\d+/i.test(l));
       const inciso = normalized.slice(i, i + 5).find((l) => /^\d+\s*-\s*[IVX]+/i.test(l));
       licitacao = [modality, lei, inciso].filter(Boolean).join(' · ');
-    }
-
-    const itemCompra = line.match(/Item compra:\s*\d+\s*-\s*(.+)$/i);
-    if (itemCompra) {
-      let description = itemCompra[1].replace(/\s*-\s*$/, '').trim();
-      const next = normalized[i + 1] ?? '';
-      if (next && !/Data\s+Opera/i.test(next) && !/^\d{2}\/\d{2}\/\d{4}/.test(next) && next.length < 120) {
-        description = description.toLowerCase().includes(next.toLowerCase()) ? next : `${description} ${next}`.trim();
-      }
-      let quantity = 1;
-      let unit_price = 0;
-      for (let j = i + 1; j < Math.min(i + 8, normalized.length); j += 1) {
-        const qty = normalized[j].match(
-          /\d{2}\/\d{2}\/\d{4}\s+\S+\s+([\d.]+,\d+)\s+([\d.]+,\d+)\s+([\d.]+,\d{2})/,
-        );
-        if (qty) {
-          quantity = brNumber(qty[1]);
-          unit_price = brNumber(qty[2]);
-          break;
-        }
-      }
-      if (description) items.push({ description, quantity: quantity || 1, unit_price });
     }
 
     if (
@@ -224,6 +315,8 @@ export function parseEmpenhoNeLines(lines: string[], fileName?: string): Empenho
     const y = number.match(/^(20\d{2})/);
     if (y) year = y[1];
   }
+
+  const items = parseItemsFromNeLines(normalized);
 
   const filled = [number, issue_date, favorecido, processo, ug_emitente].filter(Boolean).length;
   if (filled === 0) {
@@ -249,18 +342,48 @@ export function parseEmpenhoNeLines(lines: string[], fileName?: string): Empenho
     plano_interno,
     delivery_location,
     complementary_info: descParts.join(' ').replace(/\s+/g, ' ').trim(),
+    declared_total,
     items,
   };
 }
 
 export function scoreEmpenhoParse(parsed: EmpenhoNeParseResult): number {
-  return [
+  let score = [
     parsed.number,
     parsed.issue_date,
     parsed.favorecido,
     parsed.processo,
     parsed.ug_emitente,
     parsed.natureza,
+    parsed.declared_total > 0 ? '1' : '',
     parsed.items.length > 0 ? '1' : '',
   ].filter(Boolean).length;
+  if (parsed.declared_total > 0 && parsed.items.length > 0) {
+    const sum = parsed.items.reduce((acc, item) => acc + item.quantity * item.unit_price, 0);
+    if (Math.abs(sum - parsed.declared_total) <= 0.1) score += 2;
+  }
+  return score;
+}
+
+export function sumEmpenhoItems(items: EmpenhoNeItemParse[]): number {
+  return items.reduce((acc, item) => acc + item.quantity * item.unit_price, 0);
+}
+
+export type EmpenhoAiReason = 'parse_failed' | 'empty' | 'mismatch' | 'sem_texto' | null;
+
+export function shouldUseEmpenhoAi(
+  parsed: EmpenhoNeParseResult | null,
+  extractedText?: string | null,
+): { use: boolean; reason: EmpenhoAiReason } {
+  if (!String(extractedText ?? '').trim()) {
+    return { use: true, reason: 'sem_texto' };
+  }
+  if (!parsed) return { use: true, reason: 'parse_failed' };
+  if (parsed.items.length === 0 && parsed.declared_total === 0) {
+    return { use: true, reason: 'empty' };
+  }
+  if (parsed.declared_total > 0 && Math.abs(sumEmpenhoItems(parsed.items) - parsed.declared_total) > 0.05) {
+    return { use: true, reason: 'mismatch' };
+  }
+  return { use: false, reason: null };
 }

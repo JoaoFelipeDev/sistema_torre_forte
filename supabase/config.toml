@@ -62,6 +62,12 @@ verify_jwt = false
 [functions.prospeccao-sandbox]
 verify_jwt = true
 
+[functions.suggest-os-proposal-items]
+verify_jwt = false
+
+[functions.parse-empenho-ne-ai]
+verify_jwt = false
+
 [db.migrations]
 # If disabled, migrations will be skipped during a db push or reset.
 enabled = true

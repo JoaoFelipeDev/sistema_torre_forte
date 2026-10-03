@@ -1,0 +1,135 @@
+export interface AudienceFilter {
+  states: string[];
+  city?: string | null;
+}
+
+export interface AudienceLead {
+  city?: string | null;
+  state?: string | null;
+  is_sandbox?: boolean;
+}
+
+export const BRAZIL_UFS = [
+  'AC', 'AL', 'AP', 'AM', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA',
+  'MT', 'MS', 'MG', 'PA', 'PB', 'PR', 'PE', 'PI', 'RJ', 'RN',
+  'RS', 'RO', 'RR', 'SC', 'SP', 'SE', 'TO',
+] as const;
+
+export type BrazilUf = (typeof BRAZIL_UFS)[number];
+
+export const UF_LABELS: Record<BrazilUf, string> = {
+  AC: 'Acre',
+  AL: 'Alagoas',
+  AP: 'Amapá',
+  AM: 'Amazonas',
+  BA: 'Bahia',
+  CE: 'Ceará',
+  DF: 'Distrito Federal',
+  ES: 'Espírito Santo',
+  GO: 'Goiás',
+  MA: 'Maranhão',
+  MT: 'Mato Grosso',
+  MS: 'Mato Grosso do Sul',
+  MG: 'Minas Gerais',
+  PA: 'Pará',
+  PB: 'Paraíba',
+  PR: 'Paraná',
+  PE: 'Pernambuco',
+  PI: 'Piauí',
+  RJ: 'Rio de Janeiro',
+  RN: 'Rio Grande do Norte',
+  RS: 'Rio Grande do Sul',
+  RO: 'Rondônia',
+  RR: 'Roraima',
+  SC: 'Santa Catarina',
+  SP: 'São Paulo',
+  SE: 'Sergipe',
+  TO: 'Tocantins',
+};
+
+export const BRAZIL_REGIONS: Record<string, BrazilUf[]> = {
+  Norte: ['AC', 'AP', 'AM', 'PA', 'RO', 'RR', 'TO'],
+  Nordeste: ['AL', 'BA', 'CE', 'MA', 'PB', 'PE', 'PI', 'RN', 'SE'],
+  'Centro-Oeste': ['DF', 'GO', 'MT', 'MS'],
+  Sudeste: ['ES', 'MG', 'RJ', 'SP'],
+  Sul: ['PR', 'RS', 'SC'],
+};
+
+const UF_SET = new Set<string>(BRAZIL_UFS);
+
+const UF_BY_NAME = new Map<string, BrazilUf>(
+  Object.entries(UF_LABELS).flatMap(([uf, label]) => [
+    [normalizeCity(label), uf as BrazilUf],
+    [uf.toLowerCase(), uf as BrazilUf],
+  ]),
+);
+
+export function normalizeCity(raw?: string | null): string {
+  return (raw ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function normalizeUf(raw?: string | null): BrazilUf | null {
+  const trimmed = (raw ?? '').trim();
+  if (!trimmed) return null;
+  const compact = trimmed.toUpperCase().replace(/[^A-Z]/g, '');
+  if (compact.length === 2 && UF_SET.has(compact)) return compact as BrazilUf;
+  const byName = UF_BY_NAME.get(normalizeCity(trimmed));
+  return byName ?? null;
+}
+
+export function emptyAudienceFilter(): AudienceFilter {
+  return { states: [], city: null };
+}
+
+export function isEmptyAudience(filter?: AudienceFilter | null): boolean {
+  if (!filter) return true;
+  const states = (filter.states ?? []).map(normalizeUf).filter(Boolean);
+  return states.length === 0 && !normalizeCity(filter.city);
+}
+
+export function sanitizeAudienceFilter(filter?: AudienceFilter | null): AudienceFilter {
+  const states = [...new Set((filter?.states ?? []).map(normalizeUf).filter((uf): uf is BrazilUf => Boolean(uf)))];
+  const city = normalizeCity(filter?.city) ? (filter?.city ?? '').trim() : null;
+  return { states, city };
+}
+
+export function formatAudienceBadge(filter?: AudienceFilter | null): string | null {
+  const clean = sanitizeAudienceFilter(filter);
+  if (isEmptyAudience(clean)) return null;
+  const parts: string[] = [];
+  if (clean.states.length) parts.push(clean.states.join(', '));
+  if (clean.city) parts.push(clean.city);
+  return `Filtro: ${parts.join(' · ')}`;
+}
+
+export function leadMatchesAudience(
+  lead: AudienceLead,
+  filter?: AudienceFilter | null,
+): boolean {
+  if (lead.is_sandbox) return false;
+  const clean = sanitizeAudienceFilter(filter);
+  if (isEmptyAudience(clean)) return true;
+  if (clean.states.length) {
+    const uf = normalizeUf(lead.state);
+    if (!uf || !clean.states.includes(uf)) return false;
+  }
+  if (clean.city) {
+    if (normalizeCity(lead.city) !== normalizeCity(clean.city)) return false;
+  }
+  return true;
+}
+
+export function applyAudienceLeadFilters<T extends {
+  in: (column: string, values: readonly string[]) => T;
+  ilike: (column: string, pattern: string) => T;
+}>(query: T, filter?: AudienceFilter | null): T {
+  const clean = sanitizeAudienceFilter(filter);
+  if (clean.states.length) query = query.in('state', clean.states);
+  if (clean.city) query = query.ilike('city', `%${clean.city}%`);
+  return query;
+}

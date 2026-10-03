@@ -32,6 +32,10 @@ import {
   BUDGET_SECTION_LABELS,
 } from '../../lib/budget-item-types';
 import HorizontalScrollArea from '../../components/ui/HorizontalScrollArea';
+import {
+  fetchOrSuggestProposalItems,
+  suggestionsToBudgetItems,
+} from '../../lib/os-proposal-suggestions';
 
 type OSWithRelations = CredenciadoServiceOrder;
 
@@ -188,6 +192,8 @@ export default function CredenciadoServiceOrders() {
   const [contractDiscount, setContractDiscount] = useState(0);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [suggestingItems, setSuggestingItems] = useState(false);
+  const [suggestionsActive, setSuggestionsActive] = useState(false);
   const triedOpenRef = useRef<Set<string>>(new Set());
 
   const loadData = useCallback(async () => {
@@ -440,10 +446,35 @@ export default function CredenciadoServiceOrders() {
     });
     setCredenciadoDiscounts({ parts: resolved.parts, services: resolved.services });
     setQuoteDiscountSource(resolved.source);
+    const discounts = { parts: resolved.parts, services: resolved.services };
     setBudgetForm({
       ...EMPTY_BUDGET,
-      items: [makeEmptyItem({ parts: resolved.parts, services: resolved.services })],
+      items: [makeEmptyItem(discounts)],
     });
+    setSuggestionsActive(false);
+    void applyOsSuggestions(os.id, discounts, false);
+  }
+
+  async function applyOsSuggestions(
+    serviceOrderId: string,
+    discounts: CredenciadoDiscounts,
+    force: boolean,
+  ) {
+    setSuggestingItems(true);
+    try {
+      const suggestions = await fetchOrSuggestProposalItems(serviceOrderId, { force });
+      if (!suggestions.items.length) return;
+      setBudgetForm((current) => ({
+        ...current,
+        notes: current.notes.trim() ? current.notes : (suggestions.notes_suggestion ?? ''),
+        items: suggestionsToBudgetItems(suggestions, discounts, makeEmptyItem(discounts)),
+      }));
+      setSuggestionsActive(true);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Não consegui ler a descrição. Você pode preencher na mão.');
+    } finally {
+      setSuggestingItems(false);
+    }
   }
 
   function addItemOfType(itemType: BudgetFormItem['item_type']) {
@@ -918,6 +949,37 @@ export default function CredenciadoServiceOrders() {
             <p className="text-xs text-steel-500 pt-1 border-t border-steel-600/15">
               O cliente comparará sua proposta com as demais e escolherá a melhor.
             </p>
+            {suggestingItems && (
+              <p className="text-xs text-brass-500 inline-flex items-center gap-1.5" data-testid="proposal-suggesting">
+                <Loader2 size={12} className="animate-spin" /> Lendo a descrição da OS…
+              </p>
+            )}
+            {suggestionsActive && (
+              <div className="rounded-lg border border-brass-500/30 bg-brass-500/5 px-3 py-2 text-xs text-fog-200 flex flex-wrap items-center justify-between gap-2">
+                <span>Itens sugeridos pela descrição da OS — revise antes de enviar.</span>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    className="btn-secondary text-xs py-1"
+                    data-testid="proposal-clear-suggestions"
+                    onClick={() => {
+                      setSuggestionsActive(false);
+                      setBudgetForm((current) => ({ ...current, items: [makeEmptyItem(credenciadoDiscounts)] }));
+                    }}
+                  >
+                    Limpar e começar vazio
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-secondary text-xs py-1"
+                    disabled={suggestingItems}
+                    onClick={() => budgetModalOS && void applyOsSuggestions(budgetModalOS.id, credenciadoDiscounts, true)}
+                  >
+                    Gerar de novo
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -1041,6 +1103,7 @@ export default function CredenciadoServiceOrders() {
                               <td className="px-2 py-2 align-top">
                                 <input
                                   className="form-input text-xs py-1.5 min-w-[120px]"
+                                  data-testid="budget-item-description"
                                   value={item.description}
                                   onChange={(e) => updateItem(idx, 'description', e.target.value)}
                                   placeholder="Ex: Filtro de óleo"
