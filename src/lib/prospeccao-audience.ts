@@ -1,6 +1,7 @@
 export interface AudienceFilter {
   states: string[];
   city?: string | null;
+  cities?: string[];
 }
 
 export interface AudienceLead {
@@ -83,19 +84,33 @@ export function normalizeUf(raw?: string | null): BrazilUf | null {
 }
 
 export function emptyAudienceFilter(): AudienceFilter {
-  return { states: [], city: null };
+  return { states: [], city: null, cities: [] };
+}
+
+function collectCities(filter?: AudienceFilter | null): string[] {
+  const raw = [
+    ...(filter?.cities ?? []),
+    ...(filter?.city ? [filter.city] : []),
+  ];
+  const unique = new Map<string, string>();
+  for (const item of raw) {
+    const trimmed = item.trim();
+    const key = normalizeCity(trimmed);
+    if (key && !unique.has(key)) unique.set(key, trimmed);
+  }
+  return [...unique.values()];
 }
 
 export function isEmptyAudience(filter?: AudienceFilter | null): boolean {
   if (!filter) return true;
   const states = (filter.states ?? []).map(normalizeUf).filter(Boolean);
-  return states.length === 0 && !normalizeCity(filter.city);
+  return states.length === 0 && collectCities(filter).length === 0;
 }
 
 export function sanitizeAudienceFilter(filter?: AudienceFilter | null): AudienceFilter {
   const states = [...new Set((filter?.states ?? []).map(normalizeUf).filter((uf): uf is BrazilUf => Boolean(uf)))];
-  const city = normalizeCity(filter?.city) ? (filter?.city ?? '').trim() : null;
-  return { states, city };
+  const cities = collectCities(filter);
+  return { states, cities, city: cities[0] ?? null };
 }
 
 export function formatAudienceBadge(filter?: AudienceFilter | null): string | null {
@@ -103,7 +118,7 @@ export function formatAudienceBadge(filter?: AudienceFilter | null): string | nu
   if (isEmptyAudience(clean)) return null;
   const parts: string[] = [];
   if (clean.states.length) parts.push(clean.states.join(', '));
-  if (clean.city) parts.push(clean.city);
+  if (clean.cities?.length) parts.push(clean.cities.join(', '));
   return `Filtro: ${parts.join(' · ')}`;
 }
 
@@ -118,8 +133,9 @@ export function leadMatchesAudience(
     const uf = normalizeUf(lead.state);
     if (!uf || !clean.states.includes(uf)) return false;
   }
-  if (clean.city) {
-    if (normalizeCity(lead.city) !== normalizeCity(clean.city)) return false;
+  if (clean.cities?.length) {
+    const city = normalizeCity(lead.city);
+    if (!city || !clean.cities.some((item) => normalizeCity(item) === city)) return false;
   }
   return true;
 }
@@ -130,6 +146,39 @@ export function applyAudienceLeadFilters<T extends {
 }>(query: T, filter?: AudienceFilter | null): T {
   const clean = sanitizeAudienceFilter(filter);
   if (clean.states.length) query = query.in('state', clean.states);
-  if (clean.city) query = query.ilike('city', `%${clean.city}%`);
+  if (clean.cities?.length === 1) query = query.ilike('city', `%${clean.cities[0]}%`);
+  else if (clean.cities && clean.cities.length > 1) query = query.in('city', clean.cities);
   return query;
+}
+
+export async function fetchRegisteredLeadCities(states: string[]): Promise<Array<{ city: string; n: number }>> {
+  const { supabase } = await import('./supabase');
+  const { data, error } = await supabase.rpc('prospeccao_lead_cities', { p_states: states });
+  if (!error && data) {
+    return ((data ?? []) as Array<{ city: string; n: number | string }>)
+      .map((row) => ({ city: String(row.city ?? '').trim(), n: Number(row.n) || 0 }))
+      .filter((row) => row.city);
+  }
+
+  const counts = new Map<string, number>();
+  for (let from = 0; ; from += 1000) {
+    let query = supabase
+      .from('prospeccao_leads')
+      .select('city')
+      .eq('is_sandbox', false)
+      .not('city', 'is', null)
+      .range(from, from + 999);
+    if (states.length) query = query.in('state', states);
+    const { data: rows, error: selectError } = await query;
+    if (selectError) throw new Error(selectError.message);
+    for (const row of rows ?? []) {
+      const city = String((row as { city?: string }).city ?? '').trim();
+      if (!city) continue;
+      counts.set(city, (counts.get(city) ?? 0) + 1);
+    }
+    if (!rows || rows.length < 1000) break;
+  }
+  return [...counts.entries()]
+    .map(([city, n]) => ({ city, n }))
+    .sort((a, b) => a.city.localeCompare(b.city, 'pt-BR'));
 }

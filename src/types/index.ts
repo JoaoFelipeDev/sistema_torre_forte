@@ -787,6 +787,7 @@ export interface ProspeccaoLead {
 export interface ProspeccaoAudienceFilter {
   states: string[];
   city?: string | null;
+  cities?: string[];
 }
 
 export interface ProspeccaoCampaign {

@@ -7,7 +7,7 @@ import ResponsiveListTable from '../ui/ResponsiveListTable';
 import FleetMobileCard from '../ui/FleetMobileCard';
 import { LEAD_STATUS_COLORS, LEAD_STATUS_LABELS, formatPhoneBr } from '../../lib/prospeccao';
 import { chunkRows, parseFornecedoresWorkbook } from '../../lib/prospeccao-import';
-import { BRAZIL_UFS, applyAudienceLeadFilters } from '../../lib/prospeccao-audience';
+import { BRAZIL_UFS, applyAudienceLeadFilters, fetchRegisteredLeadCities } from '../../lib/prospeccao-audience';
 
 const PAGE_SIZE = 50;
 
@@ -21,6 +21,7 @@ export default function ProspeccaoLeadsTab() {
   const [status, setStatus] = useState<ProspeccaoLeadStatus | 'all'>('all');
   const [stateFilter, setStateFilter] = useState('all');
   const [cityFilter, setCityFilter] = useState('');
+  const [cityOptions, setCityOptions] = useState<string[]>([]);
   const [page, setPage] = useState(0);
 
   const load = useCallback(async () => {
@@ -48,6 +49,23 @@ export default function ProspeccaoLeadsTab() {
   }, [page, search, status, stateFilter, cityFilter]);
 
   useEffect(() => { void load(); }, [load]);
+
+  useEffect(() => {
+    if (stateFilter === 'all') {
+      setCityOptions([]);
+      setCityFilter('');
+      return;
+    }
+    let cancelled = false;
+    void fetchRegisteredLeadCities([stateFilter]).then((rows) => {
+      if (cancelled) return;
+      setCityOptions(rows.map((row) => row.city));
+      setCityFilter((current) => (current && !rows.some((row) => row.city === current) ? '' : current));
+    }).catch(() => {
+      if (!cancelled) setCityOptions([]);
+    });
+    return () => { cancelled = true; };
+  }, [stateFilter]);
 
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
@@ -122,12 +140,17 @@ export default function ProspeccaoLeadsTab() {
             <option key={uf} value={uf}>{uf}</option>
           ))}
         </select>
-        <input
-          className="form-input w-40"
-          placeholder="Cidade"
+        <select
+          className="form-select w-auto"
           value={cityFilter}
+          disabled={stateFilter === 'all'}
           onChange={(e) => { setPage(0); setCityFilter(e.target.value); }}
-        />
+        >
+          <option value="">{stateFilter === 'all' ? 'Selecione uma UF' : 'Todas as cidades'}</option>
+          {cityOptions.map((city) => (
+            <option key={city} value={city}>{city}</option>
+          ))}
+        </select>
         <label className="btn-secondary gap-2 cursor-pointer" data-testid="prospeccao-import">
           <Upload size={16} />
           {importing ? 'Importando...' : 'Importar planilha'}

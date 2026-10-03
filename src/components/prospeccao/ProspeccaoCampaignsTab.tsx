@@ -22,6 +22,7 @@ import {
   BRAZIL_UFS,
   applyAudienceLeadFilters,
   emptyAudienceFilter,
+  fetchRegisteredLeadCities,
   formatAudienceBadge,
   sanitizeAudienceFilter,
   type AudienceFilter,
@@ -50,6 +51,9 @@ export default function ProspeccaoCampaignsTab() {
   });
   const [previewCount, setPreviewCount] = useState<number | null>(null);
   const [previewing, setPreviewing] = useState(false);
+  const [cityOptions, setCityOptions] = useState<Array<{ city: string; n: number }>>([]);
+  const [citySearch, setCitySearch] = useState('');
+  const [loadingCities, setLoadingCities] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -129,8 +133,7 @@ export default function ProspeccaoCampaignsTab() {
         .select('id', { count: 'exact', head: true })
         .eq('is_sandbox', false)
         .in('status', ['novo', 'contatado']);
-      if (filter.states.length) query = query.in('state', filter.states);
-      if (filter.city) query = query.ilike('city', `%${filter.city}%`);
+      query = applyAudienceLeadFilters(query, filter);
       if (form.only_with_contact) {
         query = form.channel === 'email'
           ? query.not('email', 'is', null)
@@ -147,7 +150,36 @@ export default function ProspeccaoCampaignsTab() {
     }
     void loadPreview();
     return () => { cancelled = true; };
-  }, [modalOpen, form.channel, form.only_with_contact, audience.states.join(','), audience.city]);
+  }, [modalOpen, form.channel, form.only_with_contact, audience.states.join(','), (audience.cities ?? []).join('|'), audience.city]);
+
+  useEffect(() => {
+    if (!modalOpen || audience.states.length === 0) {
+      setCityOptions([]);
+      return;
+    }
+    let cancelled = false;
+    setLoadingCities(true);
+    void fetchRegisteredLeadCities(audience.states)
+      .then((rows) => {
+        if (cancelled) return;
+        setCityOptions(rows);
+        setForm((current) => {
+          const allowed = new Set(rows.map((row) => row.city));
+          const cities = (current.audience.cities ?? []).filter((city) => allowed.has(city));
+          if (cities.length !== (current.audience.cities ?? []).length) {
+            return { ...current, audience: { ...current.audience, cities, city: cities[0] ?? null } };
+          }
+          return current;
+        });
+      })
+      .catch(() => {
+        if (!cancelled) setCityOptions([]);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingCities(false);
+      });
+    return () => { cancelled = true; };
+  }, [modalOpen, audience.states.join(',')]);
 
   async function createCampaign() {
     if (!form.name.trim() || !form.body.trim()) {
@@ -263,6 +295,8 @@ export default function ProspeccaoCampaignsTab() {
           onClick={() => {
             setForm((current) => ({ ...current, audience: emptyAudienceFilter() }));
             setPreviewCount(null);
+            setCitySearch('');
+            setCityOptions([]);
             setModalOpen(true);
           }}
         >
@@ -459,18 +493,55 @@ export default function ProspeccaoCampaignsTab() {
                 );
               })}
             </div>
-            <input
-              className="form-input"
-              placeholder="Cidade (opcional)"
-              value={form.audience.city ?? ''}
-              onChange={(e) => setForm({ ...form, audience: { ...form.audience, city: e.target.value } })}
-            />
+            {audience.states.length === 0 ? (
+              <p className="text-xs text-ink-muted">Selecione uma UF para listar as cidades cadastradas.</p>
+            ) : (
+              <div className="space-y-1.5">
+                <input
+                  className="form-input"
+                  placeholder="Buscar cidade cadastrada"
+                  value={citySearch}
+                  onChange={(e) => setCitySearch(e.target.value)}
+                />
+                <div className="max-h-36 overflow-y-auto flex flex-wrap gap-1 rounded-lg border border-steel-600/20 p-2">
+                  {loadingCities && <p className="text-xs text-ink-muted">Carregando cidades…</p>}
+                  {!loadingCities && cityOptions.length === 0 && (
+                    <p className="text-xs text-ink-muted">Nenhuma cidade cadastrada nesta UF.</p>
+                  )}
+                  {cityOptions
+                    .filter((row) => !citySearch.trim() || row.city.toLowerCase().includes(citySearch.trim().toLowerCase()))
+                    .map((row) => {
+                      const selectedCities = audience.cities ?? [];
+                      const active = selectedCities.includes(row.city);
+                      return (
+                        <button
+                          key={row.city}
+                          type="button"
+                          data-testid={`audience-city-${row.city}`}
+                          className={`px-1.5 py-0.5 rounded text-[11px] border ${
+                            active ? 'bg-brass-500 text-white border-brass-500' : 'border-steel-600/30 text-steel-400'
+                          }`}
+                          onClick={() => setForm((current) => {
+                            const currentCities = current.audience.cities ?? [];
+                            const next = active
+                              ? currentCities.filter((city) => city !== row.city)
+                              : [...currentCities, row.city];
+                            return { ...current, audience: { ...current.audience, cities: next, city: next[0] ?? null } };
+                          })}
+                        >
+                          {row.city} ({row.n})
+                        </button>
+                      );
+                    })}
+                </div>
+              </div>
+            )}
             <p className="text-xs text-ink-muted" data-testid="audience-preview">
               {previewing
                 ? 'Contando leads elegíveis…'
                 : previewCount == null
                   ? 'Selecione UF ou cidade para recortar a fila.'
-                  : `${previewCount} lead${previewCount === 1 ? '' : 's'} elegíveis${audience.states.length ? ` em ${audience.states.join(', ')}` : ''}${form.only_with_contact ? ` com ${form.channel === 'email' ? 'e-mail' : 'telefone'}` : ''}.`}
+                  : `${previewCount} lead${previewCount === 1 ? '' : 's'} elegíveis${audience.states.length ? ` em ${audience.states.join(', ')}` : ''}${audience.cities?.length ? ` · ${audience.cities.join(', ')}` : ''}${form.only_with_contact ? ` com ${form.channel === 'email' ? 'e-mail' : 'telefone'}` : ''}.`}
             </p>
           </div>
           <div className="flex justify-end gap-2">
