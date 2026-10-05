@@ -22,6 +22,22 @@ export function formatDistanceKm(km: number | null | undefined): string {
   return `${km.toFixed(1)} km`;
 }
 
+export async function geocodeAddress(address: string): Promise<{ lat: number; lng: number } | null> {
+  const query = address.trim().replace(/\*+/g, ' ').replace(/\s+/g, ' ');
+  if (!query) return null;
+  try {
+    const url = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&limit=1`;
+    const res = await fetch(url, { headers: { 'Accept-Language': 'pt-BR', 'User-Agent': 'TorreForte/1.0' } });
+    const data = await res.json();
+    if (Array.isArray(data) && data.length > 0) {
+      return { lat: parseFloat(data[0].lat), lng: parseFloat(data[0].lon) };
+    }
+  } catch {
+    // ignore
+  }
+  return null;
+}
+
 export interface GeoPoint {
   latitude?: number | null;
   longitude?: number | null;

@@ -65,6 +65,7 @@ export interface Client {
   notes?: string;
   latitude?: number | null;
   longitude?: number | null;
+  see_nearby_credenciados?: boolean;
   /** Dados da Receita Federal (Cartão CNPJ) — todos opcionais */
   nome_fantasia?: string | null;
   porte?: string | null;

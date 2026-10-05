@@ -4,6 +4,7 @@ import { supabase } from '../../lib/supabase';
 import { AssetType, ClientSummary, Contract, Credenciado, MaintenanceType, OsAttachmentCategory, OsStatus, PreventivePlan, ServiceOrder, Vehicle, Vessel } from '../../types';
 import Modal from '../../components/Modal';
 import OsAttachmentsPanel from '../../components/service-orders/OsAttachmentsPanel';
+import NearbyCredenciadosMap from '../../components/service-orders/NearbyCredenciadosMap';
 import ClientPaymentModal from '../../components/service-orders/ClientPaymentModal';
 import ExportModal from '../../components/ExportModal';
 import FleetMobileCard from '../../components/ui/FleetMobileCard';
@@ -14,7 +15,7 @@ import { OS_STATUS_COLORS, OS_STATUS_LABELS, formatCurrency, formatDate, formatD
 import { PREVENTIVE_INTERVAL_LABELS } from '../../lib/preventive';
 import { toast } from '../../lib/toast';
 import { resolveNotificationsForServiceOrder } from '../../lib/notifications';
-import { formatDistanceKm, sortCredenciadosByProximity, type GeoPoint } from '../../lib/geo';
+import { formatDistanceKm, geocodeAddress, sortCredenciadosByProximity, type GeoPoint } from '../../lib/geo';
 import { useAuth } from '../../contexts/AuthContext';
 import {
   consumeOpenChamadoRequest,
@@ -77,6 +78,10 @@ export default function ServiceOrdersPage() {
   const [forwardCredenciadoIds, setForwardCredenciadoIds] = useState<string[]>([]);
   const [forwarding, setForwarding] = useState(false);
   const [clientLocation, setClientLocation] = useState<GeoPoint | null>(null);
+  const [seeNearbyCredenciados, setSeeNearbyCredenciados] = useState(false);
+  const [mapOrigin, setMapOrigin] = useState<GeoPoint | null>(null);
+  const [gpsLoading, setGpsLoading] = useState(false);
+  const [clientAddress, setClientAddress] = useState('');
   const [releaseDeadline, setReleaseDeadline] = useState('');
   const [releaseNotes, setReleaseNotes] = useState('');
   const [releasing, setReleasing] = useState(false);
@@ -172,19 +177,58 @@ export default function ServiceOrdersPage() {
     return { contracts: (ct ?? []) as Contract[], vehicles: (v ?? []) as Vehicle[], vessels: (ve ?? []) as Vessel[] };
   }
 
+  async function ensureClientMapOrigin() {
+    if (profile?.role !== 'cliente' || !seeNearbyCredenciados) return;
+    const origin = mapOrigin ?? clientLocation;
+    if (origin?.latitude != null && origin?.longitude != null) {
+      setMapOrigin(origin);
+      return;
+    }
+    const query = [clientAddress, origin?.city, origin?.state, 'Brasil'].filter(Boolean).join(', ');
+    const coords = await geocodeAddress(query);
+    if (coords) {
+      setMapOrigin({ ...(origin ?? {}), latitude: coords.lat, longitude: coords.lng });
+      return;
+    }
+    if (origin) setMapOrigin(origin);
+  }
+
+  function handleUseGps() {
+    if (!navigator.geolocation) {
+      toast.error('Este navegador não permite localização em tempo real.');
+      return;
+    }
+    setGpsLoading(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setMapOrigin((prev) => ({
+          ...(prev ?? clientLocation ?? {}),
+          latitude: pos.coords.latitude,
+          longitude: pos.coords.longitude,
+        }));
+        setGpsLoading(false);
+      },
+      () => {
+        setGpsLoading(false);
+        toast.error('Não foi possível obter a localização. Permita o acesso no navegador ou use o endereço cadastrado.');
+      },
+      { enableHighAccuracy: true, timeout: 12000 },
+    );
+  }
+
   async function loadData() {
     setLoading(true);
     const isClienteUser = profile?.role === 'cliente';
     const ownClientId = isClienteUser ? profile?.client_id : undefined;
-    const [os, cl, ct, v, ve, cr, pp] = await Promise.all([
+    const ownClientQuery = ownClientId
+      ? supabase.from('clients').select('id, razao_social, address, city, state, latitude, longitude, see_nearby_credenciados').eq('id', ownClientId)
+      : supabase.from('clients').select('id, razao_social').eq('status', 'ativo').order('razao_social');
+    const [os, cl, ct, v, ve, pp] = await Promise.all([
       supabase.from('service_orders').select('*, clients(razao_social), credenciados(razao_social), vehicles(plate, brand, model), vessels(name), preventive_plans(id, title, interval_type, interval_value, next_due_value, next_due_date)').order('created_at', { ascending: false }),
-      ownClientId
-        ? supabase.from('clients').select('id, razao_social').eq('id', ownClientId)
-        : supabase.from('clients').select('id, razao_social').eq('status', 'ativo').order('razao_social'),
+      ownClientQuery,
       supabase.from('contracts').select('id, contract_number, client_id').eq('status', 'ativo'),
       supabase.from('vehicles').select('id, plate, brand, model, client_id').eq('status', 'ativo'),
       supabase.from('vessels').select('id, name, client_id').eq('status', 'ativo'),
-      supabase.from('credenciados').select('id, razao_social, city, state, latitude, longitude').eq('status', 'ativo').order('razao_social'),
       !isClienteUser
         ? supabase.from('preventive_plans').select('id, client_id, title, interval_type, interval_value, next_due_value, next_due_date, vehicle_id, vessel_id, asset_type, active').eq('active', true)
         : Promise.resolve({ data: [] as PreventivePlan[] }),
@@ -193,6 +237,27 @@ export default function ServiceOrdersPage() {
     const clientRows = (cl.data as ClientSummary[] ?? []);
     setClients(clientRows);
     if (ownClientId && clientRows[0]?.razao_social) setLinkedClientName(clientRows[0].razao_social);
+    const own = ownClientId ? ((cl.data ?? [])[0] as (ClientSummary & {
+      address?: string | null;
+      city?: string | null;
+      state?: string | null;
+      latitude?: number | null;
+      longitude?: number | null;
+      see_nearby_credenciados?: boolean | null;
+    }) | undefined) : undefined;
+    const nearbyAllowed = own?.see_nearby_credenciados === true;
+    if (isClienteUser) {
+      setSeeNearbyCredenciados(nearbyAllowed);
+      const geo: GeoPoint | null = own ? { city: own.city, state: own.state, latitude: own.latitude, longitude: own.longitude } : null;
+      setClientLocation(geo);
+      setClientAddress(own?.address ?? '');
+      setMapOrigin(geo);
+    } else {
+      setSeeNearbyCredenciados(false);
+    }
+    const cr = (!isClienteUser || nearbyAllowed)
+      ? await supabase.from('credenciados').select('id, razao_social, city, state, latitude, longitude, address, phone').eq('status', 'ativo').order('razao_social')
+      : { data: [] as Credenciado[] };
     setContracts(ct.data as Contract[] ?? []);
     setVehicles(v.data as Vehicle[] ?? []);
     setVessels(ve.data as Vessel[] ?? []);
@@ -251,6 +316,7 @@ export default function ServiceOrdersPage() {
     } finally {
       setFleetLoading(false);
     }
+    if (profile?.role === 'cliente') void ensureClientMapOrigin();
   }
 
   async function openCreate() {
@@ -274,6 +340,7 @@ export default function ServiceOrdersPage() {
         setFleetLoading(false);
       }
     }
+    if (clienteMode) void ensureClientMapOrigin();
   }
 
   function openEdit(os: OSWithRels) {
@@ -1346,6 +1413,20 @@ export default function ServiceOrdersPage() {
               <label className="form-label">Descrição da Solicitação *</label>
               <textarea value={form.description} onChange={f('description')} className="form-input min-h-[80px] resize-none" placeholder="Descreva o problema ou serviço solicitado..." />
             </div>
+            {isCliente && seeNearbyCredenciados && !editing && (
+              <div className="sm:col-span-2">
+                <NearbyCredenciadosMap
+                  origin={mapOrigin}
+                  credenciados={credenciados}
+                  originLabel={clientName || 'Sua posição'}
+                  onUseGps={handleUseGps}
+                  gpsLoading={gpsLoading}
+                />
+                <p className="text-[11px] text-ink-muted mt-1">
+                  Visualização da rede próxima. O gestor escolhe o credenciado depois da abertura do chamado.
+                </p>
+              </div>
+            )}
             {!isCliente && (
               <div className="sm:col-span-2">
                 <label className="form-label">Diagnóstico Técnico</label>

@@ -24,6 +24,7 @@ const EMPTY_CLIENT: Omit<Client, 'id' | 'created_at'> = {
   contact_name: '',
   status: 'ativo',
   notes: '',
+  see_nearby_credenciados: false,
   nome_fantasia: '',
   porte: '',
   natureza_juridica: '',
@@ -51,6 +52,7 @@ function clientToForm(c: Client): Omit<Client, 'id' | 'created_at'> {
     contact_name: c.contact_name ?? '',
     status: c.status,
     notes: c.notes ?? '',
+    see_nearby_credenciados: c.see_nearby_credenciados === true,
     nome_fantasia: c.nome_fantasia ?? '',
     porte: c.porte ?? '',
     natureza_juridica: c.natureza_juridica ?? '',
@@ -336,6 +338,20 @@ export default function ClientsPage() {
             <div className="col-span-2">
               <label className="form-label">Endereço</label>
               <input value={form.address} onChange={f('address')} className="form-input" placeholder="Rua, número, bairro" />
+            </div>
+            <div className="col-span-2">
+              <label className="text-sm text-ink flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  data-testid="client-see-nearby-credenciados"
+                  checked={form.see_nearby_credenciados === true}
+                  onChange={(e) => setForm((prev) => ({ ...prev, see_nearby_credenciados: e.target.checked }))}
+                />
+                Cliente pode ver credenciados próximos no mapa ao abrir chamado
+              </label>
+              <p className="text-[11px] text-ink-muted mt-1">
+                Só este cliente vê a rede no mapa. Precisa de endereço cadastrado ou permissão de localização no celular.
+              </p>
             </div>
             <div>
               <label className="form-label">CEP</label>
