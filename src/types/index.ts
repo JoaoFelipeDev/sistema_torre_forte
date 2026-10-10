@@ -39,6 +39,29 @@ export interface ClientSummary {
   razao_social: string;
 }
 
+export interface NearbyWorkshop {
+  id: string;
+  name: string;
+  city?: string | null;
+  state?: string | null;
+  phone?: string | null;
+  address?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  kind: 'rede' | 'planilha';
+  already_partner: boolean;
+  distanceKm?: number | null;
+}
+
+export interface IndicatedWorkshop {
+  id: string;
+  name: string;
+  phone?: string | null;
+  city?: string | null;
+  state?: string | null;
+  kind: 'rede' | 'planilha';
+}
+
 export interface Profile {
   id: string;
   role: UserRole;
@@ -66,6 +89,8 @@ export interface Client {
   latitude?: number | null;
   longitude?: number | null;
   see_nearby_credenciados?: boolean;
+  nearby_radius_km?: number;
+  nearby_cities?: string[];
   /** Dados da Receita Federal (Cartão CNPJ) — todos opcionais */
   nome_fantasia?: string | null;
   porte?: string | null;
@@ -527,6 +552,7 @@ export interface ServiceOrder {
   meter_at_open?: number | null;
   meter_at_completion?: number | null;
   completion_due_date?: string | null;
+  indicated_workshop?: IndicatedWorkshop | null;
   clients?: Client;
   contracts?: Contract;
   credenciados?: Credenciado;

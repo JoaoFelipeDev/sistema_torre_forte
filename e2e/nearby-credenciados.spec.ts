@@ -18,7 +18,7 @@ test.describe('Credenciados próximos no mapa (cliente)', () => {
     await page.getByRole('button', { name: 'Novo Cliente' }).click();
     await expect(page.getByRole('heading', { name: 'Novo Cliente' })).toBeVisible();
     await expect(page.getByTestId('client-see-nearby-credenciados')).toBeVisible();
-    await expect(page.getByText('Cliente pode ver credenciados próximos no mapa ao abrir chamado')).toBeVisible();
+    await expect(page.getByText('Cliente pode ver oficinas da região no mapa ao abrir chamado')).toBeVisible();
   });
 
   test('mapa aparece na abertura do chamado só com a permissão ligada', async ({ page }) => {
@@ -49,6 +49,7 @@ test.describe('Credenciados próximos no mapa (cliente)', () => {
       await expect(page.getByRole('heading', { name: 'Abrir Chamado' })).toBeVisible();
       await expect(page.getByTestId('nearby-credenciados-map')).toBeVisible();
       await expect(page.getByRole('button', { name: 'Usar minha localização' })).toBeVisible();
+      await expect(page.getByText('Oficinas perto de você')).toBeVisible();
     } finally {
       await gestor.from('clients').update({ see_nearby_credenciados: before?.see_nearby_credenciados === true }).eq('id', clientId);
     }

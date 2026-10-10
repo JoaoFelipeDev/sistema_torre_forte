@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Download, Edit2, Loader2, Plus, Search, Trash2 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { Client } from '../../types';
+import { fetchRegisteredLeadCities, normalizeUf } from '../../lib/prospeccao-audience';
 import Modal from '../../components/Modal';
 import ClientAttachmentsPanel from '../../components/clients/ClientAttachmentsPanel';
 import ExportModal from '../../components/ExportModal';
@@ -25,6 +26,8 @@ const EMPTY_CLIENT: Omit<Client, 'id' | 'created_at'> = {
   status: 'ativo',
   notes: '',
   see_nearby_credenciados: false,
+  nearby_radius_km: 30,
+  nearby_cities: [],
   nome_fantasia: '',
   porte: '',
   natureza_juridica: '',
@@ -53,6 +56,8 @@ function clientToForm(c: Client): Omit<Client, 'id' | 'created_at'> {
     status: c.status,
     notes: c.notes ?? '',
     see_nearby_credenciados: c.see_nearby_credenciados === true,
+    nearby_radius_km: c.nearby_radius_km ?? 30,
+    nearby_cities: c.nearby_cities ?? [],
     nome_fantasia: c.nome_fantasia ?? '',
     porte: c.porte ?? '',
     natureza_juridica: c.natureza_juridica ?? '',
@@ -95,8 +100,16 @@ export default function ClientsPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [exportOpen, setExportOpen] = useState(false);
+  const [cityOptions, setCityOptions] = useState<Array<{ city: string; n: number }>>([]);
+  const [citySearch, setCitySearch] = useState('');
 
   useEffect(() => { loadClients(); }, []);
+
+  useEffect(() => {
+    if (!modalOpen || !form.see_nearby_credenciados) return;
+    const uf = normalizeUf(form.state);
+    void fetchRegisteredLeadCities(uf ? [uf] : []).then(setCityOptions).catch(() => setCityOptions([]));
+  }, [modalOpen, form.see_nearby_credenciados, form.state]);
 
   async function loadClients() {
     setLoading(true);
@@ -347,12 +360,72 @@ export default function ClientsPage() {
                   checked={form.see_nearby_credenciados === true}
                   onChange={(e) => setForm((prev) => ({ ...prev, see_nearby_credenciados: e.target.checked }))}
                 />
-                Cliente pode ver credenciados próximos no mapa ao abrir chamado
+                Cliente pode ver oficinas da região no mapa ao abrir chamado
               </label>
               <p className="text-[11px] text-ink-muted mt-1">
-                Só este cliente vê a rede no mapa. Precisa de endereço cadastrado ou permissão de localização no celular.
+                Mostra a rede Torre Forte e as oficinas da planilha. O cliente liga no WhatsApp e indica quem deve orçar.
               </p>
             </div>
+            {form.see_nearby_credenciados && (
+              <div className="col-span-2 space-y-2 rounded-lg border border-steel-600/20 p-3">
+                <div>
+                  <label className="form-label">Raio em km (quando houver GPS ou lat/lng)</label>
+                  <input
+                    type="number"
+                    min={5}
+                    max={150}
+                    value={form.nearby_radius_km ?? 30}
+                    onChange={(e) => setForm((prev) => ({ ...prev, nearby_radius_km: Number(e.target.value) || 30 }))}
+                    className="form-input max-w-[140px]"
+                  />
+                </div>
+                <p className="text-[11px] text-ink-muted">
+                  Marque as cidades da região (ex.: Itaguaí, Mangaratiba, Seropédica, Campo Grande). Sem isso, vale só a cidade do cadastro.
+                </p>
+                <input
+                  value={citySearch}
+                  onChange={(e) => setCitySearch(e.target.value)}
+                  className="form-input"
+                  placeholder="Buscar cidade da planilha..."
+                />
+                <div className="flex flex-wrap gap-1.5 max-h-32 overflow-y-auto">
+                  {(form.nearby_cities ?? []).map((city) => (
+                    <button
+                      key={city}
+                      type="button"
+                      className="text-[11px] px-2 py-1 rounded-full bg-brass-500/15 text-brass-500 border border-brass-500/30"
+                      onClick={() => setForm((prev) => ({
+                        ...prev,
+                        nearby_cities: (prev.nearby_cities ?? []).filter((item) => item !== city),
+                      }))}
+                    >
+                      {city} ×
+                    </button>
+                  ))}
+                  {cityOptions
+                    .filter((opt) => {
+                      const selected = (form.nearby_cities ?? []).some((item) => item.toLowerCase() === opt.city.toLowerCase());
+                      if (selected) return false;
+                      if (!citySearch.trim()) return opt.n > 0;
+                      return opt.city.toLowerCase().includes(citySearch.trim().toLowerCase());
+                    })
+                    .slice(0, 24)
+                    .map((opt) => (
+                      <button
+                        key={opt.city}
+                        type="button"
+                        className="text-[11px] px-2 py-1 rounded-full border border-steel-600/30 text-ink"
+                        onClick={() => setForm((prev) => ({
+                          ...prev,
+                          nearby_cities: [...(prev.nearby_cities ?? []), opt.city],
+                        }))}
+                      >
+                        {opt.city} ({opt.n})
+                      </button>
+                    ))}
+                </div>
+              </div>
+            )}
             <div>
               <label className="form-label">CEP</label>
               <input value={form.cep ?? ''} onChange={f('cep')} className="form-input" placeholder="00000-000" />

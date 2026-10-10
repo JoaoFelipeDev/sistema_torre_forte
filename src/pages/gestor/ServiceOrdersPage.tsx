@@ -1,7 +1,7 @@
 ﻿import { useEffect, useMemo, useState } from 'react';
 import { Download, Edit2, Loader2, MapPin, Plus, Printer, Scale, Search, Send, CheckCircle, Wallet } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
-import { AssetType, ClientSummary, Contract, Credenciado, MaintenanceType, OsAttachmentCategory, OsStatus, PreventivePlan, ServiceOrder, Vehicle, Vessel } from '../../types';
+import { AssetType, ClientSummary, Contract, Credenciado, IndicatedWorkshop, MaintenanceType, NearbyWorkshop, OsAttachmentCategory, OsStatus, PreventivePlan, ServiceOrder, Vehicle, Vessel } from '../../types';
 import Modal from '../../components/Modal';
 import OsAttachmentsPanel from '../../components/service-orders/OsAttachmentsPanel';
 import NearbyCredenciadosMap from '../../components/service-orders/NearbyCredenciadosMap';
@@ -16,6 +16,7 @@ import { PREVENTIVE_INTERVAL_LABELS } from '../../lib/preventive';
 import { toast } from '../../lib/toast';
 import { resolveNotificationsForServiceOrder } from '../../lib/notifications';
 import { formatDistanceKm, geocodeAddress, sortCredenciadosByProximity, type GeoPoint } from '../../lib/geo';
+import { fetchNearbyWorkshops, workshopPhoneLabel } from '../../lib/nearby-workshops';
 import { useAuth } from '../../contexts/AuthContext';
 import {
   consumeOpenChamadoRequest,
@@ -82,6 +83,8 @@ export default function ServiceOrdersPage() {
   const [mapOrigin, setMapOrigin] = useState<GeoPoint | null>(null);
   const [gpsLoading, setGpsLoading] = useState(false);
   const [clientAddress, setClientAddress] = useState('');
+  const [nearbyWorkshops, setNearbyWorkshops] = useState<NearbyWorkshop[]>([]);
+  const [indicatedWorkshop, setIndicatedWorkshop] = useState<IndicatedWorkshop | null>(null);
   const [releaseDeadline, setReleaseDeadline] = useState('');
   const [releaseNotes, setReleaseNotes] = useState('');
   const [releasing, setReleasing] = useState(false);
@@ -191,6 +194,12 @@ export default function ServiceOrdersPage() {
       return;
     }
     if (origin) setMapOrigin(origin);
+    try {
+      const rows = await fetchNearbyWorkshops(origin);
+      setNearbyWorkshops(rows);
+    } catch {
+      setNearbyWorkshops([]);
+    }
   }
 
   function handleUseGps() {
@@ -201,11 +210,13 @@ export default function ServiceOrdersPage() {
     setGpsLoading(true);
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        setMapOrigin((prev) => ({
-          ...(prev ?? clientLocation ?? {}),
+        const next = {
+          ...(mapOrigin ?? clientLocation ?? {}),
           latitude: pos.coords.latitude,
           longitude: pos.coords.longitude,
-        }));
+        };
+        setMapOrigin(next);
+        void fetchNearbyWorkshops(next).then(setNearbyWorkshops).catch(() => setNearbyWorkshops([]));
         setGpsLoading(false);
       },
       () => {
@@ -330,6 +341,7 @@ export default function ServiceOrdersPage() {
       preventive_plan_id: '', meter_at_open: '',
     });
     setError('');
+    setIndicatedWorkshop(null);
     setModalOpen(true);
     if (clientId) {
       setFleetLoading(true);
@@ -489,6 +501,7 @@ export default function ServiceOrdersPage() {
       priority: form.priority, notes: form.notes,
       preventive_plan_id: form.preventive_plan_id || null,
       meter_at_open: form.preventive_plan_id && form.meter_at_open !== '' ? Number(form.meter_at_open) : null,
+      indicated_workshop: isCliente ? indicatedWorkshop : undefined,
       updated_at: new Date().toISOString(),
     };
 
@@ -1417,14 +1430,21 @@ export default function ServiceOrdersPage() {
               <div className="sm:col-span-2">
                 <NearbyCredenciadosMap
                   origin={mapOrigin}
-                  credenciados={credenciados}
+                  workshops={nearbyWorkshops}
                   originLabel={clientName || 'Sua posição'}
+                  clientName={clientName}
+                  selectedId={indicatedWorkshop?.id}
+                  onSelect={(workshop) => setIndicatedWorkshop({
+                    id: workshop.id,
+                    name: workshop.name,
+                    phone: workshop.phone,
+                    city: workshop.city,
+                    state: workshop.state,
+                    kind: workshop.kind,
+                  })}
                   onUseGps={handleUseGps}
                   gpsLoading={gpsLoading}
                 />
-                <p className="text-[11px] text-ink-muted mt-1">
-                  Visualização da rede próxima. O gestor escolhe o credenciado depois da abertura do chamado.
-                </p>
               </div>
             )}
             {!isCliente && (
@@ -1479,6 +1499,17 @@ export default function ServiceOrdersPage() {
                 <p className="text-steel-400 text-xs mb-1">Credenciado</p>
                 <p className="font-medium text-fog-100">{selectedOS.credenciados?.razao_social ?? 'Não atribuído'}</p>
               </div>
+              {selectedOS.indicated_workshop?.name && (
+                <div className="bg-navy-800/50 rounded-lg p-3 col-span-2">
+                  <p className="text-steel-400 text-xs mb-1">Oficina indicada pelo cliente</p>
+                  <p className="font-medium text-fog-100">{selectedOS.indicated_workshop.name}</p>
+                  <p className="text-xs text-steel-400 mt-0.5">
+                    {selectedOS.indicated_workshop.kind === 'rede' ? 'Já é da rede Torre Forte' : 'Oficina da planilha — ainda pode não ser credenciada'}
+                    {selectedOS.indicated_workshop.phone ? ` · ${workshopPhoneLabel(selectedOS.indicated_workshop.phone)}` : ''}
+                    {selectedOS.indicated_workshop.city ? ` · ${selectedOS.indicated_workshop.city}/${selectedOS.indicated_workshop.state ?? ''}` : ''}
+                  </p>
+                </div>
+              )}
               <div className="bg-navy-800/50 rounded-lg p-3">
                 <p className="text-steel-400 text-xs mb-1">Ativo</p>
                 <p className="font-medium text-fog-100">
