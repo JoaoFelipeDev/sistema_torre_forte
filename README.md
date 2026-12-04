@@ -30,4 +30,4 @@ npm run dev
 
 ## Autor
 
-João Felipe — [GitHub](https://github.com/JoaoFelipeDev) · [Portfólio](https://github.com/JoaoFelipeDev/screenshot-perfect)
+João Felipe — [GitHub](https://github.com/JoaoFelipeDev) · [Portfólio](https://github.com/JoaoFelipeDev/portfolio)
